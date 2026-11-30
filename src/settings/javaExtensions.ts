@@ -9,11 +9,13 @@ const DISMISSED_KEY = 'java.extensionsDismissed';
 /** Workspaces already asked this session (Not Now asks again next time). */
 const asked = new Set<string>();
 
-/** The official Java extensions UnIntelliJ relies on; nothing else (no extension pack). */
+/**
+ * The official Java extensions UnIntelliJ relies on; nothing else (no extension pack). Spring Boot
+ * Tools is not offered: heavy, often blocked, and UnIntelliJ completes application.properties itself.
+ */
 const CHOICES = [
   { id: INTEGRATIONS.java.extensionId, label: 'Language Support for Java (Red Hat)', detail: 'Completion, navigation, errors, refactorings: the Java engine.', picked: true },
   { id: INTEGRATIONS.javaDebug.extensionId, label: 'Debugger for Java (Microsoft)', detail: 'Run and debug Java applications and Eclipse launch configurations.', picked: true },
-  { id: INTEGRATIONS.springBoot.extensionId, label: 'Spring Boot Tools (Spring)', detail: 'Optional: beans, endpoints, validation of application.properties (UnIntelliJ already completes it).', picked: false },
 ];
 
 /**
@@ -36,7 +38,7 @@ export class JavaExtensions {
     const choose = t('Choose…');
     const never = t("Don't Ask Again");
     const answer = await vscode.window.showInformationMessage(
-      t('UnIntelliJ: this is a Java project. Install the official Java extensions (Red Hat Java, Java Debugger, optionally Spring Boot Tools)? Nothing else is installed.'),
+      t('UnIntelliJ: this is a Java project. Install the official Java extensions (Red Hat Java and Java Debugger)? Nothing else is installed.'),
       choose,
       t('Not Now'),
       never,

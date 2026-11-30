@@ -93,6 +93,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.debugAnything', title: 'Debug…' },
   { command: 'unintellij.run.selectConfiguration', title: 'Select Run/Debug Configuration…' },
   { command: 'unintellij.runConfiguration', title: 'Run Configuration', hidden: true },
+  { command: 'unintellij.eclipse.run', title: 'Run Eclipse Launch', icon: '$(play)', hidden: true },
+  { command: 'unintellij.eclipse.debug', title: 'Debug Eclipse Launch', icon: '$(debug-alt)', hidden: true },
   // Structure tool window
   // npm tool window
   // Commit tool window (context menu)

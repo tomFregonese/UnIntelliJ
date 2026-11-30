@@ -12,7 +12,7 @@ const PURPOSES: Record<IntegrationId, string> = {
   git: 'Commit tool window, branches, Git log',
   java: 'Java classes and symbols in Search Everywhere, Java refactorings',
   javaDebug: 'Run/Debug of Java applications',
-  springBoot: 'Spring Boot: application.properties completion, beans and endpoints (optional)',
+  springBoot: 'Spring Boot: beans and endpoints (not needed: UnIntelliJ completes application.properties)',
   angular: 'Angular templates: completion, navigation',
 };
 
@@ -45,7 +45,8 @@ export function buildModel(state: vscode.Memento, initialPage = 'appearance'): S
       macos: a.macos && formatKey(a.macos, 'macos'),
     })),
     platform: process.platform === 'darwin' ? 'macos' : 'windows',
-    integrations: detectIntegrations().map((i) => ({
+    // Spring Boot Tools is no longer recommended: listed only when already installed.
+    integrations: detectIntegrations().filter((i) => i.id !== 'springBoot' || i.installed).map((i) => ({
       name: i.name,
       extensionId: i.extensionId,
       purpose: t(PURPOSES[i.id]),

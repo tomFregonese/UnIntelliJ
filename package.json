@@ -637,6 +637,18 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.eclipse.run",
+        "title": "%command.unintellij.eclipse.run%",
+        "category": "%command.category%",
+        "icon": "$(play)"
+      },
+      {
+        "command": "unintellij.eclipse.debug",
+        "title": "%command.unintellij.eclipse.debug%",
+        "category": "%command.category%",
+        "icon": "$(debug-alt)"
+      },
+      {
         "command": "unintellij.commit.showDiff",
         "title": "%command.unintellij.commit.showDiff%",
         "category": "%command.category%"
@@ -894,6 +906,14 @@
           "when": "false"
         },
         {
+          "command": "unintellij.eclipse.run",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.eclipse.debug",
+          "when": "false"
+        },
+        {
           "command": "unintellij.commit.showDiff",
           "when": "false"
         },
@@ -1065,6 +1085,16 @@
         }
       ],
       "editor/title": [
+        {
+          "command": "unintellij.eclipse.run",
+          "when": "resourceExtname == .launch",
+          "group": "navigation@-300"
+        },
+        {
+          "command": "unintellij.eclipse.debug",
+          "when": "resourceExtname == .launch",
+          "group": "navigation@-299"
+        },
         {
           "command": "unintellij.database.execute",
           "when": "resourceLangId == sql",
@@ -3277,6 +3307,23 @@
           "command": {
             "type": "string",
             "description": "Command started from a gutter ▶ (tests, Spring Boot)"
+          }
+        }
+      },
+      {
+        "type": "unintellij-java",
+        "required": [
+          "mainClass",
+          "module"
+        ],
+        "properties": {
+          "mainClass": {
+            "type": "string",
+            "description": "Main class run by the built-in Java launcher"
+          },
+          "module": {
+            "type": "string",
+            "description": "Maven module of the main class"
           }
         }
       },

@@ -22,6 +22,7 @@ import { revertPreset } from './settings/preset';
 import { applyChanges } from './settings/settingsPanel';
 import { ProjectView } from './project/projectView';
 import { RunWidget } from './run/runWidget';
+import { registerLaunchFileActions } from './run/launchFile';
 import { GutterRunner } from './testing/gutterRunner';
 import { registerVcsCommands } from './vcs/commands';
 import type { CommitViewState } from './vcs/commitProtocol';
@@ -99,6 +100,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     userKeybindings,
     new RunWidget(context.workspaceState, context.extensionUri),
     new GutterRunner(log),
+    registerLaunchFileActions(),
     new StatusDetails(),
     ...registerDatabase(context),
     new ProjectView(context, vcs.service),

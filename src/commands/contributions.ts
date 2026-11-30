@@ -82,6 +82,8 @@ export const MENUS = {
   ],
   // IntelliJ's inspection widget at the top right of the editor (state from editor/statusDetails.ts).
   'editor/title': [
+    { command: 'unintellij.eclipse.run', when: "resourceExtname == .launch", group: 'navigation@-300' },
+    { command: 'unintellij.eclipse.debug', when: "resourceExtname == .launch", group: 'navigation@-299' },
     { command: 'unintellij.database.execute', when: "resourceLangId == sql", group: 'navigation@-200' },
     { command: 'unintellij.database.selectSource', when: "resourceLangId == sql", group: 'navigation@-199' },
     { command: 'unintellij.inspection.ok', when: "unintellij.inspection == 'ok'", group: 'navigation@-100' },
@@ -146,6 +148,14 @@ export const TASK_DEFINITIONS = [
     type: 'unintellij-run',
     required: ['command'],
     properties: { command: { type: 'string', description: 'Command started from a gutter ▶ (tests, Spring Boot)' } },
+  },
+  {
+    type: 'unintellij-java',
+    required: ['mainClass', 'module'],
+    properties: {
+      mainClass: { type: 'string', description: 'Main class run by the built-in Java launcher' },
+      module: { type: 'string', description: 'Maven module of the main class' },
+    },
   },
   {
     type: 'unintellij-npm',

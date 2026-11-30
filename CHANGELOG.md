@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Eclipse launch configurations: a `.launch` file shows `▶ Run` and `Debug` above `<launchConfiguration>` (and the same two buttons at the top right of the editor), plus a green ▶ in the gutter. They run it the same way as the Run widget (selected there, Stop and rerun work).
+- Run Java without the Java extensions: when Debugger for Java is missing, Eclipse Java / Spring Boot launches and the gutter ▶ on `main` use UnIntelliJ's own launcher — Maven compiles the module (with the modules it depends on, `-pl … -am`) and writes its runtime classpath, then `java` runs the main class with the launch's VM / program arguments, environment, working directory and Spring profile. Output in the Run panel, Stop (or Ctrl+C) ends the application. Debug starts it with the debug port 5005 open (attach a debugger there, e.g. Eclipse's Remote Java Application); breakpoints in VS Code still need Debugger for Java.
+- Spring Boot Tools is no longer recommended (heavy, often blocked; UnIntelliJ completes `application.properties` itself): removed from the Java extensions prompt, and from Settings › Plugins unless installed.
+
 ## 0.6.5
 
 - Database tool window: speed search like IntelliJ — with a node selected, type letters: the matching letters of the visible nodes are highlighted and the first match is selected (`gtsbi` or `truc` find `t_gts_bitrucmuche`). Up / Down go to the previous / next match, Backspace removes a letter, Escape or a click ends the search.

@@ -71,6 +71,8 @@
   "command.unintellij.debugAnything": "Debug…",
   "command.unintellij.run.selectConfiguration": "Select Run/Debug Configuration…",
   "command.unintellij.runConfiguration": "Run Configuration",
+  "command.unintellij.eclipse.run": "Run Eclipse Launch",
+  "command.unintellij.eclipse.debug": "Debug Eclipse Launch",
   "command.unintellij.commit.showDiff": "Show Diff",
   "command.unintellij.commit.jumpToSource": "Jump to Source",
   "command.unintellij.commit.rollback": "Rollback…",

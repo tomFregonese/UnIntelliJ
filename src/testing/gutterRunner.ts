@@ -2,7 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { findPackageScripts, startConfiguration } from '../run/configurations';
+import { startLaunchFile } from '../run/launchFile';
+import { parseLaunch } from '../run/eclipseLaunch';
 import { mavenExecution } from '../run/shell';
+import { DEBUG_PORT } from '../run/javaLaunchLogic';
+import { startJavaApp } from '../run/javaRunner';
 import { detectJsRunner, javaRunnables, jsTestCommand, jsTests, mavenTestArgs, packageScripts, Runnable } from './discovery';
 import { t } from '../i18n/i18n';
 
@@ -10,8 +14,9 @@ import { t } from '../i18n/i18n';
 type Action =
   | { kind: 'script'; packageJson: vscode.Uri; script: string }
   | { kind: 'javaTest'; file: vscode.Uri; className: string; method?: string }
-  | { kind: 'javaMain'; file: vscode.Uri; className: string; springBoot: boolean }
-  | { kind: 'jsTest'; file: vscode.Uri; names?: string[] };
+  | { kind: 'javaMain'; file: vscode.Uri; className: string }
+  | { kind: 'jsTest'; file: vscode.Uri; names?: string[] }
+  | { kind: 'eclipse'; file: vscode.Uri };
 
 const JS_TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 
@@ -113,8 +118,18 @@ export class GutterRunner implements vscode.Disposable {
         children.push(cls);
       }
       if (java?.mainLine !== undefined) {
-        const springBoot = /@SpringBootApplication\b/.test(text);
-        children.push(this.item(`${id}#main`, `${java.className.split('.').pop()}.main()`, uri, java.mainLine, { kind: 'javaMain', file: uri, className: java.className, springBoot }));
+        children.push(this.item(`${id}#main`, `${java.className.split('.').pop()}.main()`, uri, java.mainLine, { kind: 'javaMain', file: uri, className: java.className }));
+      }
+    } else if (base.endsWith('.launch')) {
+      // Eclipse launch configuration: ▶ on <launchConfiguration>, runs it like the Run widget.
+      const at = text.indexOf('<launchConfiguration');
+      try {
+        if (at >= 0) {
+          const launch = parseLaunch(base.slice(0, -'.launch'.length), text);
+          children.push(this.item(`${id}#eclipse`, launch.name, uri, document.positionAt(at).line, { kind: 'eclipse', file: uri }));
+        }
+      } catch {
+        // Not a launch configuration (or being edited): no ▶.
       }
     } else if (JS_TEST_FILE.test(base)) {
       const add = (nodes: Runnable[], parent: vscode.TestItemCollection) => {
@@ -180,6 +195,9 @@ export class GutterRunner implements vscode.Disposable {
         );
         return;
       }
+      case 'eclipse':
+        await startLaunchFile(action.file, debug);
+        return;
       case 'javaTest': {
         const dir = findUp(action.file, 'pom.xml');
         if (!dir) {
@@ -200,9 +218,13 @@ export class GutterRunner implements vscode.Disposable {
           await vscode.debug.startDebugging(folder, { type: 'java', request: 'launch', name: action.className.split('.').pop()!, mainClass: action.className }, { noDebug: !debug });
           return;
         }
+        // Without the extensions: UnIntelliJ's own launcher (Maven for the classpath, then java).
         const dir = findUp(action.file, 'pom.xml');
-        if (action.springBoot && dir) {
-          void runTask(action.className.split('.').pop()!, dir, mavenExecution(dir, ['spring-boot:run']), folder);
+        if (dir) {
+          if (debug) {
+            void vscode.window.showInformationMessage(t('Debugger for Java is not installed: {0} starts with the debug port {1} open, without breakpoints in VS Code. Attach a debugger to localhost:{1}, or install Debugger for Java.', action.className.split('.').pop()!, DEBUG_PORT));
+          }
+          await startJavaApp({ name: action.className.split('.').pop()!, folder, module: dir, mainClass: action.className, vmArgs: [], programArgs: [], cwd: dir, env: {}, debug });
           return;
         }
         throw new Error(t('Running Java applications needs "Language Support for Java" and "Debugger for Java".'));

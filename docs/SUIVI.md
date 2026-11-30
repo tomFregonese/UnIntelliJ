@@ -149,13 +149,14 @@ Cocher et dater quand c'est réglé.
   - quand un projet Java / Maven est ouvert, une fenêtre propose une petite liste à cocher, jamais une installation forcée ;
   - **Language Support for Java** (Red Hat) : complétion, navigation, erreurs ;
   - **Debugger for Java** (Microsoft) : lancement et débogage, nécessaire au point 7 ;
-  - **Spring Boot Tools** (Spring / Broadcom), facultatif : aide dans `application.properties`, beans, endpoints ;
+  - ~~Spring Boot Tools~~ : retiré des recommandations (lourd, souvent bloqué au boulot ; la complétion `application.properties` est faite par UnIntelliJ) ;
   - pas d'« Extension Pack for Java », ni d'IntelliCode, ni de Maven for Java (la tool window Maven est la nôtre, elle appelle `mvn`).
-  - Fait : proposition à l'ouverture d'un projet Java (pom.xml, build.gradle ou .java), boutons Choisir… / Pas maintenant / Ne plus demander ; commande « Install Java Extensions… » ; Spring Boot Tools ajouté à Settings › Plugins.
+  - Fait : proposition à l'ouverture d'un projet Java (pom.xml, build.gradle ou .java), boutons Choisir… / Pas maintenant / Ne plus demander ; commande « Install Java Extensions… ».
 - [x] **7. Lancer les configurations Eclipse du dépôt** (`*.launch`) depuis le widget Run et avec ▶, sans rien écrire dans le dépôt :
   - Java Application : classe main, arguments, VM args, variables d'environnement, dossier de travail ;
   - Maven (m2e) : goals et profils ;
   - JUnit ;
   - variables Eclipse (`${workspace_loc:…}`, `${project_loc}`…) traduites ; les éléments non pris en charge sont signalés.
   - Fait et vérifié : groupe « Eclipse Launch Configurations » dans le widget Run ; Java Application et Spring Boot (profil ajouté), Remote Java Application (attache du débogueur), Maven m2e, JUnit (via Surefire). Le projet Java est retrouvé via le débogueur (le nom Eclipse peut différer de l'artifactId). **Écarts** : types serveur (Tomcat…) non pris en charge (message) ; Debug d'un launch Maven/JUnit lance sans débogueur.
+  - Sans Debugger for Java : lanceur intégré (Maven `compile dependency:build-classpath`, `-pl … -am`, puis `java`), aussi pour le ▶ de `main` ; Debug = port JDWP 5005 ouvert, sans points d'arrêt dans VS Code. **Écarts** : dépendances `provided` absentes du classpath ; classpath > 24 000 caractères passé par fichier `@args` (Java 9+) ; plugin `maven-dependency-plugin` récupéré par Maven au premier lancement (dépôt d'entreprise).
 - [x] **8. Git (historique) à gauche** : tool window Git déplacée du panneau du bas vers la barre de gauche, icône Git d'IntelliJ, Alt+9 / ⌘9 ; mise en page compacte dans la colonne (commits en haut, fichiers et message dessous).

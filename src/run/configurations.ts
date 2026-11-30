@@ -5,6 +5,8 @@ import { t } from '../i18n/i18n';
 import { INTEGRATIONS } from '../integrations';
 import { findWrapper } from '../maven/wrapper';
 import { mavenExecution } from './shell';
+import { mavenModuleOf, startJavaApp } from './javaRunner';
+import { DEBUG_PORT, splitArguments } from './javaLaunchLogic';
 import { EclipseLaunch, eclipseProjectName, junitMavenArgs, m2eArgs, parseLaunch, resolveVariables, vmArgsWithProfile } from './eclipseLaunch';
 import { detectPackageManager, PackageManager, scriptCommandLine } from './packageManager';
 import { MavenRunData, NpmConfigData, npmCommandLine, parseEnv } from './runConfigLogic';
@@ -211,6 +213,9 @@ async function startEclipse(configuration: Extract<RunConfiguration, { kind: 'ec
   switch (launch.kind) {
     case 'java':
     case 'remote': {
+      if (launch.kind === 'java' && !vscode.extensions.getExtension(INTEGRATIONS.javaDebug.extensionId)) {
+        return startBuiltIn(launch, folder, home, cwd, env, resolve, warn, debug);
+      }
       if (!vscode.extensions.getExtension(INTEGRATIONS.javaDebug.extensionId)) {
         const install = t('Install Java Extensions…');
         if ((await vscode.window.showWarningMessage(t('Running {0} needs the official Java extensions (Red Hat Java and Debugger for Java).', launch.name), install)) === install) {
@@ -252,6 +257,47 @@ async function startEclipse(configuration: Extract<RunConfiguration, { kind: 'ec
       void vscode.window.showWarningMessage(t('{0}: this Eclipse launch type is not supported ({1}).', launch.name, launch.type));
       return undefined;
   }
+}
+
+/**
+ * An Eclipse Java / Spring Boot launch without the Java debugger extension: UnIntelliJ's own
+ * launcher (Maven for the classpath, then java). Debug opens the JDWP port and says so.
+ */
+async function startBuiltIn(
+  launch: EclipseLaunch,
+  folder: vscode.WorkspaceFolder,
+  home: string | undefined,
+  cwd: string,
+  env: Record<string, string>,
+  resolve: (text: string | undefined) => string | undefined,
+  warn: () => void,
+  debug: boolean,
+): Promise<vscode.TaskExecution | undefined> {
+  const module = mavenModuleOf(path.join(home ?? cwd, 'pom.xml'), folder.uri.fsPath);
+  if (!launch.mainType || !module) {
+    void vscode.window.showWarningMessage(
+      !launch.mainType ? t('{0}: no main class in this Eclipse launch.', launch.name) : t('{0}: no pom.xml found for project {1}; running it needs Debugger for Java.', launch.name, launch.project ?? folder.name),
+    );
+    return undefined;
+  }
+  warn();
+  if (debug) {
+    const install = t('Install Debugger for Java…');
+    void vscode.window
+      .showInformationMessage(t('Debugger for Java is not installed: {0} starts with the debug port {1} open, without breakpoints in VS Code. Attach a debugger to localhost:{1}, or install Debugger for Java.', launch.name, DEBUG_PORT), install)
+      .then((answer) => (answer === install ? vscode.commands.executeCommand('unintellij.installJavaExtensions') : undefined));
+  }
+  return startJavaApp({
+    name: launch.name,
+    folder,
+    module,
+    mainClass: launch.mainType,
+    vmArgs: splitArguments(resolve(vmArgsWithProfile(launch))),
+    programArgs: splitArguments(resolve(launch.programArgs)),
+    cwd,
+    env,
+    debug,
+  });
 }
 
 /** Runs or debugs a configuration. Resolves with the started task execution, if any. */
