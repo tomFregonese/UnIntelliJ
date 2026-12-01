@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.7
 
 - Search Everywhere: words separated by spaces may also name a parent directory, in any order — `bridge application.properties` or `application.properties bridge` finds the `application.properties` of the `bridge` project only. Files whose name matches all the words still come first (`user service` → `user.service.ts`).
 
