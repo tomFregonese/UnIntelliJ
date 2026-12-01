@@ -334,7 +334,7 @@ export class SearchEverywhere implements vscode.Disposable {
       return [];
     }
     const files = await this.fileIndex.files(this.includeNonProject);
-    return rank(files, (f) => matchFile(query, f.name, f.relativeDir)?.score, (f) => f.relativeDir + f.name, limit).map((f) => this.fileItem(f, query));
+    return rank(files, (f) => matchFile(query, f.name, searchedDir(f.relativeDir))?.score, (f) => f.relativeDir + f.name, limit).map((f) => this.fileItem(f, query));
   }
 
   private async recentItems(query: ParsedQuery, limit: number): Promise<SearchItem[]> {
@@ -348,7 +348,7 @@ export class SearchEverywhere implements vscode.Disposable {
         const slash = relative.lastIndexOf('/');
         return { uri, name: relative.slice(slash + 1), relativeDir: slash >= 0 ? relative.slice(0, slash) : '' };
       });
-    const matching = query.name === '' && !query.path ? recent : recent.filter((f) => matchFile(query, f.name, f.relativeDir));
+    const matching = query.name === '' && !query.path ? recent : recent.filter((f) => matchFile(query, f.name, searchedDir(f.relativeDir)));
     return matching.slice(0, limit).map((f) => this.fileItem(f, query));
   }
 
@@ -484,4 +484,14 @@ function isProjectFile(uri: vscode.Uri): boolean {
   }
   const relative = uri.path.slice(folder.uri.path.length);
   return !/\/(node_modules|dist|target|build|out|\.angular)\//.test(relative);
+}
+
+/**
+ * Directory matched against queries: in a single-folder workspace, prefixed with the folder name
+ * (multi-root paths already start with it), so `bridge application.properties` works when Bridge
+ * is the opened folder.
+ */
+function searchedDir(relativeDir: string): string {
+  const folders = vscode.workspace.workspaceFolders ?? [];
+  return folders.length === 1 ? [folders[0].name, relativeDir].filter(Boolean).join('/') : relativeDir;
 }

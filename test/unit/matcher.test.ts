@@ -64,6 +64,30 @@ describe('matchFile', () => {
   });
 });
 
+describe('matchFile with words naming directories', () => {
+  const props = 'application.properties';
+
+  it('finds the file under the named directory, words in any order', () => {
+    expect(matchFile(parseQuery('bridge application.properties'), props, 'bridge/src/main/resources')).toBeDefined();
+    expect(matchFile(parseQuery('application.properties Bridge'), props, 'bridge/src/main/resources')).toBeDefined();
+    expect(matchFile(parseQuery('bridge application.properties'), props, 'gateway/src/main/resources')).toBeUndefined();
+    expect(matchFile(parseQuery('bridge resources app'), props, 'bridge/src/main/resources')).toBeDefined();
+  });
+
+  it('needs at least one word in the name', () => {
+    expect(matchFile(parseQuery('bridge resources'), props, 'bridge/src/main/resources')).toBeUndefined();
+  });
+
+  it('ranks names matching all the words first, then whole directory names', () => {
+    const userService = matchFile(parseQuery('user service'), 'user.service.ts', 'src/app')!;
+    const userInService = matchFile(parseQuery('user service'), 'user.ts', 'src/service')!;
+    expect(userService.score).toBeGreaterThan(userInService.score);
+    const whole = matchFile(parseQuery('bridge application.properties'), props, 'bridge/src')!;
+    const inside = matchFile(parseQuery('bridge application.properties'), props, 'old-bridge-copy/src')!;
+    expect(whole.score).toBeGreaterThan(inside.score);
+  });
+});
+
 describe('rank', () => {
   it('drops non-matches, sorts by score and applies the limit', () => {
     const names = ['PurchaseOrder', 'Order', 'Unrelated', 'OrderController'];

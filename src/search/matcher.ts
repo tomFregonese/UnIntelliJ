@@ -8,6 +8,7 @@
  *   `historique.component.ts`, IntelliJ).
  * - Exact, prefix and contiguous matches rank higher; shorter names rank higher on ties.
  * - `dir/name` patterns also match the parent path; a trailing `:line[:column]` is a position.
+ * - In file names, a space-separated word may also name a parent directory (`bridge application.properties`).
  */
 
 export interface Match {
@@ -149,25 +150,76 @@ function range(start: number, end: number): number[] {
 /**
  * Matches a file query against a file name and its workspace-relative directory.
  * `dir/name` queries require every directory fragment to appear in order in the directory.
+ * Space-separated words may also name a directory: `bridge application.properties` (or
+ * `application.properties bridge`) finds the application.properties under a `bridge` directory.
  */
 export function matchFile(query: ParsedQuery, fileName: string, relativeDir: string): Match | undefined {
-  const nameMatch = matchName(query.name, fileName);
-  if (!nameMatch) {
+  const dir = `/${relativeDir.replace(/\\/g, '/').toLowerCase()}/`;
+  let pathBonus = 0;
+  if (query.path) {
+    let from = 0;
+    for (const fragment of query.path.toLowerCase().split(/[/\s]+/).filter(Boolean)) {
+      const index = dir.indexOf(fragment, from);
+      if (index < 0) {
+        return undefined;
+      }
+      from = index + fragment.length;
+    }
+    pathBonus = 50;
+  }
+  const best = bestOf(matchName(query.name, fileName), matchWordsInDir(query.name, fileName, dir));
+  return best && { score: best.score + pathBonus, positions: best.positions };
+}
+
+/** Most words searched in the directory; more would try too many combinations. */
+const MAX_WORDS = 6;
+/** Files whose name matches all the words (`user service` → user.service.ts) come first. */
+const SPLIT_PENALTY = 20_000;
+
+/**
+ * Splits the words of `typed` between the name (kept in order, at least one) and the directory
+ * (each found in it, any order), and keeps the best split.
+ */
+function matchWordsInDir(typed: string, fileName: string, dir: string): Match | undefined {
+  const words = typed.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2 || words.length > MAX_WORDS) {
     return undefined;
   }
-  if (!query.path) {
-    return nameMatch;
-  }
-  const dir = `/${relativeDir.replace(/\\/g, '/').toLowerCase()}/`;
-  let from = 0;
-  for (const fragment of query.path.toLowerCase().split('/').filter(Boolean)) {
-    const index = dir.indexOf(fragment, from);
-    if (index < 0) {
-      return undefined;
+  let best: Match | undefined;
+  // Bit i set: word i is searched in the directory. All set would match every file there.
+  for (let mask = 1; mask < (1 << words.length) - 1; mask++) {
+    const nameWords: string[] = [];
+    let dirScore: number | undefined = 0;
+    for (let i = 0; i < words.length && dirScore !== undefined; i++) {
+      if (mask & (1 << i)) {
+        const score = dirWordScore(words[i].toLowerCase(), dir);
+        dirScore = score === undefined ? undefined : dirScore + score;
+      } else {
+        nameWords.push(words[i]);
+      }
     }
-    from = index + fragment.length;
+    if (dirScore === undefined) {
+      continue;
+    }
+    const name = matchName(nameWords.join(' '), fileName);
+    best = bestOf(best, name && { score: name.score + dirScore - SPLIT_PENALTY, positions: name.positions });
   }
-  return { score: nameMatch.score + 50, positions: nameMatch.positions };
+  return best;
+}
+
+/** A directory word: a whole directory name scores best, then a directory start, then anywhere. */
+function dirWordScore(word: string, dir: string): number | undefined {
+  if (dir.includes(`/${word}/`)) {
+    return 60;
+  }
+  if (dir.includes(`/${word}`)) {
+    return 40;
+  }
+  return dir.includes(word) ? 20 : undefined;
+}
+
+function bestOf(a: Match | undefined, b: Match | undefined): Match | undefined {
+  return !a ? b : !b ? a : b.score > a.score ? b : a;
 }
 
 /** Sorts by descending score, then shorter text, then alphabetically. Stable for equal keys. */

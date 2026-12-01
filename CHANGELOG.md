@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Search Everywhere: words separated by spaces may also name a parent directory, in any order — `bridge application.properties` or `application.properties bridge` finds the `application.properties` of the `bridge` project only. Files whose name matches all the words still come first (`user service` → `user.service.ts`).
+
 ## 0.6.6
 
 - Eclipse launch configurations: a `.launch` file shows `▶ Run` and `Debug` above `<launchConfiguration>` (and the same two buttons at the top right of the editor), plus a green ▶ in the gutter. They run it the same way as the Run widget (selected there, Stop and rerun work).
