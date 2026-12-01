@@ -17,6 +17,7 @@ import {
 } from './changesLogic';
 import { getGitApi, GitApi, Repository } from './gitApi';
 import { runGit } from './gitCli';
+import { pickRepository } from './repositoryLogic';
 import { t } from '../i18n/i18n';
 
 const CHANGELISTS_KEY = 'vcs.changelists';
@@ -37,6 +38,8 @@ export class VcsService implements vscode.Disposable {
   private changelists: ChangelistState;
   private readonly disposables: vscode.Disposable[] = [this.changed];
   private repositoryListeners: vscode.Disposable[] = [];
+  /** Root of the repository shown last, kept while the active file is outside the workspace. */
+  private shownRoot: string | undefined;
   readonly ready: Promise<void>;
 
   constructor(private readonly state: vscode.Memento) {
@@ -66,13 +69,22 @@ export class VcsService implements vscode.Disposable {
     return this.api;
   }
 
-  /** Repository of the active file, else the first one with a branch loaded, else the first one. */
+  /**
+   * Repository of the workspace (of the active file when the workspace has several); a file opened
+   * from another repository or from outside Git does not change it. See {@link pickRepository}.
+   */
   get repository(): Repository | undefined {
     if (!this.api || this.api.repositories.length === 0) {
       return undefined;
     }
+    const repositories = this.api.repositories;
+    const roots = repositories.map((r) => r.rootUri.fsPath);
+    const folders = (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
     const active = vscode.window.activeTextEditor?.document.uri;
-    return (active && this.api.getRepository(active)) || this.api.repositories.find((r) => r.state.HEAD) || this.api.repositories[0];
+    const activeRoot = active?.scheme === 'file' ? this.api.getRepository(active)?.rootUri.fsPath : undefined;
+    const root = pickRepository(roots, folders, activeRoot, this.shownRoot, (r) => repositories[roots.indexOf(r)].state.HEAD !== undefined);
+    this.shownRoot = root;
+    return repositories[roots.indexOf(root!)];
   }
 
   /** What the Git extension reports, for the log when no branch can be shown. */
