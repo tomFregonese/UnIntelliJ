@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.8
+
+- Commit tool window, branch widget and Git log show the workspace's repository: opening a file from another Git repository (or from outside Git) no longer switches them to it (they showed its branch and no changes). With several repositories in the workspace, they still follow the active file among them.
+
 ## 0.6.7
 
 - Search Everywhere: words separated by spaces may also name a parent directory, in any order — `bridge application.properties` or `application.properties bridge` finds the `application.properties` of the `bridge` project only. Files whose name matches all the words still come first (`user service` → `user.service.ts`).
