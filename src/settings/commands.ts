@@ -12,5 +12,6 @@ export function registerSettingsCommands(context: vscode.ExtensionContext, log: 
     vscode.commands.registerCommand('unintellij.showKeymapSettings', () => panel.show('keymap')),
     vscode.commands.registerCommand('unintellij.applyRecommendedSettings', () => setup.run()),
     vscode.commands.registerCommand('unintellij.installJavaExtensions', () => java.choose()),
+    vscode.commands.registerCommand('unintellij.installRecommendedExtensions', () => java.chooseAll()),
   ];
 }

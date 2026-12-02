@@ -10,6 +10,8 @@ export const INTEGRATIONS = {
   javaDebug: { extensionId: 'vscjava.vscode-java-debug', name: 'Debugger for Java' },
   springBoot: { extensionId: 'vmware.vscode-spring-boot', name: 'Spring Boot Tools' },
   angular: { extensionId: 'Angular.ng-template', name: 'Angular Language Service' },
+  xml: { extensionId: 'redhat.vscode-xml', name: 'XML by Red Hat' },
+  cssNavigation: { extensionId: 'pucelle.vscode-css-navigation', name: 'CSS Navigation' },
 } as const;
 
 export type IntegrationId = keyof typeof INTEGRATIONS;

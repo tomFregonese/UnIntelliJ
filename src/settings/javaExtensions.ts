@@ -4,76 +4,112 @@ import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { INTEGRATIONS } from '../integrations';
 
-/** Set when the user answered "Don't Ask Again". */
-const DISMISSED_KEY = 'java.extensionsDismissed';
+/** Extensions the user answered "Don't Ask Again" for. */
+const DISMISSED_KEY = 'extensions.dismissed';
+/** Older answer, for the Java extensions only. */
+const JAVA_DISMISSED_KEY = 'java.extensionsDismissed';
 /** Workspaces already asked this session (Not Now asks again next time). */
 const asked = new Set<string>();
 
+const JAVA_FILES = '{**/pom.xml,**/build.gradle,**/build.gradle.kts,**/*.java}';
+const EXCLUDED = '{**/node_modules/**,**/target/**,**/build/**,**/dist/**,**/.git/**}';
+
+interface Choice {
+  id: string;
+  label: string;
+  detail: string;
+  /** Offered when the workspace has such a file. */
+  files: string;
+  java?: boolean;
+}
+
 /**
- * The official Java extensions UnIntelliJ relies on; nothing else (no extension pack). Spring Boot
- * Tools is not offered: heavy, often blocked, and UnIntelliJ completes application.properties itself.
+ * The extensions that give Ctrl+click (go to declaration) and completion where VS Code has none
+ * built in; TypeScript, JavaScript, JSON and CSS are built in. Nothing else (no extension pack).
+ * Spring Boot Tools is not offered: heavy, often blocked, and UnIntelliJ completes
+ * application.properties itself.
  */
-const CHOICES = [
-  { id: INTEGRATIONS.java.extensionId, label: 'Language Support for Java (Red Hat)', detail: 'Completion, navigation, errors, refactorings: the Java engine.', picked: true },
-  { id: INTEGRATIONS.javaDebug.extensionId, label: 'Debugger for Java (Microsoft)', detail: 'Run and debug Java applications and Eclipse launch configurations.', picked: true },
+const CHOICES: readonly Choice[] = [
+  { id: INTEGRATIONS.java.extensionId, label: 'Language Support for Java (Red Hat)', detail: 'Completion, Ctrl+click, errors, refactorings: the Java engine.', files: JAVA_FILES, java: true },
+  { id: INTEGRATIONS.javaDebug.extensionId, label: 'Debugger for Java (Microsoft)', detail: 'Run and debug Java applications and Eclipse launch configurations.', files: JAVA_FILES, java: true },
+  { id: INTEGRATIONS.xml.extensionId, label: 'XML (Red Hat)', detail: 'XML: completion, validation and Ctrl+click (pom.xml, XSD, Spring XML).', files: '**/*.xml' },
+  { id: INTEGRATIONS.cssNavigation.extensionId, label: 'CSS Navigation', detail: 'Ctrl+click on a class or id in HTML, Angular, JSX or Vue goes to its CSS, SCSS or Less selector.', files: '**/*.{html,css,scss,less}' },
+  { id: INTEGRATIONS.angular.extensionId, label: 'Angular Language Service', detail: 'Angular templates: completion and Ctrl+click on components, inputs and pipes.', files: '**/angular.json' },
 ];
 
 /**
- * In a Java / Maven project, offers once to install the official Java extensions, with checkboxes.
- * Never installs anything without the user's choice.
+ * Offers, once per workspace, to install the missing extensions useful for this project's
+ * languages, with checkboxes. Never installs anything without the user's choice.
  */
 export class JavaExtensions {
   constructor(private readonly state: vscode.Memento) {}
 
+  private dismissed(choice: Choice): boolean {
+    return this.state.get<string[]>(DISMISSED_KEY, []).includes(choice.id) || (!!choice.java && !!this.state.get(JAVA_DISMISSED_KEY));
+  }
+
   async onStartup(): Promise<void> {
     // Installed but disabled is not offered again: installing would not change anything.
-    if (this.state.get(DISMISSED_KEY) || CHOICES.filter((c) => c.picked).every((c) => extensionState(c.id) !== 'missing')) {
-      return;
-    }
+    const candidates = CHOICES.filter((c) => !this.dismissed(c) && extensionState(c.id) === 'missing');
     const key = vscode.workspace.workspaceFolders?.map((f) => f.uri.toString()).join('|') ?? '';
-    if (asked.has(key) || !(await isJavaProject())) {
+    if (candidates.length === 0 || asked.has(key)) {
       return;
     }
     asked.add(key);
+    const useful = await usefulHere(candidates);
+    if (useful.length === 0) {
+      return;
+    }
     const choose = t('Choose…');
     const never = t("Don't Ask Again");
     const answer = await vscode.window.showInformationMessage(
-      t('UnIntelliJ: this is a Java project. Install the official Java extensions (Red Hat Java and Java Debugger)? Nothing else is installed.'),
+      t('UnIntelliJ: for Ctrl+click and completion in this project, install {0}? Nothing else is installed.', useful.map((c) => t(c.label)).join(', ')),
       choose,
       t('Not Now'),
       never,
     );
     if (answer === choose) {
-      await this.choose();
+      await this.install(useful, t('Recommended Extensions'));
     } else if (answer === never) {
-      await this.state.update(DISMISSED_KEY, true);
+      const ids = new Set([...this.state.get<string[]>(DISMISSED_KEY, []), ...useful.map((c) => c.id)]);
+      await this.state.update(DISMISSED_KEY, [...ids]);
     }
   }
 
-  /** Checkbox list of the missing extensions; installs the checked ones. */
+  /** Checkbox list of the missing Java extensions; installs the checked ones. */
   async choose(): Promise<void> {
-    const disabled = CHOICES.filter((c) => extensionState(c.id) === 'disabled');
+    await this.install(CHOICES.filter((c) => c.java), t('Java Extensions'));
+  }
+
+  /** Checkbox list of every missing recommended extension, the ones useful here checked. */
+  async chooseAll(): Promise<void> {
+    const useful = new Set((await usefulHere(CHOICES)).map((c) => c.id));
+    await this.install(CHOICES, t('Recommended Extensions'), (c) => useful.has(c.id));
+  }
+
+  private async install(choices: readonly Choice[], title: string, picked: (choice: Choice) => boolean = () => true): Promise<void> {
+    const disabled = choices.filter((c) => extensionState(c.id) === 'disabled');
     if (disabled.length > 0) {
       void showDisabled(disabled.map((c) => t(c.label)));
     }
-    const missing = CHOICES.filter((c) => extensionState(c.id) === 'missing');
+    const missing = choices.filter((c) => extensionState(c.id) === 'missing');
     if (missing.length === 0) {
       if (disabled.length > 0) {
         return;
       }
-      void vscode.window.showInformationMessage(t('The Java extensions are already installed.'));
+      void vscode.window.showInformationMessage(t('These extensions are already installed.'));
       return;
     }
-    const picked = await vscode.window.showQuickPick(
-      missing.map((c) => ({ label: t(c.label), detail: t(c.detail), description: c.id, picked: c.picked, id: c.id })),
-      { canPickMany: true, title: t('Java Extensions'), placeHolder: t('Check the extensions to install') },
+    const chosen = await vscode.window.showQuickPick(
+      missing.map((c) => ({ label: t(c.label), detail: t(c.detail), description: c.id, picked: picked(c), id: c.id })),
+      { canPickMany: true, title, placeHolder: t('Check the extensions to install') },
     );
-    if (!picked || picked.length === 0) {
+    if (!chosen || chosen.length === 0) {
       return;
     }
     const failed: { label: string; id: string; error: string }[] = [];
-    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Installing Java extensions…') }, async () => {
-      for (const extension of picked) {
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Installing extensions…') }, async () => {
+      for (const extension of chosen) {
         try {
           await vscode.commands.executeCommand('workbench.extensions.installExtension', extension.id);
         } catch (error) {
@@ -81,7 +117,7 @@ export class JavaExtensions {
         }
       }
     });
-    const installed = picked.filter((p) => !failed.some((f) => f.id === p.id));
+    const installed = chosen.filter((p) => !failed.some((f) => f.id === p.id));
     if (installed.length > 0) {
       void vscode.window.showInformationMessage(t('{0} installed.', installed.map((p) => p.label).join(', ')));
     }
@@ -139,7 +175,16 @@ export async function showDisabled(names: readonly string[]): Promise<void> {
   }
 }
 
-export async function isJavaProject(): Promise<boolean> {
-  const found = await vscode.workspace.findFiles('{**/pom.xml,**/build.gradle,**/build.gradle.kts,**/*.java}', '{**/node_modules/**,**/target/**,**/build/**}', 1);
-  return found.length > 0;
+async function hasFile(glob: string): Promise<boolean> {
+  return (await vscode.workspace.findFiles(glob, EXCLUDED, 1)).length > 0;
+}
+
+export function isJavaProject(): Promise<boolean> {
+  return hasFile(JAVA_FILES);
+}
+
+/** The choices whose files are in the workspace. */
+async function usefulHere(choices: readonly Choice[]): Promise<Choice[]> {
+  const present = await Promise.all(choices.map((c) => hasFile(c.files)));
+  return choices.filter((_, i) => present[i]);
 }

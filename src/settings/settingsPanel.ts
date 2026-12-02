@@ -14,6 +14,8 @@ const PURPOSES: Record<IntegrationId, string> = {
   javaDebug: 'Run/Debug of Java applications',
   springBoot: 'Spring Boot: beans and endpoints (not needed: UnIntelliJ completes application.properties)',
   angular: 'Angular templates: completion, navigation',
+  xml: 'XML: completion, validation, Ctrl+click (pom.xml, XSD)',
+  cssNavigation: 'Ctrl+click from an HTML class or id to its CSS selector',
 };
 
 /** Applies settings changes from the Settings window to user settings. Exported for tests. */
