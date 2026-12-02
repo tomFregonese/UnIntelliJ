@@ -117,3 +117,11 @@ export function parseCommits(output: string): CommitInfo[] {
       return { hash, subject, author, relativeDate };
     });
 }
+
+/** Longest branch name shown whole by the branch widget (IntelliJ cuts long names too). */
+export const MAX_WIDGET_BRANCH = 28;
+
+/** Branch name for the widget: long names keep their start, then `…` (full name in the tooltip and the popup). */
+export function widgetBranchName(name: string, max = MAX_WIDGET_BRANCH): string {
+  return name.length <= max ? name : `${name.slice(0, max - 1).trimEnd()}…`;
+}

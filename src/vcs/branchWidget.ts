@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { getSetting, onSettingsChanged } from '../config/settings';
 import { shortcutFor } from '../search/actions';
 import type { Branches } from './branches';
+import { widgetBranchName } from './branchesLogic';
 import { VcsService } from './vcsService';
 import { t } from '../i18n/i18n';
 
@@ -71,7 +72,7 @@ export class BranchWidget implements vscode.Disposable {
     const name = head.name ?? head.commit?.slice(0, 8) ?? '';
     const upstream = head.upstream ? `${head.upstream.remote}/${head.upstream.name}` : undefined;
     const counts = [head.behind ? `↙${head.behind}` : '', head.ahead ? `↗${head.ahead}` : ''].filter(Boolean).join(' ');
-    this.item.text = `$(git-branch) ${name}${counts ? ` ${counts}` : ''}  $(repo-pull) $(repo-push) $(repo-fetch)`;
+    this.item.text = `$(git-branch) ${widgetBranchName(name)}${counts ? ` ${counts}` : ''}  $(repo-pull) $(repo-push) $(repo-fetch)`;
     const shortcut = (command: string) => {
       const keys = shortcutFor(command);
       return keys ? ` (${keys})` : '';

@@ -37,7 +37,8 @@
     if (side === 'left') {
       host.appendChild(element);
     } else {
-      host.insertBefore(element, host.firstChild);
+      // Next to VS Code's own title bar buttons (layout, accounts), not right after the title.
+      host.insertBefore(element, host.querySelector('.update-toolbar-container, .action-toolbar-container, .window-controls-container'));
     }
     return element;
   }

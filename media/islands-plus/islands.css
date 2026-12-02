@@ -83,7 +83,19 @@
   z-index: 1;
 }
 
+/* Never wrap nor shrink (UnIntelliJ shortens long branch names): VS Code's menu folds into
+   "…" and the window title is cut instead. */
+.unintellij-titlebar-widgets,
+.unintellij-titlebar-widgets .statusbar-item,
+.unintellij-titlebar-widgets .statusbar-item a {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Windows / Linux: after VS Code's app icon (order 1) and menu (order 2), like IntelliJ's
+   main menu then project and branch. */
 .unintellij-titlebar-widgets.left {
+  order: 3;
   margin-left: 8px;
 }
 
@@ -92,8 +104,15 @@
   margin-left: 78px;
 }
 
+/* Pushed against VS Code's buttons on the right (they lose their own auto margin). */
 .unintellij-titlebar-widgets.right {
+  margin-left: auto;
   margin-right: 8px;
+}
+
+.unintellij-titlebar-widgets.right ~ .update-toolbar-container,
+.unintellij-titlebar-widgets.right ~ .action-toolbar-container {
+  margin-left: 0 !important;
 }
 
 .unintellij-titlebar-widgets .statusbar-item {

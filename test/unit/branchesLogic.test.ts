@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, trackingLabel, validateBranchName } from '../../src/vcs/branchesLogic';
+import { listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, trackingLabel, validateBranchName, widgetBranchName } from '../../src/vcs/branchesLogic';
 
 const row = (...fields: string[]) => fields.join('\0');
 
@@ -71,5 +71,14 @@ describe('listRefsSkippingBroken', () => {
 
   it('throws when no ref can be listed', async () => {
     await expect(listRefsSkippingBroken(refs, () => Promise.reject(new Error('fatal: not a git repository')))).rejects.toThrow('not a git repository');
+  });
+});
+
+describe('widgetBranchName', () => {
+  it('keeps short names and cuts long ones with an ellipsis', () => {
+    expect(widgetBranchName('main')).toBe('main');
+    const long = 'feature/MCE-1234-some-very-long-branch-name';
+    expect(widgetBranchName(long)).toBe('feature/MCE-1234-some-very-…');
+    expect(widgetBranchName(long).length).toBe(28);
   });
 });
