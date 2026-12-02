@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.10
+
+- Recommended extensions for Ctrl+click (go to declaration) and completion: when a project opens, UnIntelliJ offers the missing ones its files need — Language Support for Java and Debugger for Java (Java / Maven / Gradle), XML by Red Hat (`.xml`), CSS Navigation (`.html`, `.css`, `.scss`, `.less`: Ctrl+click on a class or id goes to its selector) and Angular Language Service (`angular.json`). Choose… / Not Now / Don't Ask Again, then checkboxes; nothing is installed without your choice. Also with the command Install Recommended Extensions…, and listed in Settings › Plugins.
+- Search Everywhere: when the All tab finds no file, class or symbol, it searches the files' text and shows the matching lines in a Text section. Several words match glued or separated by spaces, `-`, `_` or `.` (`lien header` finds `lien-header`, `lien_header`, `lienHeader`), there and in the Text tab.
+
 ## 0.6.9
 
 - Database tool window: data source folders, nested to any depth. Right-click a data source › Move to Folder…, or drag it onto a folder; ⋯ › New Data Source Folder… creates one (`a/b` for a folder b in a folder a). A folder can be dragged, renamed or removed (its data sources move up). The folder is also editable in Data Sources (Folder: `a/b`).
