@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.11
+
+- Commit tool window: clicking a file no longer scrolls the list back to the top (nor does a refresh).
+- Commit tool window: clicking a changelist header (Changes, Unversioned Files…) selects all its changes, like IntelliJ — Rollback then reverts them all at once, also from the header's context menu. Ctrl+click on another header adds its changes. The arrow or a double-click expands / collapses it.
+
 ## 0.6.10
 
 - Recommended extensions for Ctrl+click (go to declaration) and completion: when a project opens, UnIntelliJ offers the missing ones its files need — Language Support for Java and Debugger for Java (Java / Maven / Gradle), XML by Red Hat (`.xml`), CSS Navigation (`.html`, `.css`, `.scss`, `.less`: Ctrl+click on a class or id goes to its selector) and Angular Language Service (`angular.json`). Choose… / Not Now / Don't Ask Again, then checkboxes; nothing is installed without your choice. Also with the command Install Recommended Extensions…, and listed in Settings › Plugins.
