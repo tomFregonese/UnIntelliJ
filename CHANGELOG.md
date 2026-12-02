@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.9
+
+- Database tool window: data source folders, nested to any depth. Right-click a data source › Move to Folder…, or drag it onto a folder; ⋯ › New Data Source Folder… creates one (`a/b` for a folder b in a folder a). A folder can be dragged, renamed or removed (its data sources move up). The folder is also editable in Data Sources (Folder: `a/b`).
+- Islands+ title bar: long branch names are shortened with `…` like IntelliJ (full name in the tooltip and the branches popup); the project and branch widgets never wrap and sit after VS Code's menu on Windows / Linux; the run widget sits next to VS Code's own title bar buttons on the right.
+
 ## 0.6.8
 
 - Commit tool window, branch widget and Git log show the workspace's repository: opening a file from another Git repository (or from outside Git) no longer switches them to it (they showed its branch and no changes). With several repositories in the workspace, they still follow the active file among them.
