@@ -3,11 +3,14 @@ import { t } from '../i18n/i18n';
 import { matchRanges, pickMatch, speedSearchMatch, step } from '../search/speedSearch';
 import { Connections, DataSourceStore } from './connections';
 import { COLOR_VALUES, DataSource, describeSource, inDatabase, shownDatabases, visibleSchemas } from './dataSourceLogic';
+import { folderContent, folderOf, FolderPath, formatFolder, moveFolder, moveSources, sourcesUnder } from './folderLogic';
 
 type Folder = 'tables' | 'views' | 'functions' | 'sequences' | 'keys' | 'indexes';
 
 /** Nodes under a database carry the source moved to that database (`inDatabase`). */
 export type DbNode =
+  /** A data source folder (IntelliJ's data source group); `path` from the top. */
+  | { kind: 'group'; path: FolderPath }
   | { kind: 'source'; source: DataSource }
   | { kind: 'database'; source: DataSource }
   | { kind: 'schema'; source: DataSource; schema: string }
@@ -24,6 +27,8 @@ export const SPEED_SEARCH_CONTEXT = 'unintellij.database.speedSearch';
 /** Stable identity of a node: also its tree item id (columns and routines: under their parent's). */
 function ownKey(node: DbNode, parentKey: string): string {
   switch (node.kind) {
+    case 'group':
+      return `group:${JSON.stringify(node.path)}`;
     case 'source':
       return `source:${node.source.id}`;
     case 'database':
@@ -44,6 +49,8 @@ function ownKey(node: DbNode, parentKey: string): string {
 /** Text shown for a node, which speed search matches. */
 function labelOf(node: DbNode): string | undefined {
   switch (node.kind) {
+    case 'group':
+      return node.path[node.path.length - 1];
     case 'source':
       return node.source.name;
     case 'database':
@@ -61,8 +68,14 @@ function labelOf(node: DbNode): string | undefined {
   }
 }
 
-/** IntelliJ's Database tool window: data source › database › schema › tables / views / routines / sequences › columns, keys, indexes. */
-export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Disposable {
+/** IntelliJ's Database tool window: folders › data source › database › schema › tables / views / routines / sequences › columns, keys, indexes. */
+/** Drag and drop of data sources and folders inside the Database tool window. */
+const DRAG_MIME = 'application/vnd.code.tree.unintellij.database';
+type Dragged = { folder: FolderPath } | { source: string };
+
+export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.TreeDragAndDropController<DbNode>, vscode.Disposable {
+  readonly dragMimeTypes = [DRAG_MIME];
+  readonly dropMimeTypes = [DRAG_MIME];
   private readonly changed = new vscode.EventEmitter<DbNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   readonly view: vscode.TreeView<DbNode>;
@@ -85,7 +98,7 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Dis
     private readonly store: DataSourceStore,
     private readonly connections: Connections,
   ) {
-    this.view = vscode.window.createTreeView('unintellij.database', { treeDataProvider: this, showCollapseAll: true, canSelectMany: false });
+    this.view = vscode.window.createTreeView('unintellij.database', { treeDataProvider: this, dragAndDropController: this, showCollapseAll: true, canSelectMany: false });
     this.disposables.push(
       this.view,
       this.changed,
@@ -100,6 +113,32 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Dis
       }),
       this.view.onDidChangeVisibility((e) => !e.visible && this.clearSearch()),
     );
+  }
+
+  /** Folders and data sources can be dragged (tables and the rest stay put). */
+  handleDrag(nodes: readonly DbNode[], data: vscode.DataTransfer): void {
+    const dragged = nodes.flatMap((n): Dragged[] => (n.kind === 'group' ? [{ folder: n.path }] : n.kind === 'source' ? [{ source: n.source.id }] : []));
+    if (dragged.length > 0) {
+      data.set(DRAG_MIME, new vscode.DataTransferItem(dragged));
+    }
+  }
+
+  /** Dropped on a folder: into it; on a data source (or anything under it): into its folder; on empty space: to the top. */
+  async handleDrop(target: DbNode | undefined, data: vscode.DataTransfer): Promise<void> {
+    const dragged = data.get(DRAG_MIME)?.value as Dragged[] | undefined;
+    const owner = target && 'source' in target ? this.store.get(target.source.id) : undefined;
+    const destination = !target ? [] : target.kind === 'group' ? target.path : owner ? folderOf(owner) : undefined;
+    if (!dragged || !destination) {
+      return;
+    }
+    const before = this.store.all;
+    let sources = before;
+    for (const item of dragged) {
+      sources = 'source' in item ? moveSources(sources, [item.source], destination) : (moveFolder(sources, item.folder, destination) ?? sources);
+    }
+    if (JSON.stringify(sources) !== JSON.stringify(before)) {
+      await this.store.save(sources, {});
+    }
   }
 
   /** Reloads everything from the databases. */
@@ -240,6 +279,17 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Dis
   getTreeItem(node: DbNode): vscode.TreeItem {
     const collapsed = vscode.TreeItemCollapsibleState.Collapsed;
     switch (node.kind) {
+      case 'group': {
+        const name = node.path[node.path.length - 1];
+        const item = new vscode.TreeItem(this.label(node, name), collapsed);
+        const count = sourcesUnder(this.store.all, node.path).length;
+        item.description = count === 1 ? t('1 data source') : t('{0} data sources', count);
+        item.iconPath = vscode.ThemeIcon.Folder;
+        item.tooltip = formatFolder(node.path);
+        item.contextValue = 'group';
+        item.id = ownKey(node, '');
+        return item;
+      }
       case 'source': {
         const item = new vscode.TreeItem(this.label(node, node.source.name), collapsed);
         item.description = describeSource(node.source) + (node.source.readOnly ? ` · ${t('read-only')}` : '');
@@ -312,7 +362,7 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Dis
     let children: DbNode[];
     let failed = false;
     try {
-      children = node ? await this.children(node) : this.store.all.map((source): DbNode => ({ kind: 'source', source }));
+      children = node ? await this.children(node) : this.folderNodes([]);
     } catch (error) {
       children = [{ kind: 'error', message: error instanceof Error ? error.message : String(error) }];
       failed = true;
@@ -342,8 +392,16 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Dis
     return rows.map((r) => String(r[0]));
   }
 
+  /** Sub-folders then data sources of a folder (`[]`: the top of the tree). */
+  private folderNodes(path: FolderPath): DbNode[] {
+    const content = folderContent(this.store.all, path);
+    return [...content.folders.map((name): DbNode => ({ kind: 'group', path: [...path, name] })), ...content.sources.map((source): DbNode => ({ kind: 'source', source }))];
+  }
+
   private async children(node: DbNode): Promise<DbNode[]> {
     switch (node.kind) {
+      case 'group':
+        return this.folderNodes(node.path);
       case 'source':
         return shownDatabases(node.source).map((database) => ({ kind: 'database', source: inDatabase(node.source, database) }));
       case 'database': {

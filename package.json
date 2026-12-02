@@ -483,6 +483,27 @@
         "icon": "$(checklist)"
       },
       {
+        "command": "unintellij.database.newFolder",
+        "title": "%command.unintellij.database.newFolder%",
+        "category": "%command.category%",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "unintellij.database.moveToFolder",
+        "title": "%command.unintellij.database.moveToFolder%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.database.renameFolder",
+        "title": "%command.unintellij.database.renameFolder%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.database.removeFolder",
+        "title": "%command.unintellij.database.removeFolder%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.database.openTable",
         "title": "%command.unintellij.database.openTable%",
         "category": "%command.category%",
@@ -858,6 +879,18 @@
           "when": "false"
         },
         {
+          "command": "unintellij.database.moveToFolder",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.database.renameFolder",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.database.removeFolder",
+          "when": "false"
+        },
+        {
           "command": "unintellij.database.openTable",
           "when": "false"
         },
@@ -1178,6 +1211,11 @@
           "group": "navigation@5"
         },
         {
+          "command": "unintellij.database.newFolder",
+          "when": "view == unintellij.database",
+          "group": "1_folders@1"
+        },
+        {
           "command": "unintellij.project.selectMode",
           "when": "view == unintellij.project",
           "group": "navigation@0"
@@ -1288,6 +1326,26 @@
           "command": "unintellij.database.disconnect",
           "when": "view == unintellij.database && viewItem == 'source connected'",
           "group": "3_source@2"
+        },
+        {
+          "command": "unintellij.database.moveToFolder",
+          "when": "view == unintellij.database && viewItem =~ /^(source|group)/",
+          "group": "4_folder@1"
+        },
+        {
+          "command": "unintellij.database.newFolder",
+          "when": "view == unintellij.database && viewItem == group",
+          "group": "4_folder@2"
+        },
+        {
+          "command": "unintellij.database.renameFolder",
+          "when": "view == unintellij.database && viewItem == group",
+          "group": "4_folder@3"
+        },
+        {
+          "command": "unintellij.database.removeFolder",
+          "when": "view == unintellij.database && viewItem == group",
+          "group": "4_folder@4"
         },
         {
           "command": "unintellij.project.newFile",

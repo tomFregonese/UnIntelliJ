@@ -7,6 +7,7 @@ import { ResultsView } from './resultsView';
 import { SqlEditor } from './sqlEditor';
 import { quoteIdent } from './sqlLogic';
 import { DataSource, shownDatabases, visibleSchemas, withDatabases, withSchemas } from './dataSourceLogic';
+import { allFolders, folderOf, FolderPath, formatFolder, moveFolder, moveSources, parseFolder, removeFolder, renameFolder, samePath } from './folderLogic';
 
 /** PostgreSQL support (IntelliJ's Database tool window, data sources, SQL consoles, results). */
 export function registerDatabase(context: vscode.ExtensionContext): vscode.Disposable[] {
@@ -121,6 +122,63 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
       }
     }),
     vscode.commands.registerCommand('unintellij.database.speedSearch', (action: Parameters<DatabaseView['speedSearch']>[0]) => view.speedSearch(action ?? {})),
+    // Data source folders (IntelliJ's groups), any depth: also by drag and drop in the tree.
+    vscode.commands.registerCommand('unintellij.database.newFolder', async (node?: DbNode) => {
+      const parent = node?.kind === 'group' ? node.path : [];
+      const path = await askFolderName(parent);
+      if (!path) {
+        return;
+      }
+      const preselected = node && 'source' in node ? node.source.id : undefined;
+      const picked = await vscode.window.showQuickPick(
+        store.all.map((s) => ({ label: s.name, description: formatFolder(folderOf(s)), id: s.id, picked: s.id === preselected })),
+        { canPickMany: true, title: t('New folder {0}', formatFolder(path)), placeHolder: t('Check the data sources to put in it (a folder holds at least one)') },
+      );
+      if (picked?.length) {
+        await store.save(moveSources(store.all, picked.map((p) => p.id), path), {});
+      }
+    }),
+    vscode.commands.registerCommand('unintellij.database.moveToFolder', async (node?: DbNode) => {
+      const moved = node ?? view.view.selection[0];
+      if (moved?.kind !== 'group' && moved?.kind !== 'source') {
+        return;
+      }
+      const current = moved.kind === 'group' ? moved.path.slice(0, -1) : folderOf(store.get(moved.source.id) ?? moved.source);
+      const apply = (destination: FolderPath) => (moved.kind === 'group' ? moveFolder(store.all, moved.path, destination) : moveSources(store.all, [moved.source.id], destination));
+      type Choice = vscode.QuickPickItem & { path?: FolderPath };
+      const choices: Choice[] = [
+        ...(current.length > 0 ? [{ label: `$(root-folder) ${t('No Folder')}`, path: [] }] : []),
+        ...allFolders(store.all)
+          .filter((f) => !samePath(f, current) && apply(f) !== undefined)
+          .map((f): Choice => ({ label: `$(folder) ${f[f.length - 1]}`, description: f.length > 1 ? formatFolder(f.slice(0, -1)) : undefined, path: f })),
+        { label: `$(new-folder) ${t('New Folder…')}` },
+      ];
+      const choice = await vscode.window.showQuickPick(choices, { title: t('Move {0} to', moved.kind === 'group' ? formatFolder(moved.path) : moved.source.name), matchOnDescription: true });
+      const destination = choice && (choice.path ?? (await askFolderName([])));
+      const sources = destination && apply(destination);
+      if (sources) {
+        await store.save(sources, {});
+      }
+    }),
+    vscode.commands.registerCommand('unintellij.database.renameFolder', async (node?: DbNode) => {
+      if (node?.kind !== 'group') {
+        return;
+      }
+      const name = await vscode.window.showInputBox({
+        title: t('Rename Folder'),
+        value: node.path[node.path.length - 1],
+        validateInput: (value) => (renameFolder(store.all, node.path, value) ? undefined : t('Enter a name without /')),
+      });
+      const sources = name === undefined ? undefined : renameFolder(store.all, node.path, name);
+      if (sources) {
+        await store.save(sources, {});
+      }
+    }),
+    vscode.commands.registerCommand('unintellij.database.removeFolder', async (node?: DbNode) => {
+      if (node?.kind === 'group') {
+        await store.save(removeFolder(store.all, node.path), {});
+      }
+    }),
     vscode.commands.registerCommand('unintellij.database.copyName', async (node?: DbNode) => {
       const name = node?.kind === 'table' ? `${quoteIdent(node.schema)}.${quoteIdent(node.name)}` : node?.kind === 'schema' ? quoteIdent(node.schema) : node?.kind === 'leaf' ? node.label : undefined;
       if (name) {
@@ -128,6 +186,17 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
       }
     }),
   ];
+}
+
+/** Asks a folder name (`a/b` for sub-folders), created under `parent`. */
+async function askFolderName(parent: FolderPath): Promise<string[] | undefined> {
+  const text = await vscode.window.showInputBox({
+    title: parent.length ? t('New folder in {0}', formatFolder(parent)) : t('New Folder'),
+    prompt: t('Folder name; a/b creates a folder b in a folder a'),
+    validateInput: (value) => (parseFolder(value).length ? undefined : t('Enter a folder name')),
+  });
+  const path = text === undefined ? [] : parseFolder(text);
+  return path.length ? [...parent, ...path] : undefined;
 }
 
 /**

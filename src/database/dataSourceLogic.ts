@@ -37,6 +37,8 @@ export interface DataSource {
   databases?: string[];
   /** Schemas shown, per database; a database without an entry shows every non-system schema. */
   schemaFilter?: Record<string, string[]>;
+  /** Folder of the Database tool window, outermost first (see folderLogic); missing: at the top. */
+  folder?: string[];
 }
 
 export function newDataSource(id: string, existingNames: readonly string[]): DataSource {

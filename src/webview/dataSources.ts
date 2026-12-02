@@ -3,6 +3,7 @@
  * connection form on the right, Test Connection, OK / Cancel / Apply like IntelliJ.
  */
 import { COLOR_VALUES, DataSource, describeSource, newDataSource, SOURCE_COLORS, SSL_MODES, SourceColor, SslMode, validateDataSource } from '../database/dataSourceLogic';
+import { folderOf, formatFolder, parseFolder } from '../database/folderLogic';
 import type { DataSourcesModel, FromDataSourcesWebview, ToDataSourcesWebview } from '../database/dataSourcesProtocol';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 
@@ -213,6 +214,11 @@ function renderForm(): HTMLElement {
     'div',
     { className: 'group' },
     row(t('Name:'), input('name', source.name)),
+    row(
+      t('Folder:'),
+      h('input', { type: 'text', value: formatFolder(folderOf(source)), placeholder: t('<none>'), onChange: (e: Event) => update({ folder: parseFolder((e.target as HTMLInputElement).value) }) }),
+      t('Folder in the Database tool window; a/b for a folder b in a folder a. Folders can also be dragged there.'),
+    ),
     row(t('Host:'), input('host', source.host, 'localhost')),
     row(t('Port:'), h('input', { type: 'number', value: source.port, min: 1, max: 65535, onInput: (e: Event) => update({ port: Number((e.target as HTMLInputElement).value) }) })),
     row(t('Database:'), input('database', source.database, 'postgres'), t('Connection database. Other databases and the schemas shown are chosen in the Database tool window: right-click › Choose Databases… / Choose Schemas…')),
