@@ -113,9 +113,9 @@ function applyNewState(next: CommitViewState): void {
   persist();
 }
 
-function contextFor(section: RowContext['webviewSection'], path?: string, changelistId?: string): string {
-  const paths = path ? (selection.has(path) ? [...selection] : [path]) : undefined;
-  const ctx: RowContext = { webviewSection: section, paths, changelistId, preventDefaultContextMenuItems: true };
+function contextFor(section: RowContext['webviewSection'], path: string): string {
+  const paths = selection.has(path) ? [...selection] : [path];
+  const ctx: RowContext = { webviewSection: section, paths, preventDefaultContextMenuItems: true };
   return JSON.stringify(ctx);
 }
 
@@ -194,22 +194,38 @@ function renderGroup(group: Group): HTMLElement[] {
   box.disabled = paths.length === 0;
   const isCollapsed = collapsed.has(group.id);
   const section: RowContext['webviewSection'] = group.id === UNVERSIONED ? 'unversioned' : 'changelist';
+  const toggleCollapsed = (): void => {
+    if (isCollapsed) {
+      collapsed.delete(group.id);
+    } else {
+      collapsed.add(group.id);
+    }
+    persist();
+    render();
+  };
+  const groupSelected = paths.length > 0 && paths.every((p) => selection.has(p));
+  const chevron = icon(isCollapsed ? 'chevron-right' : 'chevron-down');
+  chevron.addEventListener('click', (e) => (e.stopPropagation(), toggleCollapsed()));
   const header = h(
     'div',
     {
-      className: `row group${group.active && state!.changelistsEnabled ? ' active' : ''}`,
-      'data-vscode-context': group.id === UNVERSIONED ? contextFor('unversioned') : contextFor('changelist', undefined, group.id),
-      onClick: () => {
-        if (isCollapsed) {
-          collapsed.delete(group.id);
-        } else {
-          collapsed.add(group.id);
+      className: `row group${group.active && state!.changelistsEnabled ? ' active' : ''}${groupSelected ? ' selected' : ''}`,
+      // Right-click › Rollback reverts all the group's changes.
+      'data-vscode-context': JSON.stringify({ webviewSection: section, paths, changelistId: group.id === UNVERSIONED ? undefined : group.id, preventDefaultContextMenuItems: true } satisfies RowContext),
+      // IntelliJ: clicking a changelist selects all its changes (Rollback then reverts them all);
+      // the arrow or a double-click expands / collapses it.
+      onClick: (e: MouseEvent) => {
+        if (e.detail > 1) {
+          return;
         }
-        persist();
+        selection = e.ctrlKey || e.metaKey ? new Set([...selection, ...paths]) : new Set(paths);
+        anchor = paths[0];
         render();
+        (document.querySelector('.changes') as HTMLElement | null)?.focus({ preventScroll: true });
       },
+      onDblclick: toggleCollapsed,
     },
-    icon(isCollapsed ? 'chevron-right' : 'chevron-down'),
+    chevron,
     box,
     h('span', { className: 'group-name' }, group.name),
     group.active && state!.changelistsEnabled && h('span', { className: 'active-label' }, t('(active)')),
@@ -303,13 +319,16 @@ function render(): void {
 
   const focusedId = document.activeElement?.id;
   const hadListFocus = document.activeElement?.classList.contains('changes');
+  // The list is rebuilt: keep where it was scrolled (a click or a refresh must not jump to the top).
+  const scrollTop = document.querySelector('.changes')?.scrollTop ?? 0;
   app.replaceChildren(toolbar, list, commitArea);
+  list.scrollTop = scrollTop;
   if (focusedId === 'message') {
     const area = document.getElementById('message') as HTMLTextAreaElement;
     area.focus();
     area.setSelectionRange(area.value.length, area.value.length);
   } else if (hadListFocus) {
-    (document.querySelector('.changes') as HTMLElement).focus();
+    list.focus({ preventScroll: true });
   }
 }
 

@@ -1092,6 +1092,11 @@
           "when": "webviewId == 'unintellij.commit' && webviewSection == 'unversioned'"
         },
         {
+          "command": "unintellij.commit.rollback",
+          "group": "2_changes@1",
+          "when": "webviewId == 'unintellij.commit' && webviewSection == 'changelist'"
+        },
+        {
           "command": "unintellij.commit.setActiveChangelist",
           "group": "1_changelist@1",
           "when": "webviewId == 'unintellij.commit' && webviewSection == 'changelist' && config.unintellij.vcs.changelists.enabled"

@@ -64,6 +64,7 @@ export const MENUS = {
       ['unintellij.commit.jumpToSource', '1_vcs@2'],
       ['unintellij.commit.rollback', '2_delete@1'],
     ]),
+    ...commitMenu('changelist', [['unintellij.commit.rollback', '2_changes@1']]),
     ...commitMenu(
       'changelist',
       [

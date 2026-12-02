@@ -91,4 +91,37 @@ describe('Commit tool window webview', () => {
     expect(isChecked('a.ts')).toBe(true);
     expect(isChecked('c.ts')).toBe(true);
   });
+
+  it('selects all the changes of a changelist when its header is clicked, for Rollback', async () => {
+    await deliver({ type: 'state', state });
+    const header = [...document.querySelectorAll<HTMLElement>('.row.group')][0];
+    header.click();
+    const selected = [...document.querySelectorAll('.row.file.selected .name')].map((n) => n.textContent);
+    expect(selected).toEqual(['a.ts', 'b.ts', 'z2.ts', 'Z10.ts']);
+    expect(document.querySelector('.row.group.selected .group-name')!.textContent).toBe('Changes');
+    document.querySelector<HTMLButtonElement>('button[title="Rollback…"]')!.click();
+    expect(sent.at(-1)).toEqual({ type: 'rollback', paths: expect.arrayContaining(['/repo/zz/a.ts', '/repo/src/b.ts', '/repo/src/z2.ts', '/repo/lib/Z10.ts']) });
+    expect(sent.at(-1)).toMatchObject({ paths: { length: 4 } });
+    expect(JSON.parse([...document.querySelectorAll<HTMLElement>('.row.group')][0].dataset.vscodeContext!)).toMatchObject({ webviewSection: 'changelist', changelistId: 'default', paths: expect.arrayContaining(['/repo/src/b.ts']) });
+  });
+
+  it('expands and collapses a changelist with its arrow or a double-click, not a single click', async () => {
+    const header = () => [...document.querySelectorAll<HTMLElement>('.row.group')][1];
+    header().click();
+    expect(row('c.ts')).toBeDefined();
+    header().querySelector<HTMLElement>('.icon')!.click();
+    expect(row('c.ts')).toBeUndefined();
+    header().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(row('c.ts')).toBeDefined();
+  });
+
+  it('keeps the list scrolled where it was when a file is clicked', async () => {
+    const list = document.querySelector<HTMLElement>('.changes')!;
+    list.scrollTop = 120;
+    row('z2.ts').click();
+    expect(document.querySelector<HTMLElement>('.changes')).not.toBe(list);
+    expect(document.querySelector<HTMLElement>('.changes')!.scrollTop).toBe(120);
+    await deliver({ type: 'state', state });
+    expect(document.querySelector<HTMLElement>('.changes')!.scrollTop).toBe(120);
+  });
 });
