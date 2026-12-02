@@ -17,7 +17,7 @@ const TAB_LABELS: Record<TabId, string> = { all: 'All', classes: 'Classes', file
 export const VISIBLE_CONTEXT_KEY = 'unintellij.searchEverywhereVisible';
 
 const CLASS_KINDS = new Set([vscode.SymbolKind.Class, vscode.SymbolKind.Interface, vscode.SymbolKind.Enum, vscode.SymbolKind.Struct]);
-const LIMITS = { all: 5, tab: 100, text: 200 };
+const LIMITS = { all: 5, tab: 100, text: 200, allText: 10 };
 
 export interface SearchItem extends vscode.QuickPickItem {
   open?(toSide: boolean): Thenable<unknown>;
@@ -290,11 +290,11 @@ export class SearchEverywhere implements vscode.Disposable {
       case 'text':
         return this.textItems(raw, token);
       case 'all':
-        return this.allItems(raw, query);
+        return this.allItems(raw, query, token);
     }
   }
 
-  private async allItems(raw: string, query: ParsedQuery): Promise<SearchItem[]> {
+  private async allItems(raw: string, query: ParsedQuery, token: vscode.CancellationToken): Promise<SearchItem[]> {
     if (raw.trim() === '') {
       return this.recentItems(query, 15);
     }
@@ -315,7 +315,13 @@ export class SearchEverywhere implements vscode.Disposable {
       [t('Symbols'), this.paged(symbols.filter((s) => !shownClasses.some((c) => c.label === s.label && c.description === s.description)), limit)],
       [t('Actions'), this.actionItems(raw, LIMITS.all)],
     ];
-    return sections.flatMap(([label, items]) => (items.length === 0 ? [] : [{ label, kind: vscode.QuickPickItemKind.Separator }, ...items]));
+    const found = sections.flatMap(([label, items]) => (items.length === 0 ? [] : [{ label, kind: vscode.QuickPickItemKind.Separator }, ...items]));
+    if (hasResults(found)) {
+      return found;
+    }
+    // No file, class or symbol: look in the files' text, like the Find in Files view.
+    const text = await this.textItems(raw, token, LIMITS.allText + this.pages * 10);
+    return text.length === 0 ? found : [...found, { label: t('Text'), kind: vscode.QuickPickItemKind.Separator }, ...text];
   }
 
   private fileItem(file: IndexedFile, query: ParsedQuery): SearchItem {
@@ -414,12 +420,11 @@ export class SearchEverywhere implements vscode.Disposable {
     return items;
   }
 
-  private async textItems(raw: string, token: vscode.CancellationToken): Promise<SearchItem[]> {
-    if (raw.length < 2) {
+  private async textItems(raw: string, token: vscode.CancellationToken, limit = LIMITS.text * (this.pages + 1)): Promise<SearchItem[]> {
+    if (raw.trim().length < 2) {
       return [];
     }
     const folders = vscode.workspace.workspaceFolders?.map((f) => f.uri) ?? [];
-    const limit = LIMITS.text * (this.pages + 1);
     const matches = await searchText({
       query: raw,
       folders,

@@ -2,6 +2,7 @@ import { ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { wordsPattern } from './textPattern';
 
 export interface TextMatch {
   uri: vscode.Uri;
@@ -41,7 +42,7 @@ export interface TextSearchOptions {
 }
 
 /**
- * Plain-text, smart-case search in the workspace folders. Resolves with at most `maxResults`
+ * Smart-case search (plain text, or {@link wordsPattern} for several words) in the workspace folders. Resolves with at most `maxResults`
  * matches, or undefined when ripgrep is not available.
  */
 export async function searchText(options: TextSearchOptions): Promise<TextMatch[] | undefined> {
@@ -63,14 +64,15 @@ export async function searchText(options: TextSearchOptions): Promise<TextMatch[
 }
 
 function runRipgrep(rg: string, folder: vscode.Uri, options: TextSearchOptions, results: TextMatch[]): Promise<void> {
-  const args = ['--json', '--fixed-strings', '--smart-case', '--max-columns', '500', '--max-filesize', '2M', '--max-count', '20'];
+  const pattern = wordsPattern(options.query);
+  const args = ['--json', ...(pattern ? [] : ['--fixed-strings']), '--smart-case', '--max-columns', '500', '--max-filesize', '2M', '--max-count', '20'];
   if (options.includeIgnored) {
     args.push('--no-ignore', '--hidden');
   }
   for (const glob of options.excludeGlobs) {
     args.push('-g', `!${glob.replace(/^\*\*\//, '')}`);
   }
-  args.push('--', options.query, '.');
+  args.push('--', pattern ?? options.query, '.');
 
   return new Promise((resolve) => {
     let child: ChildProcess;
