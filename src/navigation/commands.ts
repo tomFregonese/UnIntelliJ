@@ -4,6 +4,8 @@ import { NavigationHistory } from '../search/history';
 import { RecentPopups, showFileStructure } from '../search/popups';
 import { SearchEverywhere, TabId } from '../search/searchEverywhere';
 import { JavaServer } from '../settings/javaServer';
+import { AngularNavigation } from './angular';
+import { Usages } from './usages';
 
 export interface Navigation {
   searchEverywhere: SearchEverywhere;
@@ -36,6 +38,8 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.recentFiles', () => recent.showRecentFiles()),
       vscode.commands.registerCommand('unintellij.recentLocations', () => recent.showRecentLocations()),
       vscode.commands.registerCommand('unintellij.fileStructure', () => showFileStructure(context.extensionUri)),
+      ...new Usages(context.extensionUri).register(),
+      new AngularNavigation(),
     ],
   };
 }

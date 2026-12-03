@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { showGitError } from './gitErrors';
 import { VcsService } from './vcsService';
 import { t } from '../i18n/i18n';
 
@@ -13,7 +14,10 @@ export class Conflicts implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private lastCount = 0;
 
-  constructor(private readonly vcs: VcsService) {
+  constructor(
+    private readonly vcs: VcsService,
+    private readonly log: vscode.LogOutputChannel,
+  ) {
     this.disposables.push(
       vcs.onDidChange(() => this.onChange()),
       vscode.commands.registerCommand('unintellij.git.resolveConflicts', () => this.show()),
@@ -59,7 +63,7 @@ export class Conflicts implements vscode.Disposable {
     try {
       await picked?.run?.();
     } catch (error) {
-      void vscode.window.showErrorMessage(String(error instanceof Error ? error.message : error));
+      void showGitError(error, this.log);
     }
   }
 

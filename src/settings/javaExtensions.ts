@@ -18,8 +18,10 @@ interface Choice {
   id: string;
   label: string;
   detail: string;
-  /** Offered when the workspace has such a file. */
+  /** Offered when the workspace has such a file… */
   files: string;
+  /** …containing this text. */
+  containing?: string;
   java?: boolean;
 }
 
@@ -34,7 +36,7 @@ const CHOICES: readonly Choice[] = [
   { id: INTEGRATIONS.javaDebug.extensionId, label: 'Debugger for Java (Microsoft)', detail: 'Run and debug Java applications and Eclipse launch configurations.', files: JAVA_FILES, java: true },
   { id: INTEGRATIONS.xml.extensionId, label: 'XML (Red Hat)', detail: 'XML: completion, validation and Ctrl+click (pom.xml, XSD, Spring XML).', files: '**/*.xml' },
   { id: INTEGRATIONS.cssNavigation.extensionId, label: 'CSS Navigation', detail: 'Ctrl+click on a class or id in HTML, Angular, JSX or Vue goes to its CSS, SCSS or Less selector.', files: '**/*.{html,css,scss,less}' },
-  { id: INTEGRATIONS.angular.extensionId, label: 'Angular Language Service', detail: 'Angular templates: completion and Ctrl+click on components, inputs and pipes.', files: '**/angular.json' },
+  { id: INTEGRATIONS.angular.extensionId, label: 'Angular Language Service', detail: 'Angular templates: completion and Ctrl+click on components, inputs and pipes.', files: '{**/angular.json,**/package.json}', containing: '@angular' },
 ];
 
 /**
@@ -175,8 +177,17 @@ export async function showDisabled(names: readonly string[]): Promise<void> {
   }
 }
 
-async function hasFile(glob: string): Promise<boolean> {
-  return (await vscode.workspace.findFiles(glob, EXCLUDED, 1)).length > 0;
+async function hasFile(glob: string, containing?: string): Promise<boolean> {
+  if (containing === undefined) {
+    return (await vscode.workspace.findFiles(glob, EXCLUDED, 1)).length > 0;
+  }
+  for (const uri of await vscode.workspace.findFiles(glob, EXCLUDED, 50)) {
+    const bytes = await Promise.resolve(vscode.workspace.fs.readFile(uri)).catch(() => undefined);
+    if (bytes && Buffer.from(bytes).toString('utf8').includes(containing)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function isJavaProject(): Promise<boolean> {
@@ -185,6 +196,6 @@ export function isJavaProject(): Promise<boolean> {
 
 /** The choices whose files are in the workspace. */
 async function usefulHere(choices: readonly Choice[]): Promise<Choice[]> {
-  const present = await Promise.all(choices.map((c) => hasFile(c.files)));
+  const present = await Promise.all(choices.map((c) => hasFile(c.files, c.containing)));
   return choices.filter((_, i) => present[i]);
 }

@@ -2,7 +2,7 @@
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
   "description": "Make VS Code look and behave like IntelliJ IDEA (New UI / Islands).",
-  "version": "0.6.11",
+  "version": "0.6.12",
   "publisher": "TomFregonese",
   "license": "MIT",
   "private": true,
@@ -366,6 +366,16 @@
       {
         "command": "unintellij.toggleReadOnly",
         "title": "%command.unintellij.toggleReadOnly%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.gotoDeclarationOrUsages",
+        "title": "%command.unintellij.gotoDeclarationOrUsages%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.showUsages",
+        "title": "%command.unintellij.showUsages%",
         "category": "%command.category%"
       },
       {
@@ -1447,7 +1457,7 @@
       },
       {
         "key": "ctrl+b",
-        "command": "editor.action.revealDefinition",
+        "command": "unintellij.gotoDeclarationOrUsages",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoDeclaration && (editorTextFocus)"
       },
       {
@@ -1467,7 +1477,7 @@
       },
       {
         "key": "ctrl+alt+f7",
-        "command": "editor.action.referenceSearch.trigger",
+        "command": "unintellij.showUsages",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ShowUsages && (editorTextFocus)"
       },
       {
@@ -2103,7 +2113,7 @@
       },
       {
         "key": "cmd+b",
-        "command": "editor.action.revealDefinition",
+        "command": "unintellij.gotoDeclarationOrUsages",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoDeclaration && (editorTextFocus)"
       },
       {
@@ -2123,7 +2133,7 @@
       },
       {
         "key": "cmd+alt+f7",
-        "command": "editor.action.referenceSearch.trigger",
+        "command": "unintellij.showUsages",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ShowUsages && (editorTextFocus)"
       },
       {
@@ -3486,6 +3496,8 @@
       "editor.guides.bracketPairs": false,
       "editor.stickyScroll.enabled": true,
       "editor.linkedEditing": true,
+      "editor.gotoLocation.alternativeDefinitionCommand": "editor.action.revealDeclaration",
+      "editor.gotoLocation.alternativeDeclarationCommand": "",
       "workbench.editor.enablePreview": false,
       "workbench.startupEditor": "welcomePageInEmptyWorkbench",
       "files.autoSave": "afterDelay",

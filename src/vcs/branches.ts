@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { showGitError } from './gitErrors';
 import { getSetting } from '../config/settings';
 import { shortcutFor } from '../search/actions';
 import { BranchInfo, COMMIT_FORMAT, listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, REF_FORMAT, trackingLabel, validateBranchName } from './branchesLogic';
@@ -24,6 +25,7 @@ export class Branches implements vscode.Disposable {
   constructor(
     private readonly vcs: VcsService,
     private readonly state: vscode.Memento,
+    private readonly log: vscode.LogOutputChannel,
   ) {
     this.disposables.push(vcs.onDidChange(() => this.onChange()));
     this.onChange();
@@ -87,7 +89,7 @@ export class Branches implements vscode.Disposable {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, run);
       return true;
     } catch (error) {
-      void vscode.window.showErrorMessage(t('{0} failed: {1}', title, error instanceof Error ? error.message : String(error)));
+      void showGitError(error, this.log, title);
       return false;
     }
   }

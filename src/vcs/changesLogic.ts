@@ -101,15 +101,22 @@ export function mergeChanges(raw: readonly RawChange[]): FileChange[] {
 export interface CommitPlan {
   /** Staged files that are not part of this commit: unstage them first. */
   unstage: string[];
-  /** Files to stage (all checked files, including deletions and new files). */
-  stage: string[];
+  /**
+   * Checked files git already knows (modified, deleted, added, in conflict): staged with
+   * `git add -u`, which, unlike `git add -A`, also accepts them when a .gitignore ignores their folder.
+   */
+  stageTracked: string[];
+  /** Checked unversioned files: staged with a plain `git add`. */
+  stageUntracked: string[];
 }
 
 /** What to do with the index so that the commit contains exactly the checked files. */
 export function planCommit(changes: readonly FileChange[], checked: ReadonlySet<string>): CommitPlan {
+  const stage = changes.filter((c) => checked.has(c.path));
   return {
     unstage: changes.filter((c) => c.staged && !checked.has(c.path)).map((c) => c.path),
-    stage: changes.filter((c) => checked.has(c.path)).map((c) => c.path),
+    stageTracked: stage.filter((c) => c.status !== 'U').map((c) => c.path),
+    stageUntracked: stage.filter((c) => c.status === 'U').map((c) => c.path),
   };
 }
 
@@ -182,3 +189,4 @@ export function moveToChangelist(state: ChangelistState, paths: readonly string[
   }
   return { ...state, assignments };
 }
+

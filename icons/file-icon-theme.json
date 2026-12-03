@@ -37,11 +37,23 @@
     "typeScript_light": {
       "iconPath": "./files/typeScript_light.svg"
     },
+    "typeScriptTest": {
+      "iconPath": "./files/typeScriptTest.svg"
+    },
+    "typeScriptTest_light": {
+      "iconPath": "./files/typeScriptTest_light.svg"
+    },
     "javaScript": {
       "iconPath": "./files/javaScript.svg"
     },
     "javaScript_light": {
       "iconPath": "./files/javaScript_light.svg"
+    },
+    "javaScriptTest": {
+      "iconPath": "./files/javaScriptTest.svg"
+    },
+    "javaScriptTest_light": {
+      "iconPath": "./files/javaScriptTest_light.svg"
     },
     "html": {
       "iconPath": "./files/html.svg"
@@ -320,10 +332,26 @@
     "tsx": "typeScript",
     "mts": "typeScript",
     "cts": "typeScript",
+    "spec.ts": "typeScriptTest",
+    "spec.tsx": "typeScriptTest",
+    "spec.mts": "typeScriptTest",
+    "spec.cts": "typeScriptTest",
+    "test.ts": "typeScriptTest",
+    "test.tsx": "typeScriptTest",
+    "test.mts": "typeScriptTest",
+    "test.cts": "typeScriptTest",
     "js": "javaScript",
     "jsx": "javaScript",
     "mjs": "javaScript",
     "cjs": "javaScript",
+    "spec.js": "javaScriptTest",
+    "spec.jsx": "javaScriptTest",
+    "spec.mjs": "javaScriptTest",
+    "spec.cjs": "javaScriptTest",
+    "test.js": "javaScriptTest",
+    "test.jsx": "javaScriptTest",
+    "test.mjs": "javaScriptTest",
+    "test.cjs": "javaScriptTest",
     "html": "html",
     "htm": "html",
     "xhtml": "xhtml",
@@ -516,10 +544,26 @@
       "tsx": "typeScript_light",
       "mts": "typeScript_light",
       "cts": "typeScript_light",
+      "spec.ts": "typeScriptTest_light",
+      "spec.tsx": "typeScriptTest_light",
+      "spec.mts": "typeScriptTest_light",
+      "spec.cts": "typeScriptTest_light",
+      "test.ts": "typeScriptTest_light",
+      "test.tsx": "typeScriptTest_light",
+      "test.mts": "typeScriptTest_light",
+      "test.cts": "typeScriptTest_light",
       "js": "javaScript_light",
       "jsx": "javaScript_light",
       "mjs": "javaScript_light",
       "cjs": "javaScript_light",
+      "spec.js": "javaScriptTest_light",
+      "spec.jsx": "javaScriptTest_light",
+      "spec.mjs": "javaScriptTest_light",
+      "spec.cjs": "javaScriptTest_light",
+      "test.js": "javaScriptTest_light",
+      "test.jsx": "javaScriptTest_light",
+      "test.mjs": "javaScriptTest_light",
+      "test.cjs": "javaScriptTest_light",
       "html": "html_light",
       "htm": "html_light",
       "xhtml": "xhtml_light",

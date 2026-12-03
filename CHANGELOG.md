@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.12
+
+- Ctrl+click on a declaration (and Ctrl+B, Show Usages Ctrl+Alt+F7) shows IntelliJ's usages popup instead of VS Code's peek view: each usage with its file icon, its line of code and `file:line`; type to filter, Enter opens, the button opens to the side. With several declarations, a Choose Declaration list. Works without Islands+ (through the default of `editor.gotoLocation.alternativeDefinitionCommand`, which your own value overrides).
+- Angular without Angular Language Service: Ctrl+click on a component tag, a directive attribute or a pipe in a template goes to its class, on an input / output to the component's member, on a name in a binding, event or `{{ }}` to the member of the template's component; usages of a component, field or method include its uses in templates. Steps aside when Angular Language Service is installed, which is now also offered when a `package.json` uses `@angular` (not only with `angular.json`).
+- File icons: test files (`*.spec.ts`, `*.test.ts`, and JavaScript) show IntelliJ's test mark; CSS uses JetBrains' new purple icon, no longer close to TypeScript's.
+- Search Everywhere (double Shift) reopens with the last search when nothing is selected in the editor (for an hour).
+- Commit: tracked files in a folder a `.gitignore` ignores are committed like the others (`git add` refused the whole commit with "Failed to execute git").
+- Git errors show git's own reason (and what to do for a hook, a missing user name / email, `index.lock`, signing, long Windows paths) instead of "Failed to execute git", with Show Details and Show Git Output.
+- Islands+: an UnIntelliJ update now also updates Islands+ in VS Code (until now, its fixes only reached it after a VS Code update), then offers to reload the window.
+
 ## 0.6.11
 
 - Commit tool window: clicking a file no longer scrolls the list back to the top (nor does a refresh).

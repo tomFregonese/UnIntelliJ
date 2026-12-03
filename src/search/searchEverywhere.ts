@@ -17,6 +17,9 @@ const TAB_LABELS: Record<TabId, string> = { all: 'All', classes: 'Classes', file
 export const VISIBLE_CONTEXT_KEY = 'unintellij.searchEverywhereVisible';
 
 const CLASS_KINDS = new Set([vscode.SymbolKind.Class, vscode.SymbolKind.Interface, vscode.SymbolKind.Enum, vscode.SymbolKind.Struct]);
+/** How long the last query is offered again when the popup reopens without a selection. */
+const LAST_QUERY_MS = 60 * 60 * 1000;
+
 const LIMITS = { all: 5, tab: 100, text: 200, allText: 10 };
 
 export interface SearchItem extends vscode.QuickPickItem {
@@ -51,6 +54,8 @@ export class SearchEverywhere implements vscode.Disposable {
   private cancellation: vscode.CancellationTokenSource | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private actions: ActionEntry[] | undefined;
+  /** Last text typed, offered again (selected) when the popup reopens, like IntelliJ. */
+  private lastQuery: { value: string; at: number } | undefined;
   private readonly symbolCache = new Map<string, Promise<vscode.SymbolInformation[]>>();
 
   constructor(
@@ -98,10 +103,12 @@ export class SearchEverywhere implements vscode.Disposable {
     } else {
       const selection = vscode.window.activeTextEditor?.selection;
       const selected = selection && !selection.isEmpty && selection.isSingleLine ? vscode.window.activeTextEditor!.document.getText(selection) : '';
-      quickPick.value = selected;
+      const last = this.lastQuery && Date.now() - this.lastQuery.at < LAST_QUERY_MS ? this.lastQuery.value : '';
+      quickPick.value = selected || last;
     }
 
-    quickPick.onDidChangeValue(() => {
+    quickPick.onDidChangeValue((value) => {
+      this.lastQuery = { value, at: Date.now() };
       this.resetPaging();
       this.scheduleUpdate();
     });
@@ -120,6 +127,7 @@ export class SearchEverywhere implements vscode.Disposable {
     });
     quickPick.onDidTriggerButton((button) => this.onButton(button));
     quickPick.onDidHide(() => {
+      this.lastQuery = { value: quickPick.value, at: Date.now() };
       this.cancellation?.cancel();
       clearTimeout(this.timer);
       quickPick.dispose();

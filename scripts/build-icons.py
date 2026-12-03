@@ -72,6 +72,17 @@ def source_svg(expui: Path, name: str, dark: bool) -> Path:
 
 # --- File icon theme -----------------------------------------------------------------------------
 
+def layered(base: Path, overlay: Path) -> str:
+    """IntelliJ's layered icons (a file type with a marker, e.g. the test mark): both 16x16 SVGs, the
+    overlay's shapes drawn over the base."""
+    def inner(text: str) -> str:
+        text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+        return text[text.index(">", text.index("<svg")) + 1 : text.rindex("</svg>")].strip()
+    text = base.read_text(encoding="utf-8")
+    end = text.rindex("</svg>")
+    return f"{text[:end]}{inner(overlay.read_text(encoding='utf-8'))}\n{text[end:]}"
+
+
 def build_file_icons(expui: Path, spec: dict) -> None:
     out = ICONS / "files"
     if out.exists():
@@ -82,12 +93,15 @@ def build_file_icons(expui: Path, spec: dict) -> None:
     dark: dict = {"fileExtensions": {}, "fileNames": {}, "languageIds": {}, "folderNames": {}, "folderNamesExpanded": {}}
     light: dict = {"fileExtensions": {}, "fileNames": {}, "languageIds": {}, "folderNames": {}, "folderNamesExpanded": {}}
 
-    def define(icon_id: str, source: str) -> tuple[str, str]:
+    def define(icon_id: str, source: str, overlay: str | None = None) -> tuple[str, str]:
         for is_dark in (True, False):
             name = f"{icon_id}{'' if is_dark else '_light'}"
             if name in definitions:
                 continue
-            shutil.copyfile(source_svg(expui, source, is_dark), out / f"{name}.svg")
+            if overlay:
+                (out / f"{name}.svg").write_text(layered(source_svg(expui, source, is_dark), source_svg(expui, overlay, is_dark)), encoding="utf-8")
+            else:
+                shutil.copyfile(source_svg(expui, source, is_dark), out / f"{name}.svg")
             definitions[name] = {"iconPath": f"./files/{name}.svg"}
         return icon_id, f"{icon_id}_light"
 
@@ -96,7 +110,7 @@ def build_file_icons(expui: Path, spec: dict) -> None:
     root_d, root_l = define("rootFolder", spec["defaults"]["rootFolder"])
 
     for icon_id, icon in spec["icons"].items():
-        d, l = define(icon_id, icon["source"])
+        d, l = define(icon_id, icon["source"], icon.get("overlay"))
         for ext in icon.get("extensions", []):
             dark["fileExtensions"][ext] = d
             light["fileExtensions"][ext] = l

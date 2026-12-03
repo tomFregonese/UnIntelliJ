@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
 import { validateBranchName } from './branchesLogic';
@@ -173,8 +174,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
           break;
       }
     } catch (error) {
-      this.log.error(`Git log: ${String(error)}`);
-      void vscode.window.showErrorMessage(String(error instanceof Error ? error.message : error));
+      void showGitError(error, this.log);
     }
   }
 
@@ -200,7 +200,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     try {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.vcs.git(args));
     } catch (error) {
-      void vscode.window.showErrorMessage(t('{0} failed: {1}', title, error instanceof Error ? error.message : String(error)));
+      void showGitError(error, this.log, title);
     }
     await this.refresh();
   }

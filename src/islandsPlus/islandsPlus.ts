@@ -97,7 +97,7 @@ export class IslandsPlus implements vscode.Disposable {
       return;
     }
     if (enabled && status !== 'patched') {
-      await this.enable(userInitiated, status === 'clean' && !userInitiated && this.state.get<boolean>(APPLIED_KEY) === true);
+      await this.enable(userInitiated, status === 'outdated' ? 'refreshed' : status === 'clean' && !userInitiated && this.state.get<boolean>(APPLIED_KEY) === true ? 'vscodeUpdated' : 'installed');
     } else if (!enabled && status !== 'clean') {
       await this.disable();
     } else if (!enabled && userInitiated) {
@@ -105,7 +105,8 @@ export class IslandsPlus implements vscode.Disposable {
     }
   }
 
-  private async enable(userInitiated: boolean, afterUpdate: boolean): Promise<void> {
+  /** `refreshed`: an UnIntelliJ update brought new Islands+ files; `vscodeUpdated`: VS Code's update removed them. */
+  private async enable(userInitiated: boolean, reason: 'installed' | 'vscodeUpdated' | 'refreshed'): Promise<void> {
     if (!userInitiated && this.state.get(FAILURE_KEY) === vscode.version) {
       return; // Already reported for this VS Code version.
     }
@@ -130,7 +131,7 @@ export class IslandsPlus implements vscode.Disposable {
     await this.state.update(APPLIED_KEY, true);
     await recordPatchedRoot(vscode.env.appRoot, true);
     this.log.info(`Islands+ applied to ${this.patcher.workbenchFile}`);
-    const message = afterUpdate ? t('VS Code was updated: Islands+ has been re-applied.') : t('Islands+ is installed.');
+    const message = { installed: t('Islands+ is installed.'), vscodeUpdated: t('VS Code was updated: Islands+ has been re-applied.'), refreshed: t('Islands+ has been updated.') }[reason];
     const answer = await vscode.window.showInformationMessage(t('{0} Reload the window to see it.', message), t('Reload Window'));
     if (answer === t('Reload Window')) {
       await vscode.commands.executeCommand('workbench.action.reloadWindow');

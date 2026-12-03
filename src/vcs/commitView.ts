@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { getSetting } from '../config/settings';
 import { shortcutFor } from '../search/actions';
@@ -145,8 +146,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           break;
       }
     } catch (error) {
-      this.log.error(`Commit: ${String(error)}`);
-      void vscode.window.showErrorMessage(String(error instanceof Error ? error.message : error));
+      void showGitError(error, this.log);
     }
   }
 
@@ -270,7 +270,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
         await action(ctx.paths);
       }
     } catch (error) {
-      void vscode.window.showErrorMessage(String(error instanceof Error ? error.message : error));
+      void showGitError(error, this.log);
     }
   }
 

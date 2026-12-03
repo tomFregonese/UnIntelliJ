@@ -20,7 +20,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
   const service = new VcsService(context.workspaceState);
   const nativeScmViews = new NativeScmViews(context.globalState, log);
   const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible());
-  const branches = new Branches(service, context.workspaceState);
+  const branches = new Branches(service, context.workspaceState, log);
   const gitLog = new GitLogView(context, service, log);
   return {
     service,
@@ -28,7 +28,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
     gitLog,
     disposables: [
       gitLog,
-      new Conflicts(service),
+      new Conflicts(service, log),
       service,
       commitView,
       branches,

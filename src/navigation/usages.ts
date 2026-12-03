@@ -1,0 +1,129 @@
+import * as path from 'node:path';
+import * as vscode from 'vscode';
+import { t } from '../i18n/i18n';
+import { fileIconPath } from '../search/fileIcons';
+import { openLocation } from '../search/searchEverywhere';
+import { covers, ctrlClickTarget, Spot, usagesOf } from './usagesLogic';
+
+
+/** More would make the popup slow to fill and useless to read (IntelliJ also pages them). */
+const MAX_USAGES = 500;
+
+type Located = Spot & { uri: vscode.Uri };
+
+function located(location: vscode.Location | vscode.LocationLink): Located {
+  const uri = 'targetUri' in location ? location.targetUri : location.uri;
+  const range = 'targetUri' in location ? (location.targetSelectionRange ?? location.targetRange) : location.range;
+  return { uri, path: uri.toString(), start: range.start, end: range.end };
+}
+
+const OPEN_TO_SIDE: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: t('Open to the Side') };
+
+/**
+ * IntelliJ's Go to Declaration or Usages (Ctrl+B, Ctrl+click) and Show Usages (Ctrl+Alt+F7): a
+ * popup listing each usage with its file icon, line and file, instead of VS Code's peek view.
+ */
+export class Usages {
+  constructor(private readonly extensionUri: vscode.Uri) {}
+
+  register(): vscode.Disposable[] {
+    return [
+      vscode.commands.registerCommand('unintellij.gotoDeclarationOrUsages', () => this.withEditor((d, p) => this.gotoDeclarationOrUsages(d, p))),
+      vscode.commands.registerCommand('unintellij.showUsages', () => this.withEditor((d, p) => this.showUsages(d, p))),
+      // Ctrl+click on a declaration runs `editor.gotoLocation.alternativeDefinitionCommand`, which VS Code
+      // limits to its own commands: UnIntelliJ sets it to Go to Declaration (see INTELLIJ_DEFAULTS), and
+      // this provider answers it on a declaration by showing the usages popup instead of the peek view.
+      vscode.languages.registerDeclarationProvider('*', { provideDeclaration: (document, position) => this.declarationOrUsages(document, position) }),
+    ];
+  }
+
+  private withEditor(run: (document: vscode.TextDocument, position: vscode.Position) => Promise<void>): Promise<void> | undefined {
+    const editor = vscode.window.activeTextEditor;
+    return editor && run(editor.document, editor.selection.active);
+  }
+
+  private async declarations(document: vscode.TextDocument, position: vscode.Position): Promise<Located[]> {
+    const found = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>('vscode.executeDefinitionProvider', document.uri, position);
+    return (found ?? []).map(located);
+  }
+
+  /** On a declaration: the clicked spot itself (so VS Code does nothing more) and the usages popup. */
+  private async declarationOrUsages(document: vscode.TextDocument, position: vscode.Position): Promise<vscode.Location[]> {
+    const declarations = await this.declarations(document, position);
+    if (!declarations.some((d) => covers(d, document.uri.toString(), position))) {
+      return [];
+    }
+    // After VS Code has handled the result, or its cursor move would close the popup.
+    setTimeout(() => void this.showUsages(document, position, declarations), 100);
+    return [new vscode.Location(document.uri, position)];
+  }
+
+  async gotoDeclarationOrUsages(document: vscode.TextDocument, position: vscode.Position): Promise<void> {
+    const declarations = await this.declarations(document, position);
+    switch (ctrlClickTarget(declarations, document.uri.toString(), position)) {
+      case 'usages':
+        return this.showUsages(document, position, declarations);
+      case 'declaration':
+        return openLocation(declarations[0].uri, false, new vscode.Position(declarations[0].start.line, declarations[0].start.character));
+      case 'choose':
+        return this.pick(declarations, t('Choose Declaration'));
+    }
+  }
+
+  async showUsages(document: vscode.TextDocument, position: vscode.Position, known?: Located[]): Promise<void> {
+    const word = document.getText(document.getWordRangeAtPosition(position)) || t('symbol');
+    const [declarations, references] = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t('Searching for usages of {0}…', word) }, () =>
+      Promise.all([known ?? this.declarations(document, position), vscode.commands.executeCommand<vscode.Location[]>('vscode.executeReferenceProvider', document.uri, position)]),
+    );
+    const usages = usagesOf((references ?? []).map(located), declarations);
+    if (usages.length === 0) {
+      void vscode.window.showInformationMessage(t('No usages of {0} found.', word));
+      return;
+    }
+    if (usages.length === 1) {
+      return openLocation(usages[0].uri, false, new vscode.Position(usages[0].start.line, usages[0].start.character), usages[0].end.character - usages[0].start.character);
+    }
+    await this.pick(usages, usages.length > MAX_USAGES ? t('Usages of {0} (first {1} of {2})', word, MAX_USAGES, usages.length) : t('Usages of {0} ({1})', word, usages.length));
+  }
+
+  /** The list: file icon, the line's code, then file name and line number, like IntelliJ. */
+  private async pick(spots: readonly Located[], title: string): Promise<void> {
+    const shown = spots.slice(0, MAX_USAGES);
+    const documents = new Map<string, vscode.TextDocument | undefined>();
+    await Promise.all(
+      [...new Set(shown.map((s) => s.path))].map(async (key) => {
+        const uri = shown.find((s) => s.path === key)!.uri;
+        documents.set(key, await Promise.resolve(vscode.workspace.openTextDocument(uri)).catch(() => undefined));
+      }),
+    );
+    type Item = vscode.QuickPickItem & { spot: Located };
+    const items = shown.map((spot): Item => {
+      const name = path.posix.basename(spot.uri.path);
+      const line = documents.get(spot.path)?.lineAt(Math.min(spot.start.line, documents.get(spot.path)!.lineCount - 1)).text.trim() ?? '';
+      return {
+        label: line.slice(0, 200) || name,
+        description: `${name}:${spot.start.line + 1}`,
+        iconPath: fileIconPath(this.extensionUri, name),
+        buttons: [OPEN_TO_SIDE],
+        spot,
+      };
+    });
+    const quickPick = vscode.window.createQuickPick<Item>();
+    quickPick.title = title;
+    quickPick.placeholder = t('Type to filter · Enter opens');
+    quickPick.matchOnDescription = true;
+    quickPick.items = items;
+    // Keep the file / line order.
+    (quickPick as unknown as { sortByLabel: boolean }).sortByLabel = false;
+    const open = (item: Item | undefined, toSide: boolean) => {
+      if (item) {
+        quickPick.hide();
+        void openLocation(item.spot.uri, toSide, new vscode.Position(item.spot.start.line, item.spot.start.character), item.spot.end.line === item.spot.start.line ? item.spot.end.character - item.spot.start.character : 0);
+      }
+    };
+    quickPick.onDidAccept(() => open(quickPick.selectedItems[0] ?? quickPick.activeItems[0], false));
+    quickPick.onDidTriggerItemButton(({ item }) => open(item, true));
+    quickPick.onDidHide(() => quickPick.dispose());
+    quickPick.show();
+  }
+}

@@ -43,6 +43,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.inspection.error', title: 'Errors in This File', icon: { light: 'media/inspections/error-light.svg', dark: 'media/inspections/error-dark.svg' }, hidden: true },
   { command: 'unintellij.toggleReadOnly', title: 'Toggle Read-Only Attribute' },
   // Database
+  { command: 'unintellij.gotoDeclarationOrUsages', title: 'Go to Declaration or Usages' },
+  { command: 'unintellij.showUsages', title: 'Show Usages' },
   { command: 'unintellij.installJavaExtensions', title: 'Install Java Extensions…' },
   { command: 'unintellij.installRecommendedExtensions', title: 'Install Recommended Extensions…' },
   { command: 'unintellij.maven.reload', title: 'Reload All Maven Projects', icon: '$(refresh)' },

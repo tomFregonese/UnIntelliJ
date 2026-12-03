@@ -35,6 +35,20 @@
           "typescriptreact"
         ]
       },
+      "typeScriptTest": {
+        "source": "fileTypes/typeScript",
+        "overlay": "nodes/junitTestMark",
+        "extensions": [
+          "spec.ts",
+          "spec.tsx",
+          "spec.mts",
+          "spec.cts",
+          "test.ts",
+          "test.tsx",
+          "test.mts",
+          "test.cts"
+        ]
+      },
       "javaScript": {
         "source": "fileTypes/javaScript",
         "extensions": [
@@ -46,6 +60,20 @@
         "languageIds": [
           "javascript",
           "javascriptreact"
+        ]
+      },
+      "javaScriptTest": {
+        "source": "fileTypes/javaScript",
+        "overlay": "nodes/junitTestMark",
+        "extensions": [
+          "spec.js",
+          "spec.jsx",
+          "spec.mjs",
+          "spec.cjs",
+          "test.js",
+          "test.jsx",
+          "test.mjs",
+          "test.cjs"
         ]
       },
       "html": {

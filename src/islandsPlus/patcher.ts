@@ -44,7 +44,19 @@ export class WorkbenchPatcher {
       return 'unsupported';
     }
     const version = patchedVersion(await readFile(location.html, 'utf8'));
-    return version === undefined ? 'clean' : version === PATCH_VERSION ? 'patched' : 'outdated';
+    if (version === undefined) {
+      return 'clean';
+    }
+    return version === PATCH_VERSION && (await this.assetsUpToDate(path.dirname(location.html))) ? 'patched' : 'outdated';
+  }
+
+  /** Whether VS Code has this UnIntelliJ version's islands.css and islands.js (an update ships new ones). */
+  private async assetsUpToDate(dir: string): Promise<boolean> {
+    const same = async (asset: string, installed: string) => {
+      const [shipped, current] = await Promise.all([readFile(path.join(this.assetsDir, asset)), readFile(path.join(dir, installed)).catch(() => undefined)]);
+      return current !== undefined && shipped.equals(current);
+    };
+    return (await same('islands.css', ASSET_CSS)) && (await same('islands.js', ASSET_JS));
   }
 
   /** Path of the file to report when the installation is not writable. */

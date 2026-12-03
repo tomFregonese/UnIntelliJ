@@ -50,11 +50,11 @@ describe('planCommit', () => {
   ]);
 
   it('stages checked files and unstages the others', () => {
-    expect(planCommit(changes, new Set(['b', 'c', 'd']))).toEqual({ unstage: ['a'], stage: ['b', 'c', 'd'] });
+    expect(planCommit(changes, new Set(['b', 'c', 'd']))).toEqual({ unstage: ['a'], stageTracked: ['b', 'd'], stageUntracked: ['c'] });
   });
 
   it('keeps already staged checked files staged', () => {
-    expect(planCommit(changes, new Set(['a']))).toEqual({ unstage: [], stage: ['a'] });
+    expect(planCommit(changes, new Set(['a']))).toEqual({ unstage: [], stageTracked: ['a'], stageUntracked: [] });
   });
 });
 

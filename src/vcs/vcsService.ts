@@ -31,6 +31,9 @@ export interface ChangelistView extends Changelist {
  * Current repository and IntelliJ-style operations on it. Emits `onDidChange` when the
  * repository state or changelists change.
  */
+/** Paths per git command line (Windows limits a command line to 32,767 characters). */
+const GIT_ARGS_BATCH = 100;
+
 export class VcsService implements vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChange = this.changed.event;
@@ -190,8 +193,13 @@ export class VcsService implements vscode.Disposable {
     if (plan.unstage.length > 0) {
       await repository.revert(plan.unstage);
     }
-    if (plan.stage.length > 0) {
-      await repository.add(plan.stage);
+    // Not the Git extension's add (`git add -A`): it refuses tracked files in a folder a .gitignore
+    // ignores, which IntelliJ commits like any other. Batches keep Windows command lines short.
+    for (let i = 0; i < plan.stageTracked.length; i += GIT_ARGS_BATCH) {
+      await this.git(['--literal-pathspecs', 'add', '-u', '--', ...plan.stageTracked.slice(i, i + GIT_ARGS_BATCH)], false);
+    }
+    if (plan.stageUntracked.length > 0) {
+      await repository.add(plan.stageUntracked);
     }
     await repository.commit(message, { amend });
   }
