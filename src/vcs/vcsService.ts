@@ -1,4 +1,9 @@
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { AMEND_LOG_FORMAT, AMEND_TARGETS, fixupTodo, parseAmendTargets, sequenceEditor } from './amendLogic';
+import type { AmendTarget } from './commitProtocol';
 import { getSetting } from '../config/settings';
 import {
   Changelist,
@@ -188,6 +193,12 @@ export class VcsService implements vscode.Disposable {
 
   /** Commits exactly `paths` (IntelliJ ignores the staging area), optionally amending. */
   async commit(paths: readonly string[], message: string, amend: boolean): Promise<void> {
+    await this.stage(paths);
+    await this.requireRepository().commit(message, { amend });
+  }
+
+  /** Stages exactly `paths`, unstaging the rest. */
+  private async stage(paths: readonly string[]): Promise<void> {
     const repository = this.requireRepository();
     const plan = planCommit(this.changes(), new Set(paths));
     if (plan.unstage.length > 0) {
@@ -201,7 +212,130 @@ export class VcsService implements vscode.Disposable {
     if (plan.stageUntracked.length > 0) {
       await repository.add(plan.stageUntracked);
     }
-    await repository.commit(message, { amend });
+  }
+
+  /**
+   * IntelliJ's Drop Commit: the commit leaves the branch and its changes go back to the local
+   * changes, the commits after it kept. The commit is moved last by a rebase, then undone with
+   * `reset --mixed`. If the later commits conflict without it, everything is undone and git's
+   * output is returned; undefined when dropped.
+   */
+  async dropCommit(hash: string): Promise<string | undefined> {
+    const repository = this.requireRepository();
+    try {
+      const later = (await this.git(['rev-list', '--reverse', `${hash}..HEAD`], false)).split('\n').filter(Boolean);
+      if (later.length > 0) {
+        const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-drop-'));
+        try {
+          const todo = path.join(dir, 'git-rebase-todo');
+          await writeFile(todo, [...later, hash].map((c) => `pick ${c}\n`).join(''));
+          const failure = await this.rebaseWithTodo(hash, todo);
+          if (failure !== undefined) {
+            return failure;
+          }
+        } finally {
+          await rm(dir, { recursive: true, force: true });
+        }
+      }
+      await this.git(['reset', '--mixed', 'HEAD~1'], false);
+      return undefined;
+    } finally {
+      await repository.status();
+    }
+  }
+
+  /**
+   * Rebases from `from`'s parent (the root if none) with our own todo, local changes stashed
+   * meanwhile. On failure the rebase is aborted (branch and local changes as before) and git's
+   * output is returned.
+   */
+  private async rebaseWithTodo(from: string, todo: string): Promise<string | undefined> {
+    const root = this.requireRepository().rootUri.fsPath;
+    const parent = await this.git(['rev-parse', '--verify', '--quiet', `${from}^`], false).then(
+      (s) => s.trim(),
+      () => undefined,
+    );
+    try {
+      await runGit(this.api!.git.path, root, ['rebase', '--interactive', '--autostash', '--no-autosquash', parent ?? '--root'], 300_000, {
+        GIT_SEQUENCE_EDITOR: sequenceEditor(todo),
+        GIT_EDITOR: 'true',
+      });
+      return undefined;
+    } catch (error) {
+      const rebaseDir = path.resolve(root, (await this.git(['rev-parse', '--git-path', 'rebase-merge'], false)).trim());
+      if (await stat(rebaseDir).then(() => true, () => false)) {
+        await this.git(['rebase', '--abort'], false);
+      }
+      return error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  /** The commits the Amend list offers, newest first (HEAD first). */
+  async amendTargets(): Promise<AmendTarget[]> {
+    if (!this.repository?.state.HEAD?.commit) {
+      return [];
+    }
+    const [log, unpushed] = await Promise.all([
+      this.git(['log', '--first-parent', `-n${AMEND_TARGETS}`, `--format=${AMEND_LOG_FORMAT}`, 'HEAD'], false),
+      this.git(['rev-list', `-n${AMEND_TARGETS}`, 'HEAD', '--not', '--remotes'], false),
+    ]);
+    return parseAmendTargets(log, new Set(unpushed.split('\n').filter(Boolean)));
+  }
+
+  /**
+   * Why the history from `hash` to HEAD cannot be rewritten (Drop, Amend of an older commit), or
+   * undefined: the commit must be in the current branch, not a merge, with no merge after it.
+   */
+  async rewriteProblem(hash: string): Promise<string | undefined> {
+    const inBranch = await this.git(['merge-base', '--is-ancestor', hash, 'HEAD'], false).then(
+      () => true,
+      () => false,
+    );
+    if (!inBranch) {
+      return t('it is not in the current branch.');
+    }
+    if ((await this.git(['rev-list', '--parents', '-n', '1', hash], false)).trim().split(/\s+/).length > 2) {
+      return t('it is a merge commit.');
+    }
+    if ((await this.git(['rev-list', '--merges', `${hash}..HEAD`], false)).trim()) {
+      return t('merge commits come after it.');
+    }
+    return undefined;
+  }
+
+  /**
+   * Amends an older commit with exactly `paths` and `message`: they are committed (hooks run),
+   * then a rebase folds that commit into `target` and replays the commits after it, other local
+   * changes stashed meanwhile. If a later commit conflicts, everything is undone and false is
+   * returned: the branch is as before and the changes are back in the working tree (staged).
+   * Returns undefined when amended, else git's output about the conflict.
+   */
+  async amendOlder(target: string, paths: readonly string[], message: string): Promise<string | undefined> {
+    const repository = this.requireRepository();
+    const problem = await this.rewriteProblem(target);
+    if (problem) {
+      throw new Error(problem);
+    }
+    await this.stage(paths);
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-amend-'));
+    try {
+      const messageFile = path.join(dir, 'MESSAGE');
+      await writeFile(messageFile, message);
+      // Kept as typed, like IntelliJ: lines starting with # are not comments.
+      await this.git(['commit', '--allow-empty', '--cleanup=whitespace', '-F', messageFile], false);
+      const fixup = (await this.git(['rev-parse', 'HEAD'], false)).trim();
+      const later = (await this.git(['rev-list', '--reverse', `${target}..${fixup}~1`], false)).split('\n').filter(Boolean);
+      const todo = path.join(dir, 'git-rebase-todo');
+      await writeFile(todo, fixupTodo(target, fixup, later));
+      const failure = await this.rebaseWithTodo(target, todo);
+      if (failure !== undefined && (await this.git(['rev-parse', 'HEAD'], false)).trim() === fixup) {
+        await this.git(['reset', '--soft', 'HEAD~1'], false);
+      }
+      return failure;
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+      await repository.status();
+    }
   }
 
   /** IntelliJ "Rollback": discards changes; added files are unstaged and deleted. */

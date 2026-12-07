@@ -86,6 +86,32 @@ describe('Commit tool window webview', () => {
     expect(button('Commit')).toBeDefined();
   });
 
+  it('amends an older commit picked in the list, with its message unless edited', async () => {
+    const message = () => document.querySelector<HTMLTextAreaElement>('#message')!;
+    document.querySelector<HTMLInputElement>('.amend input')!.click();
+    const commitOf = (hash: string, subject: string, pushed = false) => ({ hash, short: hash.slice(0, 7), subject, message: `${subject}\n\nBody`, date: '1 hour ago', pushed });
+    await deliver({ type: 'setMessage', message: 'Last\n\nBody' });
+    await deliver({ type: 'amendTargets', targets: [commitOf('bbbbbbbbb', 'Last'), commitOf('aaaaaaaaa', 'Older', true)] });
+    const select = document.querySelector<HTMLSelectElement>('.amend-target')!;
+    expect([...select.options].map((o) => o.textContent)).toEqual(['bbbbbbb  Last · 1 hour ago · (last commit)', 'aaaaaaa  Older · 1 hour ago · pushed']);
+    select.value = 'aaaaaaaaa';
+    select.dispatchEvent(new Event('change'));
+    expect(message().value).toBe('Older\n\nBody');
+    button('Amend Commit').click();
+    expect(sent.at(-1)).toMatchObject({ type: 'commit', amend: true, amendTarget: 'aaaaaaaaa', message: 'Older\n\nBody' });
+    // An edited message is kept when another commit is picked; the last commit sends no target.
+    message().value = 'Mine';
+    message().dispatchEvent(new Event('input'));
+    const again = document.querySelector<HTMLSelectElement>('.amend-target')!;
+    again.value = 'bbbbbbbbb';
+    again.dispatchEvent(new Event('change'));
+    expect(message().value).toBe('Mine');
+    button('Amend Commit').click();
+    expect(sent.at(-1)).not.toHaveProperty('amendTarget');
+    await deliver({ type: 'committed' });
+    expect(document.querySelector('.amend-target')).toBeNull();
+  });
+
   it('keeps decisions for known files when the state refreshes', async () => {
     await deliver({ type: 'state', state: { ...state, lists: [{ ...state.lists[0], files: [file('a.ts', 'M')] }, state.lists[1]] } });
     expect(isChecked('a.ts')).toBe(true);

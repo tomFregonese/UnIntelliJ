@@ -2,7 +2,7 @@
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
   "description": "Make VS Code look and behave like IntelliJ IDEA (New UI / Islands).",
-  "version": "0.6.14",
+  "version": "0.6.15",
   "publisher": "TomFregonese",
   "license": "MIT",
   "private": true,
@@ -814,6 +814,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.dropCommit",
+        "title": "%command.unintellij.git.dropCommit%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.resetToHere",
         "title": "%command.unintellij.git.resetToHere%",
         "category": "%command.category%"
@@ -1052,6 +1057,10 @@
           "when": "false"
         },
         {
+          "command": "unintellij.git.dropCommit",
+          "when": "false"
+        },
+        {
           "command": "unintellij.git.resetToHere",
           "when": "false"
         },
@@ -1098,6 +1107,11 @@
         {
           "command": "unintellij.git.resetToHere",
           "group": "3_change@3",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+        },
+        {
+          "command": "unintellij.git.dropCommit",
+          "group": "3_change@4",
           "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
         },
         {
@@ -3367,11 +3381,6 @@
           "icon": "media/project.svg"
         },
         {
-          "id": "unintellij-git",
-          "title": "%viewContainer.activitybar.unintellij-git%",
-          "icon": "media/git.svg"
-        },
-        {
           "id": "unintellij-database",
           "title": "%viewContainer.activitybar.unintellij-database%",
           "icon": "media/database.svg"
@@ -3383,6 +3392,11 @@
         }
       ],
       "panel": [
+        {
+          "id": "unintellij-git",
+          "title": "%viewContainer.panel.unintellij-git%",
+          "icon": "media/git.svg"
+        },
         {
           "id": "unintellij-services",
           "title": "%viewContainer.panel.unintellij-services%",

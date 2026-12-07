@@ -59,6 +59,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       vscode.commands.registerCommand('unintellij.git.cherryPick', (ctx: CommitContext) => this.run(`Cherry-picking ${short(ctx.hash)}`, ['cherry-pick', ctx.hash])),
       vscode.commands.registerCommand('unintellij.git.revertCommit', (ctx: CommitContext) => this.run(`Reverting ${short(ctx.hash)}`, ['revert', '--no-edit', ctx.hash])),
       vscode.commands.registerCommand('unintellij.git.resetToHere', (ctx: CommitContext) => this.reset(ctx.hash)),
+      vscode.commands.registerCommand('unintellij.git.dropCommit', (ctx: CommitContext) => this.dropCommit(ctx.hash)),
     );
   }
 
@@ -216,6 +217,47 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     const name = await vscode.window.showInputBox({ title: t('New Tag on {0}', short(hash)), prompt: t('Tag name'), validateInput: (v) => (/^[^\s~^:?*[\\]+$/.test(v) ? undefined : 'Invalid tag name') });
     if (name) {
       await this.run(t('Creating tag {0}', name), ['tag', name, hash]);
+    }
+  }
+
+  /**
+   * IntelliJ's Drop Commit: removes the commit from the current branch, its changes back in the
+   * local changes, the commits after it kept. Refused for a commit outside the branch, the first
+   * commit, and with merges on the way, which a rebase would flatten.
+   */
+  private async dropCommit(hash: string): Promise<void> {
+    const git = (args: string[]) => this.vcs.git(args, false);
+    const problem = await this.vcs.rewriteProblem(hash);
+    if (problem) {
+      void vscode.window.showWarningMessage(t('{0} cannot be dropped: {1}', short(hash), problem));
+      return;
+    }
+    if ((await git(['rev-list', '--parents', '-n', '1', hash])).trim().split(/\s+/).length === 1) {
+      void vscode.window.showWarningMessage(t('The first commit of the repository cannot be dropped.'));
+      return;
+    }
+    const subject = (await git(['log', '-1', '--format=%s', hash])).trim();
+    const pushed = (await git(['branch', '-r', '--contains', hash])).trim() !== '';
+    const drop = t('Drop');
+    const answer = await vscode.window.showWarningMessage(
+      t('Drop commit {0} "{1}"?', short(hash), subject),
+      {
+        modal: true,
+        detail: [t('Its changes go back to your local changes; the commits after it are kept.'), pushed && t('It is already pushed: the branch will then need a force push.')].filter(Boolean).join('\n\n'),
+      },
+      drop,
+    );
+    if (answer === drop) {
+      try {
+        const conflict = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Dropping {0}', short(hash)) }, () => this.vcs.dropCommit(hash));
+        if (conflict !== undefined) {
+          this.log.warn(`Drop of ${hash} undone:\n${conflict}`);
+          void vscode.window.showWarningMessage(t('{0} was not dropped: later commits depend on it. Nothing was changed.', short(hash)));
+        }
+      } catch (error) {
+        void showGitError(error, this.log, t('Dropping {0}', short(hash)));
+      }
+      await this.refresh();
     }
   }
 

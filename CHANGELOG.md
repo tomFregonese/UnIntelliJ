@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.15
+
+- Commit: Amend can target an older commit, picked in a list (the last one by default). Only the checked files go into it, its message can be changed, the commits after it are kept and other local changes are left alone. If a later commit conflicts, everything is undone. Pushed commits ask for confirmation (force push needed).
+- Git log: Drop Commit removes a commit from the branch and puts its changes back in the local changes, the commits after it kept; undone if later commits depend on it.
+- Git log: the Git tool window is in the bottom panel, where the log has the width it needs.
+
 ## 0.6.14
 
 - Project view: the eye shows or hides the files hidden from the project (`files.exclude`, globs such as `**/*.class` included), remembered per project. With them shown, Select Opened File (the target) also finds hidden files; with them hidden, it says the file is hidden and offers to show them.

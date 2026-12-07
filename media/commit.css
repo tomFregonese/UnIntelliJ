@@ -153,6 +153,16 @@ body {
   gap: 4px;
 }
 
+.amend-target {
+  min-width: 0;
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  border: 1px solid var(--vscode-dropdown-border, var(--vscode-widget-border));
+  border-radius: 4px;
+  padding: 2px 4px;
+  font: inherit;
+}
+
 textarea {
   background: var(--vscode-input-background);
   color: var(--vscode-input-foreground);

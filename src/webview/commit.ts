@@ -2,7 +2,7 @@
  * Commit tool window UI (webview). IntelliJ behavior: check the files to commit, active changelist
  * checked by default, unversioned files unchecked, Amend, Commit / Commit and Push.
  */
-import type { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from '../vcs/commitProtocol';
+import type { AmendTarget, CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from '../vcs/commitProtocol';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
@@ -10,6 +10,8 @@ setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
 interface Persisted {
   message: string;
   amend: boolean;
+  /** The older commit picked in the Amend list; absent: the last commit. */
+  amendTarget?: string;
   checked: string[];
   known: string[];
   collapsed: string[];
@@ -22,6 +24,8 @@ const saved = vscode.getState();
 let state: CommitViewState | undefined;
 let message = saved?.message ?? '';
 let amend = saved?.amend ?? false;
+let amendTarget = saved?.amendTarget;
+let amendTargets: AmendTarget[] = [];
 let busy = false;
 const checked = new Set(saved?.checked ?? []);
 /** Paths already seen, so that the default check state only applies to new changes. */
@@ -34,7 +38,7 @@ const UNVERSIONED = '__unversioned__';
 const STATUS_TITLES: Record<string, string> = { M: t('Modified'), A: t('Added'), D: t('Deleted'), R: t('Renamed'), U: t('Unversioned'), C: t('Merge conflict') };
 
 function persist(): void {
-  vscode.setState({ message, amend, checked: [...checked], known: [...known], collapsed: [...collapsed] });
+  vscode.setState({ message, amend, amendTarget, checked: [...checked], known: [...known], collapsed: [...collapsed] });
 }
 
 type Child = Node | string | false | null | undefined;
@@ -242,7 +246,26 @@ function commit(push: boolean): void {
     .flatMap((g) => g.files)
     .map((f) => f.path)
     .filter((p) => checked.has(p));
-  vscode.postMessage({ type: 'commit', paths, message, amend, push });
+  vscode.postMessage({ type: 'commit', paths, message, amend, ...(amend && amendTarget ? { amendTarget } : {}), push });
+}
+
+/** Picks the commit to amend; its message replaces the one of the previous pick unless it was edited. */
+function pickAmendTarget(hash: string): void {
+  const previous = amendTargets.find((c) => c.hash === amendTarget) ?? amendTargets[0];
+  const next = amendTargets.find((c) => c.hash === hash);
+  if (!next) {
+    return;
+  }
+  if (message.trim() === '' || message === previous?.message) {
+    message = next.message;
+  }
+  amendTarget = next === amendTargets[0] ? undefined : next.hash;
+  persist();
+  render();
+}
+
+function amendTargetLabel(c: AmendTarget, last: boolean): string {
+  return [`${c.short}  ${c.subject}`, c.date, c.pushed && t('pushed'), last && t('(last commit)')].filter(Boolean).join(' · ');
 }
 
 function render(): void {
@@ -307,6 +330,13 @@ function render(): void {
       }),
       t(' Amend'),
     ),
+    amend &&
+      amendTargets.length > 1 &&
+      h(
+        'select',
+        { className: 'amend-target', title: t('Commit to amend'), disabled: busy, onChange: (e: Event) => pickAmendTarget((e.target as HTMLSelectElement).value) },
+        ...amendTargets.map((c, i) => h('option', { value: c.hash, selected: c.hash === (amendTarget ?? amendTargets[0].hash) }, amendTargetLabel(c, i === 0))),
+      ),
     textarea,
     h(
       'div',
@@ -382,9 +412,19 @@ window.addEventListener('message', (event: MessageEvent<ToCommitView>) => {
       persist();
       render();
       break;
+    case 'amendTargets':
+      amendTargets = data.targets;
+      // A pick that is no longer in the branch (reset, rebase…): back to the last commit.
+      if (amendTarget && !amendTargets.some((c) => c.hash === amendTarget)) {
+        amendTarget = undefined;
+      }
+      persist();
+      render();
+      break;
     case 'committed':
       message = '';
       amend = false;
+      amendTarget = undefined;
       persist();
       render();
       break;
@@ -399,3 +439,7 @@ window.addEventListener('message', (event: MessageEvent<ToCommitView>) => {
 });
 
 vscode.postMessage({ type: 'ready' });
+if (amend) {
+  // Restored with Amend checked: the list of commits is needed again.
+  vscode.postMessage({ type: 'amend', enabled: true, message });
+}

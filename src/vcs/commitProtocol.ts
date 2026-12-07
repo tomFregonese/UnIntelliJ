@@ -11,6 +11,19 @@ export interface FileItem {
   icon?: { dark: string; light: string };
 }
 
+/** A commit the Amend list offers, newest first; the first one is HEAD. */
+export interface AmendTarget {
+  hash: string;
+  short: string;
+  subject: string;
+  /** Full message, put in the message box when the commit is picked. */
+  message: string;
+  /** Relative date ("2 hours ago"). */
+  date: string;
+  /** On a remote: amending it needs a force push. */
+  pushed: boolean;
+}
+
 export interface ChangelistItem {
   id: string;
   name: string;
@@ -33,7 +46,8 @@ export interface CommitViewState {
 
 export type FromCommitView =
   | { type: 'ready' }
-  | { type: 'commit'; paths: string[]; message: string; amend: boolean; push: boolean }
+  /** `amendTarget`: the commit to amend, HEAD when absent. */
+  | { type: 'commit'; paths: string[]; message: string; amend: boolean; amendTarget?: string; push: boolean }
   | { type: 'amend'; enabled: boolean; message: string }
   | { type: 'diff'; path: string }
   /** Single click / arrow keys: diff in the editor, focus stays in the Commit tool window. */
@@ -45,6 +59,7 @@ export type FromCommitView =
 export type ToCommitView =
   | { type: 'state'; state: CommitViewState }
   | { type: 'setMessage'; message: string }
+  | { type: 'amendTargets'; targets: AmendTarget[] }
   | { type: 'committed' }
   | { type: 'focusMessage' }
   | { type: 'busy'; busy: boolean };

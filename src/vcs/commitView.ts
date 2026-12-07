@@ -17,6 +17,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
   private view: vscode.WebviewView | undefined;
   private readonly disposables: vscode.Disposable[] = [];
   private pendingFocus = false;
+  private lastHead: string | undefined;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -27,7 +28,15 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
   ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(COMMIT_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
-      vcs.onDidChange(() => this.postState()),
+      vcs.onDidChange(() => {
+        this.postState();
+        // The Amend list follows HEAD (commit, checkout, pull).
+        const head = vcs.repository?.state.HEAD?.commit;
+        if (head !== this.lastHead) {
+          this.lastHead = head;
+          void this.postAmendTargets();
+        }
+      }),
       vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('unintellij') && this.postState()),
       vscode.commands.registerCommand('unintellij.commit.showDiff', (ctx: RowContext) => this.forPaths(ctx, (p) => Promise.all(p.map((x) => this.showDiff(x, false))))),
       vscode.commands.registerCommand('unintellij.commit.jumpToSource', (ctx: RowContext) => this.forPaths(ctx, (p) => Promise.all(p.map((x) => vscode.window.showTextDocument(vscode.Uri.file(x), { preview: false }))))),
@@ -128,6 +137,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           if (message.enabled && message.message.trim() === '') {
             this.post({ type: 'setMessage', message: await this.vcs.lastCommitMessage() });
           }
+          if (message.enabled) {
+            await this.postAmendTargets();
+          }
           break;
         case 'diff':
           await this.showDiff(message.path, false);
@@ -142,7 +154,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           await this.newChangelist();
           break;
         case 'commit':
-          await this.commit(message.paths, message.message, message.amend, message.push);
+          await this.commit(message.paths, message.message, message.amend, message.push, message.amendTarget);
           break;
       }
     } catch (error) {
@@ -150,7 +162,18 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
   }
 
-  private async commit(paths: string[], message: string, amend: boolean, push: boolean): Promise<void> {
+  private async postAmendTargets(): Promise<void> {
+    if (this.view) {
+      this.post({ type: 'amendTargets', targets: await this.vcs.amendTargets().catch(() => []) });
+    }
+  }
+
+  private async commit(paths: string[], message: string, amend: boolean, push: boolean, amendTarget?: string): Promise<void> {
+    const head = this.vcs.repository?.state.HEAD?.commit;
+    if (amend && amendTarget && amendTarget !== head) {
+      await this.amendOlder(amendTarget, paths, message, push);
+      return;
+    }
     if (paths.length === 0 && !amend) {
       void vscode.window.showWarningMessage(t('No changes selected for commit.'));
       return;
@@ -164,6 +187,44 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       await this.vcs.commit(paths, message, amend);
       this.post({ type: 'committed' });
       void vscode.window.setStatusBarMessage(t('$(check) {0} file{1} committed: {2}', paths.length, paths.length === 1 ? '' : 's', message.split('\n')[0]), 5000);
+      if (push) {
+        await vscode.commands.executeCommand('unintellij.push');
+      }
+    } finally {
+      this.post({ type: 'busy', busy: false });
+    }
+  }
+
+  /** Amend of an older commit: confirmed when it is pushed, undone if a later commit conflicts. */
+  private async amendOlder(target: string, paths: string[], message: string, push: boolean): Promise<void> {
+    if (message.trim() === '') {
+      void vscode.window.showWarningMessage(t('Commit message is empty.'));
+      return;
+    }
+    const short = target.slice(0, 8);
+    const problem = await this.vcs.rewriteProblem(target);
+    if (problem) {
+      void vscode.window.showWarningMessage(t('{0} cannot be amended: {1}', short, problem));
+      return;
+    }
+    const pushed = (await this.vcs.git(['branch', '-r', '--contains', target], false)).trim() !== '';
+    if (pushed) {
+      const amendButton = t('Amend');
+      const answer = await vscode.window.showWarningMessage(t('Amend {0}? It is already pushed: the branch will then need a force push.', short), { modal: true }, amendButton);
+      if (answer !== amendButton) {
+        return;
+      }
+    }
+    this.post({ type: 'busy', busy: true });
+    try {
+      const conflict = await this.vcs.amendOlder(target, paths, message);
+      if (conflict !== undefined) {
+        this.log.warn(`Amend of ${target} undone:\n${conflict}`);
+        void vscode.window.showWarningMessage(t('{0} was not amended: these changes conflict with a later commit. Nothing was changed; your changes are still here.', short));
+        return;
+      }
+      this.post({ type: 'committed' });
+      void vscode.window.setStatusBarMessage(t('$(check) {0} amended: {1}', short, message.split('\n')[0]), 5000);
       if (push) {
         await vscode.commands.executeCommand('unintellij.push');
       }

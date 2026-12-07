@@ -131,6 +131,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.git.newTag', title: 'New Tag…', hidden: true },
   { command: 'unintellij.git.cherryPick', title: 'Cherry-Pick', hidden: true },
   { command: 'unintellij.git.revertCommit', title: 'Revert Commit', hidden: true },
+  { command: 'unintellij.git.dropCommit', title: 'Drop Commit', hidden: true },
   { command: 'unintellij.git.resetToHere', title: 'Reset Current Branch to Here…', hidden: true },
   // Version control
   { command: 'unintellij.commit', title: 'Commit…' },
