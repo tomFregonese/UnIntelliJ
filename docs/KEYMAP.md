@@ -28,8 +28,8 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Quick Definition | `Ctrl+Shift+I` | `⌥Space` | `QuickImplementations` |
 | Quick Documentation | `Ctrl+Q` | `F1` | `QuickJavaDoc` |
 | Parameter Info | `Ctrl+P` | `⌘P` | `ParameterInfo` |
-| Back | `Ctrl+Alt+←` | `⌘[` | `Back` |
-| Forward | `Ctrl+Alt+→` | `⌘]` | `Forward` |
+| Back | `Alt+←` | `⌘[` | `Back` |
+| Forward | `Alt+→` | `⌘]` | `Forward` |
 | Next Method | `Alt+↓` | `⌃↓` | `MethodDown` |
 | Previous Method | `Alt+↑` | `⌃↑` | `MethodUp` |
 | Next Highlighted Error | `F2` | `F2` | `GotoNextError` |
@@ -159,8 +159,8 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 
 | Action | Windows | macOS | ID |
 |---|---|---|---|
-| Select Next Tab | `Alt+→` | `⌘⇧]` | `NextTab` |
-| Select Previous Tab | `Alt+←` | `⌘⇧[` | `PreviousTab` |
+| Select Next Tab | `Ctrl+PAGEDOWN` | `⌘⇧]` | `NextTab` |
+| Select Previous Tab | `Ctrl+PAGEUP` | `⌘⇧[` | `PreviousTab` |
 | Close Tab | `Ctrl+F4` | `⌘W` | `CloseContent` |
 | Reopen Closed Tab | `Ctrl+Shift+T` | `⌘⇧T` | `ReopenClosedTab` |
 | Switcher | `Ctrl+Tab` | `⌃Tab` | `Switcher` |

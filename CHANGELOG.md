@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.17
+
+- Keymap (Windows): Alt+Left / Alt+Right go Back / Forward to the previous cursor positions, in the same file or across files, instead of switching tabs (Ctrl+Alt+Left/Right is often taken by graphics drivers). Tabs switch with Ctrl+PageUp / Ctrl+PageDown. The terminal keeps Alt+Left/Right.
+
 ## 0.6.16
 
 - Git log: the changed files of a commit show their New UI file icon, as in the Commit tool window.

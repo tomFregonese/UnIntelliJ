@@ -67,8 +67,10 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'QuickImplementations', name: 'Quick Definition', category: 'Navigation', windows: 'ctrl+shift+i', macos: 'alt+space', command: 'editor.action.peekDefinition', when: EDITOR },
   { id: 'QuickJavaDoc', name: 'Quick Documentation', category: 'Navigation', windows: 'ctrl+q', macos: 'f1', command: 'editor.action.showHover', when: EDITOR },
   { id: 'ParameterInfo', name: 'Parameter Info', category: 'Navigation', windows: 'ctrl+p', macos: 'cmd+p', command: 'editor.action.triggerParameterHints', when: EDITOR },
-  { id: 'Back', name: 'Back', category: 'Navigation', windows: 'ctrl+alt+left', macos: 'cmd+[', command: 'workbench.action.navigateBack' },
-  { id: 'Forward', name: 'Forward', category: 'Navigation', windows: 'ctrl+alt+right', macos: 'cmd+]', command: 'workbench.action.navigateForward' },
+  // Alt+Left/Right rather than IntelliJ's Ctrl+Alt+Left/Right (taken by graphics drivers on many
+  // Windows PCs): going back to where the cursor was matters more than switching tabs.
+  { id: 'Back', name: 'Back', category: 'Navigation', windows: 'alt+left', macos: 'cmd+[', command: 'workbench.action.navigateBack', when: '!terminalFocus' },
+  { id: 'Forward', name: 'Forward', category: 'Navigation', windows: 'alt+right', macos: 'cmd+]', command: 'workbench.action.navigateForward', when: '!terminalFocus' },
   { id: 'MethodDown', name: 'Next Method', category: 'Navigation', windows: 'alt+down', macos: 'ctrl+down', command: 'unintellij.nextMethod', when: EDITOR },
   { id: 'MethodUp', name: 'Previous Method', category: 'Navigation', windows: 'alt+up', macos: 'ctrl+up', command: 'unintellij.previousMethod', when: EDITOR },
   { id: 'GotoNextError', name: 'Next Highlighted Error', category: 'Navigation', windows: 'f2', macos: 'f2', command: 'editor.action.marker.nextInFiles', when: EDITOR },
@@ -176,8 +178,9 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'RunToCursor', name: 'Run to Cursor', category: 'Run and Debug', windows: 'alt+f9', macos: 'alt+f9', command: 'editor.debug.action.runToCursor', when: DEBUGGING },
 
   // Tabs and windows
-  { id: 'NextTab', name: 'Select Next Tab', category: 'Tabs and Windows', windows: 'alt+right', macos: 'cmd+shift+]', command: 'workbench.action.nextEditor', when: '!terminalFocus' },
-  { id: 'PreviousTab', name: 'Select Previous Tab', category: 'Tabs and Windows', windows: 'alt+left', macos: 'cmd+shift+[', command: 'workbench.action.previousEditor', when: '!terminalFocus' },
+  // Alt+Left/Right go Back/Forward instead; Ctrl+PageDown/PageUp still switch tabs.
+  { id: 'NextTab', name: 'Select Next Tab', category: 'Tabs and Windows', windows: 'ctrl+pagedown', macos: 'cmd+shift+]', command: 'workbench.action.nextEditor', when: '!terminalFocus' },
+  { id: 'PreviousTab', name: 'Select Previous Tab', category: 'Tabs and Windows', windows: 'ctrl+pageup', macos: 'cmd+shift+[', command: 'workbench.action.previousEditor', when: '!terminalFocus' },
   { id: 'CloseContent', name: 'Close Tab', category: 'Tabs and Windows', windows: 'ctrl+f4', macos: 'cmd+w', command: 'workbench.action.closeActiveEditor' },
   { id: 'ReopenClosedTab', name: 'Reopen Closed Tab', category: 'Tabs and Windows', windows: 'ctrl+shift+t', macos: 'cmd+shift+t', command: 'workbench.action.reopenClosedEditor' },
   { id: 'Switcher', name: 'Switcher', category: 'Tabs and Windows', windows: 'ctrl+tab', macos: 'ctrl+tab', command: 'workbench.action.quickOpenPreviousRecentlyUsedEditor' },
