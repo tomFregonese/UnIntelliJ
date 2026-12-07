@@ -7,6 +7,7 @@ import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, 
 import { validateBranchName } from './branchesLogic';
 import { ChangedFile, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
 import { VcsService } from './vcsService';
+import { fileIconPath } from '../search/fileIcons';
 
 export const GIT_LOG_VIEW = 'unintellij.gitLog';
 const PAGE = 500;
@@ -148,7 +149,16 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     const output = await this.vcs.git(['show', '--no-patch', '--format=%H%x00%an%x00%ae%x00%at%x00%B', hash], false);
     const [full, author, email, date, ...message] = output.split('\0');
     const nameStatus = await this.vcs.git(['show', '--name-status', '--format=', '-M', '--first-parent', hash], false);
-    return { hash: full.trim(), author, email, date: formatDate(Number(date)), message: message.join('\0').trim(), files: parseNameStatus(nameStatus) };
+    const files = parseNameStatus(nameStatus);
+    const webview = this.view?.webview;
+    const icons: CommitDetails['icons'] = {};
+    for (const name of new Set(files.map((f) => path.posix.basename(f.path)))) {
+      if (webview) {
+        const { dark, light } = fileIconPath(this.context.extensionUri, name);
+        icons[name] = { dark: webview.asWebviewUri(dark).toString(), light: webview.asWebviewUri(light).toString() };
+      }
+    }
+    return { hash: full.trim(), author, email, date: formatDate(Number(date)), message: message.join('\0').trim(), files, icons };
   }
 
   private async onMessage(message: FromGitLog): Promise<void> {
@@ -289,7 +299,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; font-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; font-src ${webview.cspSource}; img-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${uri('media', 'product-icons.css')}">
 <link rel="stylesheet" href="${uri('media', 'controls.css')}">

@@ -187,6 +187,20 @@ input[type='search'] {
   white-space: nowrap;
 }
 
+.file-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  align-self: center;
+}
+
+/* VS Code sets vscode-light / vscode-dark / vscode-high-contrast* on the webview body. */
+body.vscode-light .file-icon.dark,
+body.vscode-high-contrast-light .file-icon.dark,
+body:not(.vscode-light):not(.vscode-high-contrast-light) .file-icon.light {
+  display: none;
+}
+
 .file:hover {
   background: var(--vscode-list-hoverBackground);
 }

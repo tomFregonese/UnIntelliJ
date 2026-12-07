@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.16
+
+- Git log: the changed files of a commit show their New UI file icon, as in the Commit tool window.
+
 ## 0.6.15
 
 - Commit: Amend can target an older commit, picked in a list (the last one by default). Only the checked files go into it, its message can be changed, the commits after it are kept and other local changes are left alone. If a later commit conflicts, everything is undone. Pushed commits ask for confirmation (force push needed).

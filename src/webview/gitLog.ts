@@ -26,6 +26,11 @@ let unavailable: string | undefined;
 let textTimer: ReturnType<typeof setTimeout> | undefined;
 
 type Child = Node | string | false | null | undefined;
+/** The New UI file icon, one image per theme kind (CSS shows the right one). */
+function fileIcons(icon: { dark: string; light: string } | undefined): HTMLElement[] {
+  return icon ? [h('img', { className: 'file-icon dark', src: icon.dark, alt: '' }), h('img', { className: 'file-icon light', src: icon.light, alt: '' })] : [];
+}
+
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   for (const [name, value] of Object.entries(props)) {
@@ -170,6 +175,7 @@ function renderDetails(): HTMLElement {
         h(
           'div',
           { className: 'file', title: file.oldPath ? `${file.oldPath} → ${file.path}` : file.path, onClick: () => vscode.postMessage({ type: 'openDiff', hash: d.hash, file }) },
+          ...fileIcons(d.icons?.[file.path.split('/').pop()!]),
           h('span', { className: `name status-${file.status}` }, file.path.split('/').pop()!),
           h('span', { className: 'dir' }, file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : ''),
         ),

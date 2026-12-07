@@ -43,7 +43,8 @@ describe('Git log webview', () => {
   it('selects a commit and shows its details', async () => {
     document.querySelector<HTMLElement>('.commit')!.click();
     expect(sent.at(-1)).toEqual({ type: 'select', hash: commits[0].hash });
-    await deliver({ type: 'details', details: { hash: commits[0].hash, author: 'Tom', email: 't@x', date: 'Today', message: 'Merge feature\n\nBody', files: [{ status: 'M', path: 'src/a.ts' }] } });
+    await deliver({ type: 'details', details: { hash: commits[0].hash, author: 'Tom', email: 't@x', date: 'Today', message: 'Merge feature\n\nBody', files: [{ status: 'M', path: 'src/a.ts' }], icons: { 'a.ts': { dark: 'dark.svg', light: 'light.svg' } } } });
+    expect([...document.querySelectorAll<HTMLImageElement>('.details .file img')].map((i) => i.getAttribute('src'))).toEqual(['dark.svg', 'light.svg']);
     expect(document.querySelector('.details .message')!.textContent).toContain('Body');
     document.querySelector<HTMLElement>('.details .file')!.click();
     expect(sent.at(-1)).toEqual({ type: 'openDiff', hash: commits[0].hash, file: { status: 'M', path: 'src/a.ts' } });

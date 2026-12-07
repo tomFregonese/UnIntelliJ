@@ -35,6 +35,8 @@ export interface CommitDetails {
   date: string;
   message: string;
   files: ChangedFile[];
+  /** Webview URIs of the New UI file icons, by file name, for dark and light themes. */
+  icons?: Record<string, { dark: string; light: string }>;
 }
 
 export type ToGitLog =
