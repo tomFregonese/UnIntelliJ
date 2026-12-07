@@ -2,10 +2,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { VcsService } from '../vcs/vcsService';
-import { compareEntries, displayPath, folderIcon, groupPackages, MODULE_MARKERS, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
+import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
 import { t } from '../i18n/i18n';
 
 const MODE_KEY = 'project.mode';
+const SHOW_HIDDEN_KEY = 'project.showHidden';
+/** Expand All stops there: a whole dependency tree would take minutes and be unreadable. */
+const EXPAND_LIMIT = 2000;
+/** Dependencies and build output: Expand All shows them but does not open them. */
+const NOT_EXPANDED = new Set(['node_modules', '.git', 'target', 'build', 'dist', 'out', '.angular', '.gradle', 'bin']);
 const TREE_MIME = 'application/vnd.code.tree.unintellij.project';
 
 type Node =
@@ -28,13 +33,24 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
   private readonly nodes = new Map<string, Node>();
   private refreshTimer: NodeJS.Timeout | undefined;
   private mode: ProjectMode;
+  /** IntelliJ's eye: files and folders hidden by `files.exclude` shown too. */
+  private showHidden: boolean;
+  /**
+   * Folders collapsed with Collapse All, by URI, with a number that changes at each collapse: VS Code
+   * cannot collapse a given node, so the ids of the folder and of everything in it change, and VS
+   * Code shows them as new, collapsed items.
+   */
+  private readonly collapsed = new Map<string, number>();
+  private collapses = 0;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly vcs: VcsService,
   ) {
     this.mode = context.workspaceState.get<ProjectMode>(MODE_KEY, 'project');
-    this.view = vscode.window.createTreeView('unintellij.project', { treeDataProvider: this, dragAndDropController: this, canSelectMany: true, showCollapseAll: true });
+    this.showHidden = context.workspaceState.get<boolean>(SHOW_HIDDEN_KEY, false);
+    void vscode.commands.executeCommand('setContext', 'unintellij.project.showHidden', this.showHidden);
+    this.view = vscode.window.createTreeView('unintellij.project', { treeDataProvider: this, dragAndDropController: this, canSelectMany: true });
     const watcher = vscode.workspace.createFileSystemWatcher('**/*');
     this.disposables.push(
       this.view,
@@ -56,6 +72,11 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       vscode.commands.registerCommand('unintellij.project.revealInOs', (node?: Node) => this.withUri(node, (uri) => vscode.commands.executeCommand('revealFileInOS', uri))),
       vscode.commands.registerCommand('unintellij.project.openInTerminal', (node?: Node) => this.withUri(node, (uri, dir) => vscode.window.createTerminal({ cwd: dir ? uri : vscode.Uri.joinPath(uri, '..') }).show())),
       vscode.commands.registerCommand('unintellij.project.refresh', () => this.refresh()),
+      vscode.commands.registerCommand('unintellij.project.collapseAll', () => this.collapseAll()),
+      vscode.commands.registerCommand('unintellij.project.expandAll', () => this.expandAll()),
+      vscode.commands.registerCommand('unintellij.project.showHiddenFiles', () => this.setShowHidden(true)),
+      vscode.commands.registerCommand('unintellij.project.hideHiddenFiles', () => this.setShowHidden(false)),
+      vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('files.exclude') && this.refreshSoon()),
     );
     this.updateTitle();
   }
@@ -65,6 +86,13 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
   private refreshSoon(): void {
     clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => this.refresh(), 300);
+  }
+
+  private async setShowHidden(show: boolean): Promise<void> {
+    this.showHidden = show;
+    await this.context.workspaceState.update(SHOW_HIDDEN_KEY, show);
+    await vscode.commands.executeCommand('setContext', 'unintellij.project.showHidden', show);
+    this.refresh();
   }
 
   private refresh(): void {
@@ -188,11 +216,12 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
     } catch {
       return [];
     }
-    const excluded = vscode.workspace.getConfiguration('files', parent.uri).get<Record<string, boolean>>('exclude') ?? {};
-    const hidden = new Set(Object.entries(excluded).filter(([, v]) => v).map(([k]) => k.replace(/^\*\*\//, '')));
+    const folder = vscode.workspace.getWorkspaceFolder(parent.uri);
+    const patterns = this.showHidden ? [] : hiddenPatterns(parent.uri);
+    const hidden = (name: string) => patterns.length > 0 && isHiddenPath(folder ? path.posix.relative(folder.uri.path, vscode.Uri.joinPath(parent.uri, name).path) : name, patterns);
     const module = this.moduleOf(parent);
     const items = entries
-      .filter(([name]) => !hidden.has(name))
+      .filter(([name]) => !hidden(name))
       .map(([name, type]) => ({ name, directory: (type & vscode.FileType.Directory) !== 0 }))
       .sort(compareEntries);
     return Promise.all(
@@ -216,12 +245,12 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       return item;
     }
     const item = new vscode.TreeItem(node.uri, node.directory ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
-    item.id = `${this.mode}:${node.uri.toString()}`;
+    item.id = `${this.mode}:${this.collapseKey(node.uri)}${node.uri.toString()}`;
     item.contextValue = node.directory ? 'folder' : 'file';
     if (node.workspaceRoot) {
       item.label = path.basename(node.uri.fsPath);
       item.description = displayPath(node.uri.fsPath, os.homedir());
-      item.collapsibleState = vscode.TreeItemCollapsibleState.Expanded;
+      item.collapsibleState = this.collapsed.has(node.uri.toString()) ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded;
     } else if (node.module && this.mode === 'project') {
       item.description = vscode.workspace.asRelativePath(node.uri, false);
     }
@@ -286,6 +315,67 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
         return;
       }
     }
+    // Hidden by files.exclude: IntelliJ's eye shows it.
+    const isHidden = (root: Extract<Node, { type: 'fs' }>) => {
+      const segments = pathSegments(root.uri.fsPath, uri.fsPath, ignoreCase) ?? [];
+      return segments.some((_, i) => isHiddenPath(segments.slice(0, i + 1).join('/'), hiddenPatterns(root.uri)));
+    };
+    if (!this.showHidden && roots.some(isHidden)) {
+      const show = t('Show Hidden Files');
+      if ((await vscode.window.showInformationMessage(t('{0} is hidden in the Project view.', path.basename(uri.fsPath)), show)) === show) {
+        await this.setShowHidden(true);
+        await this.selectOpenedFile();
+      }
+    }
+  }
+
+  // --- Collapse / Expand All -----------------------------------------------------------------------
+
+  /** The collapse numbers of the folder and its ancestors: part of the tree item ids. */
+  private collapseKey(uri: vscode.Uri): string {
+    const own = uri.toString();
+    const keys = [...this.collapsed].filter(([folder]) => own === folder || own.startsWith(`${folder}/`)).map(([, n]) => n);
+    return keys.length ? `${keys.join('.')}:` : '';
+  }
+
+  /** The folders the buttons act on: the selected ones (a file's folder), else the whole tree. */
+  private async scope(): Promise<Extract<Node, { type: 'fs' }>[]> {
+    const selected = this.view.selection.filter((n): n is Extract<Node, { type: 'fs' }> => n.type === 'fs').map((n) => (n.directory ? n : n.parent));
+    const folders = selected.filter((n): n is Extract<Node, { type: 'fs' }> => n?.type === 'fs');
+    return folders.length ? folders : (await this.getChildren()).filter((n): n is Extract<Node, { type: 'fs' }> => n.type === 'fs' && n.directory);
+  }
+
+  /** IntelliJ's Collapse All: the selected folder and everything in it, else the whole tree. */
+  private async collapseAll(): Promise<void> {
+    const folders = await this.scope();
+    for (const folder of folders) {
+      this.collapsed.set(folder.uri.toString(), ++this.collapses);
+    }
+    this.refresh();
+    if (this.view.selection.length && folders.length && !folders[0].workspaceRoot) {
+      // Kept selected once collapsed.
+      await this.view.reveal(folders[0], { select: true, focus: true, expand: false }).then(undefined, () => undefined);
+    }
+  }
+
+  /**
+   * IntelliJ's Expand All: the selected folder and everything in it, else the whole tree. Not into
+   * dependencies and build output (node_modules, target…), and at most {@link EXPAND_LIMIT} folders.
+   */
+  private async expandAll(): Promise<void> {
+    const queue = await this.scope();
+    let expanded = 0;
+    await vscode.window.withProgress({ location: { viewId: 'unintellij.project' } }, async () => {
+      while (queue.length > 0 && expanded < EXPAND_LIMIT) {
+        const folder = queue.shift()!;
+        await this.view.reveal(folder, { select: false, focus: false, expand: true }).then(undefined, () => undefined);
+        expanded++;
+        if (!NOT_EXPANDED.has(path.posix.basename(folder.uri.path))) {
+          const children = await this.getChildren(folder);
+          queue.push(...children.filter((c): c is Extract<Node, { type: 'fs' }> => c.type === 'fs' && c.directory && !NOT_EXPANDED.has(path.posix.basename(c.uri.path))));
+        }
+      }
+    });
   }
 
   // --- File operations -----------------------------------------------------------------------------
@@ -404,4 +494,12 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
     clearTimeout(this.refreshTimer);
     this.disposables.forEach((d) => d.dispose());
   }
+}
+
+/** The `files.exclude` globs on (what the Project view hides). */
+function hiddenPatterns(uri: vscode.Uri): string[] {
+  const excluded = vscode.workspace.getConfiguration('files', uri).get<Record<string, unknown>>('exclude') ?? {};
+  return Object.entries(excluded)
+    .filter(([, on]) => on === true)
+    .map(([glob]) => glob);
 }

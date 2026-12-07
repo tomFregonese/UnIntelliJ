@@ -2,7 +2,7 @@
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
   "description": "Make VS Code look and behave like IntelliJ IDEA (New UI / Islands).",
-  "version": "0.6.13",
+  "version": "0.6.14",
   "publisher": "TomFregonese",
   "license": "MIT",
   "private": true,
@@ -582,6 +582,30 @@
         "command": "unintellij.project.switch",
         "title": "%command.unintellij.project.switch%",
         "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.project.expandAll",
+        "title": "%command.unintellij.project.expandAll%",
+        "category": "%command.category%",
+        "icon": "$(expand-all)"
+      },
+      {
+        "command": "unintellij.project.collapseAll",
+        "title": "%command.unintellij.project.collapseAll%",
+        "category": "%command.category%",
+        "icon": "$(collapse-all)"
+      },
+      {
+        "command": "unintellij.project.showHiddenFiles",
+        "title": "%command.unintellij.project.showHiddenFiles%",
+        "category": "%command.category%",
+        "icon": "$(eye-closed)"
+      },
+      {
+        "command": "unintellij.project.hideHiddenFiles",
+        "title": "%command.unintellij.project.hideHiddenFiles%",
+        "category": "%command.category%",
+        "icon": "$(eye)"
       },
       {
         "command": "unintellij.project.refresh",
@@ -1256,9 +1280,29 @@
           "group": "navigation@1"
         },
         {
+          "command": "unintellij.project.showHiddenFiles",
+          "when": "view == unintellij.project && !unintellij.project.showHidden",
+          "group": "navigation@2"
+        },
+        {
+          "command": "unintellij.project.hideHiddenFiles",
+          "when": "view == unintellij.project && unintellij.project.showHidden",
+          "group": "navigation@2"
+        },
+        {
           "command": "unintellij.project.refresh",
           "when": "view == unintellij.project",
-          "group": "navigation@2"
+          "group": "navigation@3"
+        },
+        {
+          "command": "unintellij.project.expandAll",
+          "when": "view == unintellij.project",
+          "group": "navigation@4"
+        },
+        {
+          "command": "unintellij.project.collapseAll",
+          "when": "view == unintellij.project",
+          "group": "navigation@5"
         },
         {
           "command": "unintellij.updateProject",

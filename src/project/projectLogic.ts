@@ -128,3 +128,46 @@ export function pathSegments(root: string, file: string, ignoreCase: boolean): s
 export function sameName(entry: string, segment: string, ignoreCase: boolean): boolean {
   return ignoreCase ? entry.toLowerCase() === segment.toLowerCase() : entry === segment;
 }
+
+/** A `files.exclude` glob (`**`, `*`, `?`, `{a,b}`, `[abc]`) as a regular expression on a '/' path. */
+export function globToRegExp(glob: string): RegExp {
+  let out = '';
+  let braces = 0;
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === '*' && glob[i + 1] === '*') {
+      const slash = glob[i + 2] === '/';
+      out += slash ? '(?:.*/)?' : '.*';
+      i += slash ? 2 : 1;
+    } else if (c === '*') {
+      out += '[^/]*';
+    } else if (c === '?') {
+      out += '[^/]';
+    } else if (c === '{') {
+      braces++;
+      out += '(?:';
+    } else if (c === '}' && braces > 0) {
+      braces--;
+      out += ')';
+    } else if (c === ',' && braces > 0) {
+      out += '|';
+    } else if (c === '[') {
+      const end = glob.indexOf(']', i);
+      if (end > i) {
+        out += `[${glob.slice(i + 1, end).replace(/^!/, '^').replace(/\\/g, '\\\\')}]`;
+        i = end;
+      } else {
+        out += '\\[';
+      }
+    } else {
+      out += c.replace(/[.+^$()|\\/]/g, '\\$&');
+    }
+  }
+  return new RegExp(`^${out}$`);
+}
+
+/** Whether `files.exclude` hides the path (relative to its workspace folder, '/' separators). */
+export function isHiddenPath(relative: string, patterns: readonly string[]): boolean {
+  const path = relative.replace(/\\/g, '/').replace(/^\.\//, '');
+  return patterns.some((p) => globToRegExp(p.replace(/^\.\//, '').replace(/\/$/, '')).test(path));
+}

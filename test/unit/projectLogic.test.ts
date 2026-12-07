@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareEntries, displayPath, folderIcon, groupPackages, pathSegments, rootKind, sameName, validateFileName } from '../../src/project/projectLogic';
+import { compareEntries, displayPath, folderIcon, globToRegExp, groupPackages, isHiddenPath, pathSegments, rootKind, sameName, validateFileName } from '../../src/project/projectLogic';
 
 describe('projectLogic', () => {
   it('recognizes Maven roots and excluded folders', () => {
@@ -46,5 +46,20 @@ describe('Select Opened File', () => {
     expect(pathSegments('/home/me/p', '/home/me/p', false)).toEqual([]);
     expect(sameName('Main.java', 'main.java', true)).toBe(true);
     expect(sameName('Main.java', 'main.java', false)).toBe(false);
+  });
+});
+
+describe('hidden files (files.exclude)', () => {
+  it('matches VS Code globs', () => {
+    expect(isHiddenPath('.git', ['**/.git'])).toBe(true);
+    expect(isHiddenPath('mod/.settings', ['**/.settings'])).toBe(true);
+    expect(isHiddenPath('mod/.classpath', ['**/.classpath', '**/.project'])).toBe(true);
+    expect(isHiddenPath('mod/target/classes/A.class', ['**/*.class'])).toBe(true);
+    expect(isHiddenPath('mod/src/A.java', ['**/*.class'])).toBe(false);
+    expect(isHiddenPath('node_modules', ['node_modules'])).toBe(true);
+    expect(isHiddenPath('a/node_modules', ['node_modules'])).toBe(false);
+    expect(isHiddenPath('mod/.apt_generated', ['**/.apt_generated{,_tests}'])).toBe(true);
+    expect(isHiddenPath('mod/.apt_generated_tests', ['**/.apt_generated{,_tests}'])).toBe(true);
+    expect(globToRegExp('**/Thumbs.db').test('x/Thumbs.db')).toBe(true);
   });
 });

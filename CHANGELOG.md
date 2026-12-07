@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.14
+
+- Project view: the eye shows or hides the files hidden from the project (`files.exclude`, globs such as `**/*.class` included), remembered per project. With them shown, Select Opened File (the target) also finds hidden files; with them hidden, it says the file is hidden and offers to show them.
+- Project view: Expand All and Collapse All act on the selected folder and everything in it (a file's folder), else on the whole tree. Expand All does not open dependencies and build output (`node_modules`, `target`, `dist`…).
+
 ## 0.6.13
 
 - No more extension suggestions from VS Code itself (Spring Boot Extension Pack from VMware for `application.properties`, the whole Java pack for `pom.xml`…): UnIntelliJ sets `extensions.ignoreRecommendations` by default and offers only what it needs.
