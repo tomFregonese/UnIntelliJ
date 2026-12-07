@@ -294,6 +294,7 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   { key: 'editor.guides.bracketPairs', value: false, reason: 'No bracket pair guides' },
   { key: 'editor.stickyScroll.enabled', value: true, reason: 'Sticky lines' },
   { key: 'editor.linkedEditing', value: true, reason: 'Paired tags renamed together' },
+  { key: 'extensions.ignoreRecommendations', value: true, reason: "No extension suggestions from VS Code (Spring Boot Extension Pack for application.properties, the whole Java pack for pom.xml…): UnIntelliJ offers only the extensions it needs" },
   { key: 'editor.gotoLocation.alternativeDefinitionCommand', value: 'editor.action.revealDeclaration', reason: 'Ctrl+click on a declaration shows its usages in a popup, like IntelliJ' },
   { key: 'editor.gotoLocation.alternativeDeclarationCommand', value: '', reason: 'Ctrl+click on a declaration shows its usages in a popup, like IntelliJ' },
   { key: 'workbench.editor.enablePreview', value: false, reason: 'No preview tabs' },

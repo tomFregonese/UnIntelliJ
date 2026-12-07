@@ -2,7 +2,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { VcsService } from '../vcs/vcsService';
-import { compareEntries, displayPath, folderIcon, groupPackages, MODULE_MARKERS, PROJECT_MODES, ProjectMode, rootKind, RootKind, validateFileName } from './projectLogic';
+import { compareEntries, displayPath, folderIcon, groupPackages, MODULE_MARKERS, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
 import { t } from '../i18n/i18n';
 
 const MODE_KEY = 'project.mode';
@@ -266,23 +266,25 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       this.refresh();
     }
     // Load the ancestors so that reveal() can find the node.
-    const folder = vscode.workspace.getWorkspaceFolder(uri);
-    if (!folder) {
-      return;
-    }
-    let children = await this.getChildren();
-    let node: Node | undefined;
-    const segments = path.posix.relative(folder.uri.path, uri.path).split('/');
-    node = children.find((c) => c.type === 'fs' && c.uri.toString() === folder.uri.toString());
-    for (const segment of segments) {
-      if (!node) {
-        break;
+    const ignoreCase = process.platform === 'win32';
+    const roots = (await this.getChildren()).filter((c): c is Extract<Node, { type: 'fs' }> => c.type === 'fs');
+    for (const root of roots) {
+      const segments = pathSegments(root.uri.fsPath, uri.fsPath, ignoreCase);
+      if (!segments) {
+        continue;
       }
-      children = await this.getChildren(node);
-      node = children.find((c) => c.type === 'fs' && path.posix.basename(c.uri.path) === segment);
-    }
-    if (node) {
-      await this.view.reveal(node, { select: true, focus: true, expand: false });
+      let node: Node | undefined = root;
+      for (const segment of segments) {
+        const children: Node[] = await this.getChildren(node);
+        node = children.find((c) => c.type === 'fs' && sameName(path.posix.basename(c.uri.path), segment, ignoreCase));
+        if (!node) {
+          break;
+        }
+      }
+      if (node) {
+        await this.view.reveal(node, { select: true, focus: true, expand: false });
+        return;
+      }
     }
   }
 

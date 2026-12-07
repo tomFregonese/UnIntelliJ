@@ -134,6 +134,8 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 |---|---|---|---|
 | Run | `Shift+F10` | `⌃R` | `Run` |
 | Debug | `Shift+F9` | `⌃D` | `Debug` |
+| Run Context Configuration | `Ctrl+Shift+F10` | `⌃⇧R` | `RunClass` |
+| Debug Context Configuration | `Ctrl+Shift+F9` | `⌃⇧D` | `DebugClass` |
 | Run… | `Alt+Shift+F10` | `⌃⌥R` | `ChooseRunConfiguration` |
 | Debug… | `Alt+Shift+F9` | `⌃⌥D` | `ChooseDebugConfiguration` |
 | Stop | `Ctrl+F2` | `⌘F2` | `Stop` |

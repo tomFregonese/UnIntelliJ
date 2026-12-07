@@ -95,6 +95,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.run', title: 'Run', icon: '$(play)' },
   { command: 'unintellij.run.editConfigurations', title: 'Edit Configurations…' },
   { command: 'unintellij.debug', title: 'Debug', icon: '$(debug-alt)' },
+  { command: 'unintellij.runContext', title: 'Run Context Configuration' },
+  { command: 'unintellij.debugContext', title: 'Debug Context Configuration' },
   { command: 'unintellij.stop', title: 'Stop', icon: '$(debug-stop)' },
   { command: 'unintellij.runAnything', title: 'Run…' },
   { command: 'unintellij.debugAnything', title: 'Debug…' },

@@ -166,3 +166,20 @@ export function jsTestCommand(runner: JsRunner, relativeFile: string, names?: re
 export function mavenTestArgs(className: string, method?: string): string[] {
   return ['-q', 'test', `-Dtest=${className}${method ? `#${method}` : ''}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
 }
+
+/**
+ * The item a context run picks: the last one starting at or above the caret (items are in file
+ * order, a test after its class or `describe`), else the first one.
+ */
+export function itemAtLine(lines: readonly number[], caret: number): number | undefined {
+  if (lines.length === 0) {
+    return undefined;
+  }
+  let best: number | undefined;
+  lines.forEach((line, i) => {
+    if (line <= caret && (best === undefined || line >= lines[best])) {
+      best = i;
+    }
+  });
+  return best ?? 0;
+}

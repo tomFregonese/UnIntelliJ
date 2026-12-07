@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectJsRunner, javaRunnables, jsTestCommand, jsTests, mavenTestArgs, packageScripts } from '../../src/testing/discovery';
+import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenTestArgs, packageScripts } from '../../src/testing/discovery';
 
 describe('gutter discovery', () => {
   it('finds package.json scripts with their lines', () => {
@@ -64,5 +64,15 @@ describe('gutter discovery', () => {
     expect(jsTestCommand('jest', 'src/a.spec.ts', ['A', 'b'])).toBe('npx jest "src/a.spec.ts" -t "^A b"');
     expect(jsTestCommand('karma', 'src/a.spec.ts', ['A'])).toBe('npx ng test --watch=false --include "src/a.spec.ts"');
     expect(mavenTestArgs('com.acme.T', 'm')).toEqual(['-q', 'test', '-Dtest=com.acme.T#m', '-Dsurefire.failIfNoSpecifiedTests=false']);
+  });
+});
+
+describe('context run', () => {
+  it('picks the item at or above the caret, else the first', () => {
+    // class at 2, tests at 5 and 12
+    expect(itemAtLine([2, 5, 12], 8)).toBe(1);
+    expect(itemAtLine([2, 5, 12], 12)).toBe(2);
+    expect(itemAtLine([2, 5, 12], 0)).toBe(0);
+    expect(itemAtLine([], 3)).toBeUndefined();
   });
 });

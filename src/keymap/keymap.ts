@@ -160,6 +160,8 @@ export const KEYMAP: readonly KeymapAction[] = [
   // Run and debug
   { id: 'Run', name: 'Run', category: 'Run and Debug', windows: 'shift+f10', macos: 'ctrl+r', command: 'unintellij.run' },
   { id: 'Debug', name: 'Debug', category: 'Run and Debug', windows: 'shift+f9', macos: 'ctrl+d', command: 'unintellij.debug' },
+  { id: 'RunClass', name: 'Run Context Configuration', category: 'Run and Debug', windows: 'ctrl+shift+f10', macos: 'ctrl+shift+r', command: 'unintellij.runContext' },
+  { id: 'DebugClass', name: 'Debug Context Configuration', category: 'Run and Debug', windows: 'ctrl+shift+f9', macos: 'ctrl+shift+d', command: 'unintellij.debugContext' },
   { id: 'ChooseRunConfiguration', name: 'Run…', category: 'Run and Debug', windows: 'alt+shift+f10', macos: 'ctrl+alt+r', command: 'unintellij.runAnything' },
   { id: 'ChooseDebugConfiguration', name: 'Debug…', category: 'Run and Debug', windows: 'alt+shift+f9', macos: 'ctrl+alt+d', command: 'unintellij.debugAnything' },
   { id: 'Stop', name: 'Stop', category: 'Run and Debug', windows: 'ctrl+f2', macos: 'cmd+f2', command: 'unintellij.stop' },

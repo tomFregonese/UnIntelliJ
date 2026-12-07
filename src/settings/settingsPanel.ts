@@ -12,6 +12,7 @@ const PURPOSES: Record<IntegrationId, string> = {
   git: 'Commit tool window, branches, Git log',
   java: 'Java classes and symbols in Search Everywhere, Java refactorings',
   javaDebug: 'Run/Debug of Java applications',
+  javaTest: 'Run/Debug of JUnit and TestNG tests, Testing view',
   springBoot: 'Spring Boot: beans and endpoints (not needed: UnIntelliJ completes application.properties)',
   angular: 'Angular templates: completion, navigation',
   xml: 'XML: completion, validation, Ctrl+click (pom.xml, XSD)',

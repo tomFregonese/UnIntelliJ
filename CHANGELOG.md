@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.13
+
+- No more extension suggestions from VS Code itself (Spring Boot Extension Pack from VMware for `application.properties`, the whole Java pack for `pom.xml`…): UnIntelliJ sets `extensions.ignoreRecommendations` by default and offers only what it needs.
+- Test Runner for Java is offered with Language Support for Java and Debugger for Java, and listed in Settings › Plugins.
+- Run / Debug Context Configuration (Ctrl+Shift+F10 / Ctrl+Shift+F9, macOS ⌃⇧R / ⌃⇧D): runs the test at the caret (else its class or file), else the file's main class, package.json script or Eclipse launch; elsewhere the selected run configuration. Java tests go through Test Runner for Java when installed.
+- Project view: Select Opened File (the target) works for every file on Windows, also files opened from Java's Ctrl+click or searches (their path came with a differently cased drive letter, and nothing happened).
+
 ## 0.6.12
 
 - Ctrl+click on a declaration (and Ctrl+B, Show Usages Ctrl+Alt+F7) shows IntelliJ's usages popup instead of VS Code's peek view: each usage with its file icon, its line of code and `file:line`; type to filter, Enter opens, the button opens to the side. With several declarations, a Choose Declaration list. Works without Islands+ (through the default of `editor.gotoLocation.alternativeDefinitionCommand`, which your own value overrides).

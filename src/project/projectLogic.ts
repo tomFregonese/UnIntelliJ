@@ -104,3 +104,27 @@ export function validateFileName(name: string): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * The names from `root` down to `file` (both file system paths), undefined when `file` is not
+ * under `root`. `ignoreCase` on Windows, where `C:\Dev` and `c:\dev` are the same folder: VS Code
+ * gives files opened from other extensions (Java's Ctrl+click…) differently cased drive letters.
+ */
+export function pathSegments(root: string, file: string, ignoreCase: boolean): string[] | undefined {
+  const normalize = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '');
+  const base = normalize(root);
+  const target = normalize(file);
+  const same = (a: string, b: string) => (ignoreCase ? a.toLowerCase() === b.toLowerCase() : a === b);
+  if (same(base, target)) {
+    return [];
+  }
+  if (!same(target.slice(0, base.length + 1), `${base}/`)) {
+    return undefined;
+  }
+  return target.slice(base.length + 1).split('/').filter(Boolean);
+}
+
+/** Whether a directory entry is the path segment looked for (case-insensitive on Windows). */
+export function sameName(entry: string, segment: string, ignoreCase: boolean): boolean {
+  return ignoreCase ? entry.toLowerCase() === segment.toLowerCase() : entry === segment;
+}

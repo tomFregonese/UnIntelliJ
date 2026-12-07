@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareEntries, displayPath, folderIcon, groupPackages, rootKind, validateFileName } from '../../src/project/projectLogic';
+import { compareEntries, displayPath, folderIcon, groupPackages, pathSegments, rootKind, sameName, validateFileName } from '../../src/project/projectLogic';
 
 describe('projectLogic', () => {
   it('recognizes Maven roots and excluded folders', () => {
@@ -34,5 +34,17 @@ describe('projectLogic', () => {
     expect(validateFileName('')).toBeDefined();
     expect(validateFileName('a/b.ts')).toBeUndefined();
     expect(validateFileName('../x')).toBeDefined();
+  });
+});
+
+describe('Select Opened File', () => {
+  it('finds the path from the project root, whatever the case of the drive letter on Windows', () => {
+    expect(pathSegments('c:\\DEV_RC\\mce-full\\mce', 'C:\\DEV_RC\\mce-full\\mce\\mce-interface-ws\\src\\Main.java', true)).toEqual(['mce-interface-ws', 'src', 'Main.java']);
+    expect(pathSegments('c:\\DEV_RC\\mce', 'C:\\DEV_RC\\mce\\a.java', false)).toBeUndefined();
+    expect(pathSegments('/home/me/p', '/home/me/p/src/a.ts', false)).toEqual(['src', 'a.ts']);
+    expect(pathSegments('/home/me/p', '/home/me/project/a.ts', false)).toBeUndefined();
+    expect(pathSegments('/home/me/p', '/home/me/p', false)).toEqual([]);
+    expect(sameName('Main.java', 'main.java', true)).toBe(true);
+    expect(sameName('Main.java', 'main.java', false)).toBe(false);
   });
 });

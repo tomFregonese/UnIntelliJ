@@ -1,13 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { INTEGRATIONS } from '../integrations';
 import { findPackageScripts, startConfiguration } from '../run/configurations';
 import { startLaunchFile } from '../run/launchFile';
 import { parseLaunch } from '../run/eclipseLaunch';
 import { mavenExecution } from '../run/shell';
 import { DEBUG_PORT } from '../run/javaLaunchLogic';
 import { startJavaApp } from '../run/javaRunner';
-import { detectJsRunner, javaRunnables, jsTestCommand, jsTests, mavenTestArgs, packageScripts, Runnable } from './discovery';
+import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenTestArgs, packageScripts, Runnable } from './discovery';
 import { t } from '../i18n/i18n';
 
 /** What a gutter item runs. */
@@ -72,6 +73,53 @@ export class GutterRunner implements vscode.Disposable {
       vscode.workspace.onDidCloseTextDocument((d) => this.controller.items.delete(d.uri.toString())),
     );
     vscode.workspace.textDocuments.forEach((d) => this.schedule(d, 0));
+    this.disposables.push(
+      vscode.commands.registerCommand('unintellij.runContext', () => this.runContext(false)),
+      vscode.commands.registerCommand('unintellij.debugContext', () => this.runContext(true)),
+    );
+  }
+
+  /**
+   * IntelliJ's Run / Debug context configuration (Ctrl+Shift+F10 / Ctrl+Shift+F9): the test at the
+   * caret (else its class or file), else the file's main class, package.json script or launch
+   * configuration; elsewhere the selected run configuration. Java tests go through Test Runner for
+   * Java when it is installed, like its own ▶.
+   */
+  private async runContext(debug: boolean): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    const fallback = () => vscode.commands.executeCommand(debug ? 'unintellij.debug' : 'unintellij.run');
+    if (!editor || editor.document.uri.scheme !== 'file') {
+      await fallback();
+      return;
+    }
+    const document = editor.document;
+    const isJava = document.languageId === 'java' || document.uri.fsPath.endsWith('.java');
+    if (isJava && vscode.extensions.getExtension(INTEGRATIONS.javaTest.extensionId) && (javaRunnables(document.getText())?.tests.length ?? 0) > 0) {
+      await vscode.commands.executeCommand(debug ? 'testing.debugAtCursor' : 'testing.runAtCursor');
+      return;
+    }
+    this.discover(document);
+    const root = this.controller.items.get(document.uri.toString());
+    const items: vscode.TestItem[] = [];
+    const collect = (item: vscode.TestItem) => {
+      items.push(item);
+      item.children.forEach(collect);
+    };
+    root?.children.forEach(collect);
+    const index = itemAtLine(
+      items.map((i) => i.range?.start.line ?? 0),
+      editor.selection.active.line,
+    );
+    if (index === undefined) {
+      await fallback();
+      return;
+    }
+    const source = new vscode.CancellationTokenSource();
+    try {
+      await this.run(new vscode.TestRunRequest([items[index]]), source.token, debug);
+    } finally {
+      source.dispose();
+    }
   }
 
   private schedule(document: vscode.TextDocument, delay: number): void {
@@ -109,7 +157,7 @@ export class GutterRunner implements vscode.Disposable {
     } else if (document.languageId === 'java' || base.endsWith('.java')) {
       const java = javaRunnables(text);
       // Test Runner for Java draws its own ▶ on tests: avoid two icons on the same line.
-      const javaTestExtension = vscode.extensions.getExtension('vscjava.vscode-java-test') !== undefined;
+      const javaTestExtension = vscode.extensions.getExtension(INTEGRATIONS.javaTest.extensionId) !== undefined;
       if (java && java.tests.length > 0 && !javaTestExtension) {
         const cls = this.item(`${id}#class`, java.className.split('.').pop()!, uri, java.classLine, { kind: 'javaTest', file: uri, className: java.className });
         for (const test of java.tests) {
@@ -214,7 +262,7 @@ export class GutterRunner implements vscode.Disposable {
         return;
       }
       case 'javaMain': {
-        if (vscode.extensions.getExtension('redhat.java') && vscode.extensions.getExtension('vscjava.vscode-java-debug')) {
+        if (vscode.extensions.getExtension(INTEGRATIONS.java.extensionId) && vscode.extensions.getExtension(INTEGRATIONS.javaDebug.extensionId)) {
           await vscode.debug.startDebugging(folder, { type: 'java', request: 'launch', name: action.className.split('.').pop()!, mainClass: action.className }, { noDebug: !debug });
           return;
         }

@@ -34,6 +34,7 @@ interface Choice {
 const CHOICES: readonly Choice[] = [
   { id: INTEGRATIONS.java.extensionId, label: 'Language Support for Java (Red Hat)', detail: 'Completion, Ctrl+click, errors, refactorings: the Java engine.', files: JAVA_FILES, java: true },
   { id: INTEGRATIONS.javaDebug.extensionId, label: 'Debugger for Java (Microsoft)', detail: 'Run and debug Java applications and Eclipse launch configurations.', files: JAVA_FILES, java: true },
+  { id: INTEGRATIONS.javaTest.extensionId, label: 'Test Runner for Java (Microsoft)', detail: 'Run and debug JUnit and TestNG tests: ▶ in the gutter, Testing view.', files: JAVA_FILES, java: true },
   { id: INTEGRATIONS.xml.extensionId, label: 'XML (Red Hat)', detail: 'XML: completion, validation and Ctrl+click (pom.xml, XSD, Spring XML).', files: '**/*.xml' },
   { id: INTEGRATIONS.cssNavigation.extensionId, label: 'CSS Navigation', detail: 'Ctrl+click on a class or id in HTML, Angular, JSX or Vue goes to its CSS, SCSS or Less selector.', files: '**/*.{html,css,scss,less}' },
   { id: INTEGRATIONS.angular.extensionId, label: 'Angular Language Service', detail: 'Angular templates: completion and Ctrl+click on components, inputs and pipes.', files: '{**/angular.json,**/package.json}', containing: '@angular' },

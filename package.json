@@ -2,7 +2,7 @@
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
   "description": "Make VS Code look and behave like IntelliJ IDEA (New UI / Islands).",
-  "version": "0.6.12",
+  "version": "0.6.13",
   "publisher": "TomFregonese",
   "license": "MIT",
   "private": true,
@@ -645,6 +645,16 @@
         "title": "%command.unintellij.debug%",
         "category": "%command.category%",
         "icon": "$(debug-alt)"
+      },
+      {
+        "command": "unintellij.runContext",
+        "title": "%command.unintellij.runContext%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.debugContext",
+        "title": "%command.unintellij.debugContext%",
+        "category": "%command.category%"
       },
       {
         "command": "unintellij.stop",
@@ -1972,6 +1982,16 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Debug"
       },
       {
+        "key": "ctrl+shift+f10",
+        "command": "unintellij.runContext",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.RunClass"
+      },
+      {
+        "key": "ctrl+shift+f9",
+        "command": "unintellij.debugContext",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.DebugClass"
+      },
+      {
         "key": "alt+shift+f10",
         "command": "unintellij.runAnything",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ChooseRunConfiguration"
@@ -2626,6 +2646,16 @@
         "key": "ctrl+d",
         "command": "unintellij.debug",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.Debug"
+      },
+      {
+        "key": "ctrl+shift+r",
+        "command": "unintellij.runContext",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.RunClass"
+      },
+      {
+        "key": "ctrl+shift+d",
+        "command": "unintellij.debugContext",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.DebugClass"
       },
       {
         "key": "ctrl+alt+r",
@@ -3496,6 +3526,7 @@
       "editor.guides.bracketPairs": false,
       "editor.stickyScroll.enabled": true,
       "editor.linkedEditing": true,
+      "extensions.ignoreRecommendations": true,
       "editor.gotoLocation.alternativeDefinitionCommand": "editor.action.revealDeclaration",
       "editor.gotoLocation.alternativeDeclarationCommand": "",
       "workbench.editor.enablePreview": false,
