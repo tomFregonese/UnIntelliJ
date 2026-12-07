@@ -442,8 +442,7 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
     if (targets.length === 0) {
       return;
     }
-    const what = targets.length === 1 ? `'${path.posix.basename(targets[0].uri.path)}'` : `${targets.length} items`;
-    const answer = await vscode.window.showWarningMessage(t('Delete {0}?', what), { modal: true, detail: t('Items are moved to the trash.') }, 'Delete');
+    const answer = await vscode.window.showWarningMessage(deleteQuestion(targets), { modal: true, detail: t('Items are moved to the trash.') }, t('Delete'));
     if (answer !== t('Delete')) {
       return;
     }
@@ -502,4 +501,21 @@ function hiddenPatterns(uri: vscode.Uri): string[] {
   return Object.entries(excluded)
     .filter(([, on]) => on === true)
     .map(([glob]) => glob);
+}
+
+/** IntelliJ's Delete question: names one item, counts several ("Delete 2 directories and 3 files?"). */
+function deleteQuestion(targets: readonly { uri: vscode.Uri; directory: boolean }[]): string {
+  if (targets.length === 1) {
+    const name = path.posix.basename(targets[0].uri.path);
+    return targets[0].directory ? t('Delete directory "{0}"?', name) : t('Delete file "{0}"?', name);
+  }
+  const directories = targets.filter((x) => x.directory).length;
+  const files = targets.length - directories;
+  if (directories === 0) {
+    return t('Delete {0} files?', files);
+  }
+  if (files === 0) {
+    return t('Delete {0} directories?', directories);
+  }
+  return t('Delete {0} directories and {1} files?', directories, files);
 }

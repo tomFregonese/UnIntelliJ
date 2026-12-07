@@ -8,6 +8,7 @@ import { StatusDetails } from './editor/statusDetails';
 import { detectIntegrations, formatIntegrations, IntegrationStatus } from './integrations';
 import { syncDisabledActions } from './keymap/disabledActions';
 import { UserKeybindings } from './keymap/userKeybindings';
+import { offerIntelliJDialogs } from './appearance/dialogStyle';
 import { IslandsPlus } from './islandsPlus/islandsPlus';
 import { ProjectWidget } from './project/projectWidget';
 import { SpringProperties } from './spring/springProperties';
@@ -124,6 +125,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     void setup.onStartup();
     void java.onStartup();
     javaServer.onStartup();
+    void offerIntelliJDialogs(context.globalState);
   }
 
   return {

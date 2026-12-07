@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.18
+
+- Dialogs: UnIntelliJ offers once to show confirmations (Delete…) in IntelliJ-style dialogs drawn in the window instead of the system ones (`window.dialogStyle`, written only if accepted; VS Code does not let extensions change it by default).
+- Project view: the Delete confirmation reads like IntelliJ's (`Delete file "A.java"?`, `Delete 2 directories and 3 files?`), and deleting works again with VS Code in French.
+
 ## 0.6.17
 
 - Keymap (Windows): Alt+Left / Alt+Right go Back / Forward to the previous cursor positions, in the same file or across files, instead of switching tabs (Ctrl+Alt+Left/Right is often taken by graphics drivers). Tabs switch with Ctrl+PageUp / Ctrl+PageDown. The terminal keeps Alt+Left/Right.
