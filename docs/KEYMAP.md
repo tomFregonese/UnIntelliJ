@@ -51,6 +51,9 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Type-Matching Completion | `Ctrl+Shift+Space` | `⌃⇧Space` | `SmartTypeCompletion` |
 | Generate… | `Alt+Insert` | `⌘N` | `Generate` |
 | New… (Project View) | `Alt+Insert` | `⌘N` | `NewElement` |
+| Cut (Project View) | `Ctrl+X` | `⌘X` | `$Cut` |
+| Copy (Project View) | `Ctrl+C` | `⌘C` | `$Copy` |
+| Paste (Project View) | `Ctrl+V` | `⌘V` | `$Paste` |
 | Delete (Project View) | `DELETE` | `⌘⌫` | `$Delete` |
 | Surround With… | `Ctrl+Alt+T` | `⌘⌥T` | `SurroundWith` |
 | Insert Live Template… | `Ctrl+J` | `⌘J` | `InsertLiveTemplate` |

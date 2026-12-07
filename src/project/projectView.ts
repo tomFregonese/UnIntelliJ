@@ -42,6 +42,12 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
    */
   private readonly collapsed = new Map<string, number>();
   private collapses = 0;
+  /**
+   * Files copied (Ctrl+C) or cut (Ctrl+X) in the view, for Ctrl+V. Their paths also go to the system
+   * clipboard as text (pasted in an editor, like IntelliJ): once something else is copied, Ctrl+V in
+   * the view no longer pastes these files.
+   */
+  private clipboard: { uris: vscode.Uri[]; cut: boolean; text: string } | undefined;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -67,6 +73,9 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       vscode.commands.registerCommand('unintellij.project.newFolder', (node?: Node) => this.create(node, true)),
       vscode.commands.registerCommand('unintellij.project.rename', (node?: Node) => this.rename(node)),
       vscode.commands.registerCommand('unintellij.project.delete', (node?: Node, nodes?: Node[]) => this.delete(node, nodes)),
+      vscode.commands.registerCommand('unintellij.project.copy', (node?: Node, nodes?: Node[]) => this.toClipboard(node, nodes, false)),
+      vscode.commands.registerCommand('unintellij.project.cut', (node?: Node, nodes?: Node[]) => this.toClipboard(node, nodes, true)),
+      vscode.commands.registerCommand('unintellij.project.paste', (node?: Node) => this.paste(node)),
       vscode.commands.registerCommand('unintellij.project.copyPath', (node?: Node, nodes?: Node[]) => this.copyPaths(node, nodes, false)),
       vscode.commands.registerCommand('unintellij.project.copyRelativePath', (node?: Node, nodes?: Node[]) => this.copyPaths(node, nodes, true)),
       vscode.commands.registerCommand('unintellij.project.revealInOs', (node?: Node) => this.withUri(node, (uri) => vscode.commands.executeCommand('revealFileInOS', uri))),
@@ -458,6 +467,92 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
     if (text) {
       await vscode.env.clipboard.writeText(text);
     }
+  }
+
+  // --- Copy, cut and paste -------------------------------------------------------------------------
+
+  private async toClipboard(node: Node | undefined, nodes: Node[] | undefined, cut: boolean): Promise<void> {
+    const targets = this.selected(node, nodes);
+    if (targets.length === 0) {
+      return;
+    }
+    const text = targets.map((x) => x.uri.fsPath).join('\n');
+    this.clipboard = { uris: targets.map((x) => x.uri), cut, text };
+    await vscode.env.clipboard.writeText(text);
+  }
+
+  /**
+   * IntelliJ's Paste: into the selected folder (a file's folder). Copies ask for the name when there
+   * is one file, like IntelliJ's Copy dialog, so that pasting next to the original duplicates it;
+   * cut files are moved with reference updates.
+   */
+  private async paste(node?: Node): Promise<void> {
+    const clip = this.clipboard;
+    const current = (await vscode.env.clipboard.readText()).replace(/\r\n/g, '\n');
+    if (!clip || current !== clip.text) {
+      return;
+    }
+    const target = this.target(node);
+    const dest = target ? (target.directory ? target.uri : vscode.Uri.joinPath(target.uri, '..')) : vscode.workspace.workspaceFolders?.[0]?.uri;
+    if (!dest) {
+      return;
+    }
+    const sources = clip.uris.filter((uri) => !(clip.cut && vscode.Uri.joinPath(uri, '..').toString() === dest.toString()));
+    if (sources.some((uri) => dest.toString() === uri.toString() || dest.path.startsWith(`${uri.path}/`))) {
+      void vscode.window.showErrorMessage(t('A directory cannot be pasted into itself.'));
+      return;
+    }
+    const edit = new vscode.WorkspaceEdit();
+    let opened: vscode.Uri | undefined;
+    for (const uri of sources) {
+      const name = await this.pasteName(uri, dest, !clip.cut && clip.uris.length === 1);
+      if (!name) {
+        continue;
+      }
+      const to = vscode.Uri.joinPath(dest, name);
+      if (clip.cut) {
+        // A workspace edit lets language servers update imports, like IntelliJ's Move refactoring.
+        edit.renameFile(uri, to);
+      } else {
+        await vscode.workspace.fs.copy(uri, to, { overwrite: false });
+        opened = clip.uris.length === 1 && (await vscode.workspace.fs.stat(to)).type & vscode.FileType.File ? to : undefined;
+      }
+    }
+    if (clip.cut) {
+      await vscode.workspace.applyEdit(edit);
+      this.clipboard = undefined;
+    }
+    this.refresh();
+    if (opened) {
+      await vscode.window.showTextDocument(opened);
+    }
+  }
+
+  /** The name in `dest`: asked for a single copy and when the name is taken there, else kept. */
+  private async pasteName(uri: vscode.Uri, dest: vscode.Uri, ask: boolean): Promise<string | undefined> {
+    const name = path.posix.basename(uri.path);
+    const taken = async (n: string) => {
+      try {
+        await vscode.workspace.fs.stat(vscode.Uri.joinPath(dest, n));
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (!ask && !(await taken(name))) {
+      return name;
+    }
+    const dot = name.lastIndexOf('.');
+    return vscode.window.showInputBox({
+      title: t('Copy {0}', name),
+      prompt: t('New name in {0}', vscode.workspace.asRelativePath(dest, false)),
+      value: name,
+      valueSelection: [0, dot > 0 ? dot : name.length],
+      validateInput: async (value) => {
+        const invalid = validateFileName(value);
+        return invalid ?? ((await taken(value)) ? t('{0} already exists.', value) : undefined);
+      },
+    });
   }
 
   // --- Drag and drop -------------------------------------------------------------------------------

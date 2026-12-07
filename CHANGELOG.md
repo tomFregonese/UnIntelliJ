@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.19
+
+- Project view: Cut, Copy and Paste files and folders (Ctrl+X / Ctrl+C / Ctrl+V, Cmd on macOS, and the context menu). Pasting a single copied file asks for its name, like IntelliJ's Copy dialog, so Ctrl+C then Ctrl+V duplicates it next to the original; the copy opens in the editor. Cut files are moved, and the language (TypeScript…) offers to update the imports. The paths also go to the clipboard as text.
+- Project view and the other trees: long names are no longer cut; they scroll sideways with the trackpad or Shift+wheel (`workbench.list.horizontalScrolling` on by default).
+
 ## 0.6.18
 
 - Dialogs: UnIntelliJ offers once to show confirmations (Delete…) in IntelliJ-style dialogs drawn in the window instead of the system ones (`window.dialogStyle`, written only if accepted; VS Code does not let extensions change it by default).

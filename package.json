@@ -2,7 +2,7 @@
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
   "description": "Make VS Code look and behave like IntelliJ IDEA (New UI / Islands).",
-  "version": "0.6.18",
+  "version": "0.6.19",
   "publisher": "TomFregonese",
   "license": "MIT",
   "private": true,
@@ -624,6 +624,21 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.project.cut",
+        "title": "%command.unintellij.project.cut%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.project.copy",
+        "title": "%command.unintellij.project.copy%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.project.paste",
+        "title": "%command.unintellij.project.paste%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.project.copyPath",
         "title": "%command.unintellij.project.copyPath%",
         "category": "%command.category%"
@@ -962,6 +977,18 @@
         },
         {
           "command": "unintellij.project.newFolder",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.project.cut",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.project.copy",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.project.paste",
           "when": "false"
         },
         {
@@ -1446,6 +1473,21 @@
           "group": "1_new@2"
         },
         {
+          "command": "unintellij.project.cut",
+          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
+          "group": "2_clipboard@1"
+        },
+        {
+          "command": "unintellij.project.copy",
+          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
+          "group": "2_clipboard@2"
+        },
+        {
+          "command": "unintellij.project.paste",
+          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
+          "group": "2_clipboard@3"
+        },
+        {
           "command": "unintellij.project.copyPath",
           "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
           "group": "2_copy@1"
@@ -1662,6 +1704,21 @@
         "key": "alt+insert",
         "command": "unintellij.project.newFile",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.NewElement && (focusedView == 'unintellij.project' && !inputFocus)"
+      },
+      {
+        "key": "ctrl+x",
+        "command": "unintellij.project.cut",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Cut && (focusedView == 'unintellij.project' && !inputFocus)"
+      },
+      {
+        "key": "ctrl+c",
+        "command": "unintellij.project.copy",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Copy && (focusedView == 'unintellij.project' && !inputFocus)"
+      },
+      {
+        "key": "ctrl+v",
+        "command": "unintellij.project.paste",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Paste && (focusedView == 'unintellij.project' && !inputFocus)"
       },
       {
         "key": "delete",
@@ -2328,6 +2385,21 @@
         "key": "cmd+n",
         "command": "unintellij.project.newFile",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.NewElement && (focusedView == 'unintellij.project' && !inputFocus)"
+      },
+      {
+        "key": "cmd+x",
+        "command": "unintellij.project.cut",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Cut && (focusedView == 'unintellij.project' && !inputFocus)"
+      },
+      {
+        "key": "cmd+c",
+        "command": "unintellij.project.copy",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Copy && (focusedView == 'unintellij.project' && !inputFocus)"
+      },
+      {
+        "key": "cmd+v",
+        "command": "unintellij.project.paste",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Paste && (focusedView == 'unintellij.project' && !inputFocus)"
       },
       {
         "key": "cmd+backspace",
@@ -3588,6 +3660,7 @@
       "editor.gotoLocation.alternativeDefinitionCommand": "editor.action.revealDeclaration",
       "editor.gotoLocation.alternativeDeclarationCommand": "",
       "workbench.editor.enablePreview": false,
+      "workbench.list.horizontalScrolling": true,
       "workbench.startupEditor": "welcomePageInEmptyWorkbench",
       "files.autoSave": "afterDelay",
       "files.autoSaveDelay": 100,

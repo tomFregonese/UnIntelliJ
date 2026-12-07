@@ -298,6 +298,7 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   { key: 'editor.gotoLocation.alternativeDefinitionCommand', value: 'editor.action.revealDeclaration', reason: 'Ctrl+click on a declaration shows its usages in a popup, like IntelliJ' },
   { key: 'editor.gotoLocation.alternativeDeclarationCommand', value: '', reason: 'Ctrl+click on a declaration shows its usages in a popup, like IntelliJ' },
   { key: 'workbench.editor.enablePreview', value: false, reason: 'No preview tabs' },
+  { key: 'workbench.list.horizontalScrolling', value: true, reason: 'Long names in the Project view and the other trees scroll sideways (trackpad, Shift+wheel) instead of being cut' },
   { key: 'workbench.startupEditor', value: 'welcomePageInEmptyWorkbench', reason: 'Empty window: Welcome page with recent projects; in a project: no welcome page, only the shortcut hints' },
   { key: 'files.autoSave', value: 'afterDelay', reason: 'IntelliJ saves continuously, no Save needed' },
   { key: 'files.autoSaveDelay', value: 100, reason: 'Save almost immediately while typing' },
