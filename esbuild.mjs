@@ -1,3 +1,4 @@
+import { copyFile, mkdir } from 'node:fs/promises';
 import * as esbuild from 'esbuild';
 
 const production = process.argv.includes('--production');
@@ -11,8 +12,9 @@ const extension = {
   format: 'cjs',
   platform: 'node',
   target: 'node20',
-  // pg-native is an optional, compiled alternative to pg's JavaScript client: never used.
-  external: ['vscode', 'pg-native'],
+  // pg-native is an optional, compiled alternative to pg's JavaScript client: never used. Same for
+  // ws's optional native speed-ups.
+  external: ['vscode', 'pg-native', 'bufferutil', 'utf-8-validate'],
   // Prefer ESM builds: jsonc-parser's UMD build uses dynamic requires esbuild cannot bundle.
   mainFields: ['module', 'main'],
   sourcemap: !production,
@@ -35,6 +37,10 @@ const webviews = {
   minify: production,
   logLevel: 'info',
 };
+
+// The regular expression engine of TextMate grammars (code colors in popups), loaded at runtime.
+await mkdir('dist', { recursive: true });
+await copyFile('node_modules/vscode-oniguruma/release/onig.wasm', 'dist/onig.wasm');
 
 if (watch) {
   for (const options of [extension, webviews]) {

@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { applyRenames, isUnder } from './historyLogic';
 
 export interface RecentFile {
   uri: string;
@@ -54,15 +55,46 @@ export class NavigationHistory implements vscode.Disposable {
         }
       }),
       vscode.workspace.onDidDeleteFiles((event) => {
-        const deleted = new Set(event.files.map((f) => f.toString()));
-        this.recentFiles = this.recentFiles.filter((f) => !deleted.has(f.uri));
-        this.recentLocations = this.recentLocations.filter((l) => !deleted.has(l.uri));
+        const deleted = event.files.map((f) => f.toString());
+        const kept = (uri: string) => !deleted.some((d) => isUnder(uri, d));
+        this.recentFiles = this.recentFiles.filter((f) => kept(f.uri));
+        this.recentLocations = this.recentLocations.filter((l) => kept(l.uri));
+        this.scheduleSave();
+      }),
+      // Renamed or moved files (and the files of a renamed folder) stay in the history under their new name.
+      vscode.workspace.onDidRenameFiles((event) => {
+        const renames = event.files.map((f) => ({ from: f.oldUri.toString(), to: f.newUri.toString() }));
+        this.recentFiles = applyRenames(this.recentFiles, renames, true);
+        this.recentLocations = applyRenames(this.recentLocations, renames, false);
         this.scheduleSave();
       }),
     );
+    void this.forgetMissing();
     const active = vscode.window.activeTextEditor;
     if (active && isFile(active.document.uri)) {
       this.touchFile(active.document.uri, false);
+    }
+  }
+
+  /** Files deleted or renamed outside VS Code (git, another tool) while it was closed. */
+  private async forgetMissing(): Promise<void> {
+    const uris = [...new Set([...this.recentFiles, ...this.recentLocations].map((x) => x.uri))];
+    const missing = new Set<string>();
+    await Promise.all(
+      uris.map(async (uri) => {
+        try {
+          await vscode.workspace.fs.stat(vscode.Uri.parse(uri));
+        } catch (error) {
+          if (error instanceof vscode.FileSystemError && error.code === 'FileNotFound') {
+            missing.add(uri);
+          }
+        }
+      }),
+    );
+    if (missing.size > 0) {
+      this.recentFiles = this.recentFiles.filter((f) => !missing.has(f.uri));
+      this.recentLocations = this.recentLocations.filter((l) => !missing.has(l.uri));
+      this.scheduleSave();
     }
   }
 

@@ -40,6 +40,11 @@ export class IslandsPlus implements vscode.Disposable {
     );
   }
 
+  /** Tells this window's Islands+ script where UnIntelliJ's popup bridge listens (see PopupBridge). */
+  publishBridge(address: string): void {
+    this.aliveItem.accessibilityInformation = { label: `unintellij-bridge ${address}` };
+  }
+
   /** Whether patching applies here: a local desktop window (not remote, not web). */
   static supported(): boolean {
     return vscode.env.uiKind === vscode.UIKind.Desktop && vscode.env.remoteName === undefined;

@@ -40,3 +40,25 @@ export function usagesOf<T extends Spot>(references: readonly T[], declarations:
     })
     .sort((a, b) => a.path.localeCompare(b.path) || a.start.line - b.start.line || a.start.character - b.start.character);
 }
+
+/** Test code, which IntelliJ shows on a green background: test source folders and test file names. */
+export function isTestPath(path: string): boolean {
+  return /\/(src\/test|test|tests|__tests__|e2e)\//.test(path) || /\.(spec|test)\.[cm]?[jt]sx?$/.test(path) || /(Test|Tests|IT|TestCase)\.(java|kt|groovy|scala)$/.test(path);
+}
+
+/**
+ * Where the usage is in its line once the indentation (`indent` characters) is removed; undefined on
+ * several lines. Only the name when the reference covers more (Java gives the whole method call).
+ */
+export function matchRange(spot: Spot, indent: number, line?: string, word?: string): [number, number] | undefined {
+  if (spot.end.line !== spot.start.line || spot.end.character <= spot.start.character) {
+    return undefined;
+  }
+  let [start, end] = [spot.start.character, spot.end.character];
+  const at = line !== undefined && word ? line.slice(start, end).indexOf(word) : -1;
+  if (at >= 0) {
+    start += at;
+    end = start + word!.length;
+  }
+  return [Math.max(0, start - indent), end - indent];
+}

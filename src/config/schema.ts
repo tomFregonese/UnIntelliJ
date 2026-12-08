@@ -302,6 +302,7 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   { key: 'workbench.startupEditor', value: 'welcomePageInEmptyWorkbench', reason: 'Empty window: Welcome page with recent projects; in a project: no welcome page, only the shortcut hints' },
   { key: 'files.autoSave', value: 'afterDelay', reason: 'IntelliJ saves continuously, no Save needed' },
   { key: 'files.autoSaveDelay', value: 100, reason: 'Save almost immediately while typing' },
+  { key: 'java.saveActions.cleanup', value: false, reason: 'No Java clean-ups at each save: with saving while typing, the file was renamed at each letter of a class being renamed (IntelliJ renames it with Rename, Shift+F6)' },
   { key: 'problems.decorations.enabled', value: false, reason: 'File names keep their VCS color (blue = modified) instead of turning red on errors' },
   { key: 'git.autofetch', value: true, reason: 'Background fetch' },
   { key: 'java.symbols.includeSourceMethodDeclarations', value: true, reason: 'Search Everywhere finds methods too, like IntelliJ' },

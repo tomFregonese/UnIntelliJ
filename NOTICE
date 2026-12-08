@@ -21,3 +21,8 @@ https://github.com/JetBrains/JetBrainsMono, Copyright 2020 The JetBrains Mono
 Project Authors, licensed under the SIL Open Font License 1.1 (fonts/OFL.txt).
 They are bundled unmodified so that UnIntelliJ can install the font for the
 current user.
+
+dist/extension.js bundles vscode-textmate and vscode-oniguruma (Copyright Microsoft
+Corporation, MIT License) and ws (Copyright Einar Otto Stangvik and contributors,
+MIT License). dist/onig.wasm is vscode-oniguruma's build of Oniguruma
+(Copyright K.Kosako, BSD 2-Clause License).

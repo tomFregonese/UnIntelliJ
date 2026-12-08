@@ -5,6 +5,7 @@ import { RecentPopups, showFileStructure } from '../search/popups';
 import { SearchEverywhere, TabId } from '../search/searchEverywhere';
 import { JavaServer } from '../settings/javaServer';
 import { AngularNavigation } from './angular';
+import { PopupBridge } from './popupBridge';
 import { Usages } from './usages';
 
 export interface Navigation {
@@ -14,7 +15,7 @@ export interface Navigation {
 }
 
 /** Search Everywhere, Go to Class/File/Symbol, Find Action, Recent Files/Locations, File Structure. */
-export function registerNavigationCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, javaServer: JavaServer): Navigation {
+export function registerNavigationCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, javaServer: JavaServer, bridge?: PopupBridge): Navigation {
   const fileIndex = new FileIndex();
   const history = new NavigationHistory(context.workspaceState);
   const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint());
@@ -38,7 +39,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.recentFiles', () => recent.showRecentFiles()),
       vscode.commands.registerCommand('unintellij.recentLocations', () => recent.showRecentLocations()),
       vscode.commands.registerCommand('unintellij.fileStructure', () => showFileStructure(context.extensionUri)),
-      ...new Usages(context.extensionUri).register(),
+      ...new Usages(context.extensionUri, bridge).register(),
       new AngularNavigation(),
     ],
   };

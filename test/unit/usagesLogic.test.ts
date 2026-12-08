@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { covers, ctrlClickTarget, Spot, usagesOf } from '../../src/navigation/usagesLogic';
+import { covers, ctrlClickTarget, isTestPath, matchRange, Spot, usagesOf } from '../../src/navigation/usagesLogic';
 
 const spot = (path: string, line: number, from: number, to = from + 4): Spot => ({ path, start: { line, character: from }, end: { line, character: to } });
 
@@ -23,5 +23,24 @@ describe('Show Usages', () => {
     const declaration = spot('src/a.ts', 3, 10);
     const usages = usagesOf([spot('src/b.html', 9, 4), declaration, spot('src/a.ts', 20, 2), spot('src/a.ts', 7, 2), spot('src/b.html', 9, 4)], [declaration]);
     expect(usages.map((u) => `${u.path}:${u.start.line}`)).toEqual(['src/a.ts:7', 'src/a.ts:20', 'src/b.html:9']);
+  });
+});
+
+describe('usages popup rows', () => {
+  it('recognizes test code', () => {
+    expect(isTestPath('/p/mod/src/test/java/a/DocTest.java')).toBe(true);
+    expect(isTestPath('/p/app/src/app/doc.component.spec.ts')).toBe(true);
+    expect(isTestPath('/p/mod/src/main/java/a/WsControllerIT.java')).toBe(true);
+    expect(isTestPath('/p/mod/src/main/java/a/Document.java')).toBe(false);
+    expect(isTestPath('/p/mod/src/main/java/a/Contest.java')).toBe(false);
+  });
+
+  it('places the usage in the line without its indentation', () => {
+    const spot = { path: 'a', start: { line: 3, character: 12 }, end: { line: 3, character: 21 } };
+    expect(matchRange(spot, 8)).toEqual([4, 13]);
+    expect(matchRange({ ...spot, end: { line: 4, character: 1 } }, 8)).toBeUndefined();
+    // Java: the reference is the whole call, IntelliJ marks the name only.
+    const call = { path: 'a', start: { line: 3, character: 17 }, end: { line: 3, character: 35 } };
+    expect(matchRange(call, 4, '    int x = Calc.computeTotal(1, 2);', 'computeTotal')).toEqual([13, 25]);
   });
 });

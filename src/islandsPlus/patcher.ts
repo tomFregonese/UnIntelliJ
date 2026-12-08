@@ -1,8 +1,8 @@
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
-import { ASSET_CSS, ASSET_JS, checksum, checksumKey, injectBlock, PATCH_VERSION, patchedVersion, removeBlock, updateChecksum, WORKBENCH_CANDIDATES } from './patchLogic';
+import { ASSET_CSS, ASSET_JS, assetsStamp, checksum, checksumKey, injectBlock, PATCH_VERSION, patchedVersion, removeBlock, updateChecksum, WORKBENCH_CANDIDATES } from './patchLogic';
 import { t } from '../i18n/i18n';
 
 export type PatchStatus = 'clean' | 'patched' | 'outdated' | 'unsupported';
@@ -78,9 +78,11 @@ export class WorkbenchPatcher {
         await writeFile(location.html + BACKUP_SUFFIX, html);
         await writeFile(this.productJson + BACKUP_SUFFIX, product);
       }
-      await copyFile(path.join(this.assetsDir, 'islands.css'), path.join(dir, ASSET_CSS));
-      await copyFile(path.join(this.assetsDir, 'islands.js'), path.join(dir, ASSET_JS));
-      const patched = injectBlock(html);
+      const css = await readFile(path.join(this.assetsDir, 'islands.css'));
+      const js = await readFile(path.join(this.assetsDir, 'islands.js'));
+      await writeFile(path.join(dir, ASSET_CSS), css);
+      await writeFile(path.join(dir, ASSET_JS), js);
+      const patched = injectBlock(html, PATCH_VERSION, assetsStamp(css, js));
       await writeFile(location.html, patched);
       await writeFile(this.productJson, updateChecksum(product, checksumKey(location.relative), checksum(patched)));
     });

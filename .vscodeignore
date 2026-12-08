@@ -1,6 +1,7 @@
 **
 !dist/extension.js
 !dist/uninstall.js
+!dist/onig.wasm
 !dist/webview/*.js
 !media/*.css
 !package.json

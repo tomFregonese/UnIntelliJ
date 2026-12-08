@@ -13,6 +13,7 @@ import { IslandsPlus } from './islandsPlus/islandsPlus';
 import { ProjectWidget } from './project/projectWidget';
 import { SpringProperties } from './spring/springProperties';
 import { registerNavigationCommands } from './navigation/commands';
+import { PopupBridge } from './navigation/popupBridge';
 import { JavaServer } from './settings/javaServer';
 import type { TabId } from './search/searchEverywhere';
 import { registerSettingsCommands } from './settings/commands';
@@ -87,7 +88,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   void userKeybindings.sync();
   setExtensionsFolder(context.extensionPath);
   const javaServer = new JavaServer(context.workspaceState);
-  const navigation = registerNavigationCommands(context, log, javaServer);
+  // Islands+ draws IntelliJ popups VS Code's API cannot (Show Usages); only a local desktop window has it.
+  const popupBridge = IslandsPlus.supported() && context.extensionMode !== vscode.ExtensionMode.Test ? new PopupBridge() : undefined;
+  if (popupBridge) {
+    context.subscriptions.push(popupBridge);
+  }
+  const navigation = registerNavigationCommands(context, log, javaServer, popupBridge);
   const vcs = registerVcsCommands(context, log);
   const setup = new SetupPrompt(context, log);
   const java = new JavaExtensions(context.globalState);
@@ -111,6 +117,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   );
   const islandsPlus = IslandsPlus.create(context, log);
   context.subscriptions.push(islandsPlus);
+  void popupBridge?.address.then((address) => islandsPlus.publishBridge(address));
   // Not awaited: patching may prompt the user and must not delay activation. Extension tests never
   // patch the VS Code installation running them.
   if (context.extensionMode !== vscode.ExtensionMode.Test) {

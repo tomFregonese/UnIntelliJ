@@ -139,6 +139,359 @@
   }
 
   var ALIVE = 'unintellij.alive';
+
+  // --- Show Usages popup ------------------------------------------------------------------------
+  /*
+   * IntelliJ's Show Usages popup, which VS Code's API cannot draw: UnIntelliJ sends the usages (code
+   * already colored) over a WebSocket on 127.0.0.1 whose port and secret it puts in the hidden
+   * "alive" status bar entry, and gets back the one to open.
+   */
+  var PROTOCOL = 1;
+  var bridge = null;
+  var bridgeAddress = null;
+
+  function connectBridge() {
+    var item = findItem(ALIVE);
+    var label = item && (item.getAttribute('aria-label') || (item.querySelector('[aria-label]') || { getAttribute: function () { return ''; } }).getAttribute('aria-label'));
+    var match = label && /unintellij-bridge (\d+) ([0-9a-f]+)/.exec(label);
+    if (!match || match[0] === bridgeAddress) {
+      return;
+    }
+    bridgeAddress = match[0];
+    if (bridge) {
+      bridge.close();
+    }
+    var socket = new window.WebSocket('ws://127.0.0.1:' + match[1] + '/?token=' + match[2]);
+    socket.onopen = function () {
+      socket.send(JSON.stringify({ type: 'hello', protocol: PROTOCOL }));
+      sentTheme = null;
+      sendTheme();
+    };
+    socket.onmessage = function (event) {
+      var message;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (message.type === 'usages') {
+        showUsages(message);
+      }
+    };
+    socket.onclose = function () {
+      if (bridge === socket) {
+        bridge = null;
+        bridgeAddress = null;
+      }
+    };
+    bridge = socket;
+  }
+
+  /** The window's classes name the theme it shows: UnIntelliJ colors popup code with that theme. */
+  var sentTheme = null;
+  function sendTheme() {
+    var workbench = document.querySelector('.monaco-workbench');
+    var classes = workbench ? workbench.className : '';
+    if (classes !== sentTheme && bridge && bridge.readyState === window.WebSocket.OPEN) {
+      sentTheme = classes;
+      send({ type: 'theme', classes: classes.split(/\s+/).filter(Boolean) });
+    }
+  }
+
+  function send(message) {
+    if (bridge && bridge.readyState === window.WebSocket.OPEN) {
+      bridge.send(JSON.stringify(message));
+    }
+  }
+
+  function el(tag, className, text) {
+    var element = document.createElement(tag);
+    if (className) {
+      element.className = className;
+    }
+    if (text !== undefined) {
+      element.textContent = text;
+    }
+    return element;
+  }
+
+  /** The code of a row: colored segments, the usage itself marked. */
+  function codeElement(row) {
+    var code = el('span', 'unintellij-usage-code');
+    var offset = 0;
+    row.segments.forEach(function (segment) {
+      var text = segment.text;
+      var start = offset;
+      var end = offset + text.length;
+      offset = end;
+      // Split the segment where the usage starts and ends.
+      var cuts = [0, text.length];
+      if (row.match) {
+        [row.match[0], row.match[1]].forEach(function (cut) {
+          if (cut > start && cut < end) {
+            cuts.push(cut - start);
+          }
+        });
+      }
+      cuts.sort(function (a, b) {
+        return a - b;
+      });
+      for (var i = 0; i + 1 < cuts.length; i++) {
+        if (cuts[i] === cuts[i + 1]) {
+          continue;
+        }
+        var span = el('span', null, text.slice(cuts[i], cuts[i + 1]));
+        if (segment.color) {
+          span.style.color = segment.color;
+        }
+        if (segment.bold) {
+          span.style.fontWeight = 'bold';
+        }
+        if (segment.italic) {
+          span.style.fontStyle = 'italic';
+        }
+        if (segment.underline || segment.strikethrough) {
+          span.style.textDecoration = (segment.underline ? 'underline ' : '') + (segment.strikethrough ? 'line-through' : '');
+        }
+        var at = start + cuts[i];
+        if (row.match && at >= row.match[0] && at < row.match[1]) {
+          span.className = 'unintellij-usage-match';
+        }
+        code.appendChild(span);
+      }
+    });
+    return code;
+  }
+
+  var usages = null;
+
+  function closeUsages(picked) {
+    if (!usages) {
+      return;
+    }
+    var state = usages;
+    usages = null;
+    state.element.remove();
+    if (!picked) {
+      send({ type: 'closed', id: state.id });
+    }
+  }
+
+  function pick(index, toSide) {
+    var state = usages;
+    if (!state || index < 0) {
+      return;
+    }
+    closeUsages(true);
+    send({ type: 'open', id: state.id, index: index, toSide: !!toSide });
+  }
+
+  /** Under the caret of the focused editor, like IntelliJ; else near the top of the window. */
+  function anchorPoint() {
+    var cursor = document.querySelector('.monaco-editor.focused .cursors-layer .cursor') || document.querySelector('.monaco-editor .cursors-layer .cursor');
+    var rect = cursor && cursor.getBoundingClientRect();
+    if (rect && rect.width + rect.height > 0) {
+      return { x: rect.left, y: rect.bottom + 2 };
+    }
+    return { x: window.innerWidth / 2 - 300, y: 80 };
+  }
+
+  function showUsages(message) {
+    closeUsages(false);
+    var popup = el('div', 'unintellij-usages');
+    // The code in the editor's font, like IntelliJ (VS Code sets it on editors only).
+    var lines = document.querySelector('.monaco-editor .view-lines');
+    if (lines) {
+      var font = window.getComputedStyle(lines);
+      popup.style.setProperty('--unintellij-code-font', font.fontFamily);
+      popup.style.setProperty('--unintellij-code-size', font.fontSize);
+    }
+    popup.tabIndex = -1;
+    var header = el('div', 'unintellij-usages-header');
+    var title = el('span', 'unintellij-usages-title');
+    title.appendChild(document.createTextNode(message.title + ' '));
+    title.appendChild(el('b', null, message.symbol));
+    title.appendChild(document.createTextNode(' '));
+    title.appendChild(el('span', 'unintellij-usages-scope', message.scope));
+    header.appendChild(title);
+    header.appendChild(el('span', 'unintellij-usages-count', message.count));
+    var search = el('span', 'unintellij-usages-search');
+    header.appendChild(search);
+    popup.appendChild(header);
+    var list = el('div', 'unintellij-usages-list');
+    popup.appendChild(list);
+    var empty = el('div', 'unintellij-usages-empty', message.empty);
+    popup.appendChild(empty);
+
+    var rows = message.rows.map(function (row, index) {
+      var element = el('div', 'unintellij-usage' + (row.test ? ' test' : ''));
+      element.title = row.path + ':' + row.line;
+      if (row.icon) {
+        var icon = el('img', 'unintellij-usage-icon');
+        icon.src = row.icon;
+        icon.alt = '';
+        element.appendChild(icon);
+      }
+      element.appendChild(codeElement(row));
+      var location = el('span', 'unintellij-usage-location');
+      location.appendChild(document.createTextNode(row.file + ' '));
+      location.appendChild(el('span', 'unintellij-usage-line', String(row.line)));
+      element.appendChild(location);
+      element.addEventListener('mousedown', function (event) {
+        event.preventDefault();
+      });
+      element.addEventListener('click', function (event) {
+        pick(index, event.shiftKey || event.altKey);
+      });
+      element.addEventListener('mousemove', function () {
+        if (usages && usages.selected !== index) {
+          select(index, false);
+        }
+      });
+      list.appendChild(element);
+      var text = row.segments
+        .map(function (s) {
+          return s.text;
+        })
+        .join('');
+      return { element: element, index: index, text: (text + ' ' + row.file).toLowerCase() };
+    });
+
+    usages = { id: message.id, element: popup, list: list, rows: rows, visible: rows.slice(), selected: 0, filter: '', search: search, empty: empty, shownAt: Date.now() };
+    // Inside the workbench, for the theme's colors (CSS variables) and its light / dark class.
+    (document.querySelector('.monaco-workbench') || document.body).appendChild(popup);
+    var point = anchorPoint();
+    var width = popup.offsetWidth;
+    var height = popup.offsetHeight;
+    var left = Math.max(8, Math.min(point.x - 30, window.innerWidth - width - 8));
+    var top = point.y;
+    if (top + height > window.innerHeight - 8) {
+      // No room below the caret: above it, like IntelliJ.
+      top = Math.max(8, point.y - height - 24);
+    }
+    popup.style.left = left + 'px';
+    popup.style.top = top + 'px';
+    applyFilter();
+    select(usages.selected, true);
+    popup.focus();
+  }
+
+  function select(index, reveal) {
+    if (!usages) {
+      return;
+    }
+    usages.rows.forEach(function (row) {
+      row.element.classList.toggle('selected', row.index === index);
+    });
+    usages.selected = index;
+    var row = usages.rows[index];
+    if (reveal && row) {
+      row.element.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  /** IntelliJ's speed search: typing keeps the rows containing the text (code or file name). */
+  function applyFilter() {
+    var filter = usages.filter.toLowerCase();
+    usages.visible = usages.rows.filter(function (row) {
+      var shown = !filter || row.text.indexOf(filter) >= 0;
+      row.element.style.display = shown ? '' : 'none';
+      return shown;
+    });
+    usages.search.textContent = usages.filter;
+    usages.search.style.display = usages.filter ? '' : 'none';
+    usages.empty.style.display = usages.visible.length ? 'none' : '';
+    if (!usages.visible.some(function (row) {
+      return row.index === usages.selected;
+    })) {
+      select(usages.visible.length ? usages.visible[0].index : -1, true);
+    }
+  }
+
+  function move(delta) {
+    var visible = usages.visible;
+    if (!visible.length) {
+      return;
+    }
+    var at = visible.findIndex(function (row) {
+      return row.index === usages.selected;
+    });
+    var next = Math.max(0, Math.min(visible.length - 1, (at < 0 ? 0 : at) + delta));
+    select(visible[next].index, true);
+  }
+
+  var PAGE = 10;
+  window.addEventListener(
+    'keydown',
+    function (event) {
+      if (!usages) {
+        return;
+      }
+      var handled = true;
+      switch (event.key) {
+        case 'Escape':
+          closeUsages(false);
+          break;
+        case 'ArrowDown':
+          move(1);
+          break;
+        case 'ArrowUp':
+          move(-1);
+          break;
+        case 'PageDown':
+          move(PAGE);
+          break;
+        case 'PageUp':
+          move(-PAGE);
+          break;
+        case 'Home':
+          move(-usages.rows.length);
+          break;
+        case 'End':
+          move(usages.rows.length);
+          break;
+        case 'Enter':
+          pick(usages.selected, event.shiftKey || event.altKey);
+          break;
+        case 'Backspace':
+          usages.filter = usages.filter.slice(0, -1);
+          applyFilter();
+          break;
+        default:
+          if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+            usages.filter += event.key;
+            applyFilter();
+          } else if (event.key === 'Tab' || (event.key.length === 1 && (event.ctrlKey || event.metaKey))) {
+            // Nothing else while the popup is open (no Ctrl+P behind it).
+          } else {
+            handled = ['Shift', 'Control', 'Alt', 'Meta'].indexOf(event.key) >= 0;
+            if (!handled) {
+              closeUsages(false);
+            }
+          }
+      }
+      if (handled) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
+
+  window.addEventListener(
+    'mousedown',
+    function (event) {
+      // The Ctrl+click that opened the popup may still be finishing.
+      if (usages && !usages.element.contains(event.target) && Date.now() - usages.shownAt > 300) {
+        closeUsages(false);
+      }
+    },
+    true,
+  );
+  window.addEventListener('blur', function () {
+    closeUsages(false);
+  });
+
   /** Time UnIntelliJ gets to start before Islands+ is switched off (extensions start after the window). */
   var GRACE_MS = 30000;
   var started = Date.now();
@@ -169,6 +522,8 @@
     place(RIGHT, 'right');
     colorCounts();
     watchQuickInput();
+    connectBridge();
+    sendTheme();
   }
 
   new MutationObserver(function () {

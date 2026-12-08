@@ -435,10 +435,34 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       return;
     }
     // A workspace edit lets language servers update imports and references, like IntelliJ's refactoring.
+    const parent = vscode.Uri.joinPath(target.uri, '..');
+    if (await this.isCaseChange(parent, old, name)) {
+      // A workspace edit would do nothing: VS Code takes both names for the same file and drops the edit.
+      await vscode.workspace.fs.rename(target.uri, vscode.Uri.joinPath(parent, name), { overwrite: true });
+      this.refresh();
+      return;
+    }
     const edit = new vscode.WorkspaceEdit();
-    edit.renameFile(target.uri, vscode.Uri.joinPath(target.uri, '..', name));
+    edit.renameFile(target.uri, vscode.Uri.joinPath(parent, name));
     await vscode.workspace.applyEdit(edit);
     this.refresh();
+  }
+
+  /**
+   * Whether renaming `old` to `name` only changes the case on a file system that ignores it (Windows,
+   * macOS): the new name then "exists" (it is the same file), which VS Code's file service moves safely.
+   * Not when another entry has exactly that name (case-sensitive file system).
+   */
+  private async isCaseChange(parent: vscode.Uri, old: string, name: string): Promise<boolean> {
+    if (old === name || old.toLowerCase() !== name.toLowerCase()) {
+      return false;
+    }
+    try {
+      const entries = await vscode.workspace.fs.readDirectory(parent);
+      return !entries.some(([entry]) => entry === name);
+    } catch {
+      return false;
+    }
   }
 
   private selected(node?: Node, nodes?: Node[]): Extract<Node, { type: 'fs' }>[] {

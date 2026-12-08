@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 
 /** Bump when the injected block or assets change, so existing patches are refreshed. */
-export const PATCH_VERSION = 3;
+export const PATCH_VERSION = 4;
 export const ASSET_CSS = 'unintellij-islands.css';
 export const ASSET_JS = 'unintellij-islands.js';
 const START = '<!-- UNINTELLIJ-ISLANDS-START';
@@ -18,8 +18,20 @@ export const WORKBENCH_CANDIDATES = [
   'out/vs/code/electron-sandbox/workbench/workbench.esm.html',
 ];
 
-export function block(version = PATCH_VERSION): string {
-  return [`${START} v${version} -->`, `<link rel="stylesheet" href="./${ASSET_CSS}">`, `<script src="./${ASSET_JS}"></script>`, END].join('\n');
+/**
+ * The injected lines. `stamp` (from the assets' content) changes the asset URLs at each update:
+ * without it, the window may keep using its cached copy of the previous stylesheet.
+ */
+export function block(version = PATCH_VERSION, stamp = ''): string {
+  const query = stamp ? `?v=${stamp}` : '';
+  return [`${START} v${version} -->`, `<link rel="stylesheet" href="./${ASSET_CSS}${query}">`, `<script src="./${ASSET_JS}${query}"></script>`, END].join('\n');
+}
+
+/** Short stamp of the assets' content, for `block`. */
+export function assetsStamp(...contents: (Buffer | string)[]): string {
+  const hash = createHash('sha256');
+  contents.forEach((content) => hash.update(content));
+  return hash.digest('hex').slice(0, 12);
 }
 
 /** Version of the Islands+ block in the HTML, or undefined when not patched. */
@@ -44,13 +56,13 @@ export function removeBlock(html: string): string {
 }
 
 /** Inserts (or replaces) the block right before `</html>`, after VS Code's own scripts. */
-export function injectBlock(html: string, version = PATCH_VERSION): string {
+export function injectBlock(html: string, version = PATCH_VERSION, stamp = ''): string {
   const clean = removeBlock(html);
   const close = clean.lastIndexOf('</html>');
   if (close < 0) {
     throw new Error('Unexpected workbench.html: no </html>');
   }
-  return `${clean.slice(0, close)}\n${block(version)}\n${clean.slice(close)}`;
+  return `${clean.slice(0, close)}\n${block(version, stamp)}\n${clean.slice(close)}`;
 }
 
 /** VS Code's checksum format: base64 SHA-256 without padding. */

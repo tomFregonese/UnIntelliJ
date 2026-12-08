@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.20
+
+- Ctrl+click / Show Usages: IntelliJ's usages popup, drawn in the window under the caret (with Islands+): "Usages of X in Project Files" and the count, each usage's line of code in the editor's colors (theme, semantic colors) with the usage marked, the file name and line number on the right, test code on a green background. Typing filters the list (speed search), Enter opens, Shift+Enter opens to the side, Escape closes. Without Islands+, the list at the top shows the file icons, `File.java 12` and the test usages apart under "Test code".
+- Java: the file is no longer renamed at each letter typed while renaming a class (Red Hat Java's clean-ups at each save are off by default, `java.saveActions.cleanup`; IntelliJ renames the file with Rename, Shift+F6).
+- Search Everywhere, Recent Files and Recent Locations: renamed or moved files follow, deleted ones and their folders' files disappear, and files missing at startup are forgotten.
+- Project view: renaming a file or folder by changing only the case of its name (`notes` → `Notes`) works.
+- Islands+: updates are applied without the window keeping the previous styles.
+
 ## 0.6.19
 
 - Project view: Cut, Copy and Paste files and folders (Ctrl+X / Ctrl+C / Ctrl+V, Cmd on macOS, and the context menu). Pasting a single copied file asks for its name, like IntelliJ's Copy dialog, so Ctrl+C then Ctrl+V duplicates it next to the original; the copy opens in the editor. Cut files are moved, and the language (TypeScript…) offers to update the imports. The paths also go to the clipboard as text.

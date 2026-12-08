@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as path from 'node:path';
-import { appRootCandidates, block, checksum, checksumKey, injectBlock, patchedVersion, removeBlock, updateChecksum } from '../../src/islandsPlus/patchLogic';
+import { appRootCandidates, assetsStamp, block, checksum, checksumKey, injectBlock, patchedVersion, removeBlock, updateChecksum } from '../../src/islandsPlus/patchLogic';
 
 const html = '<!DOCTYPE html>\n<html>\n<head></head>\n<body></body>\n<script src="./workbench.js" type="module"></script>\n</html>\n';
 
@@ -27,6 +27,9 @@ describe('workbench.html patching', () => {
   it('references assets next to workbench.html only (CSP self)', () => {
     expect(block()).toMatch(/href="\.\/unintellij-islands\.css"/);
     expect(block()).toMatch(/src="\.\/unintellij-islands\.js"/);
+    // A new stamp at each update: the window does not keep its cached stylesheet.
+    expect(block(4, assetsStamp('a', 'b'))).toMatch(/href="\.\/unintellij-islands\.css\?v=[0-9a-f]{12}"/);
+    expect(assetsStamp('a', 'b')).not.toBe(assetsStamp('a', 'c'));
   });
 });
 
