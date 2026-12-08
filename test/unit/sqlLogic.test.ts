@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isModification, isUnsafeModification, quoteIdent, splitStatements, statementAt, toCsv } from '../../src/database/sqlLogic';
+import { isModification, jdbcParameters, isUnsafeModification, quoteIdent, splitStatements, statementAt, toCsv } from '../../src/database/sqlLogic';
 
 describe('sqlLogic', () => {
   it('splits statements, ignoring ; in strings, comments and dollar quotes', () => {
@@ -39,5 +39,15 @@ select "we;ird" from t`;
     expect(toCsv(['a', 'b'], [[1, 'x,y'], [null, 'say "hi"']])).toBe('a,b\r\n1,"x,y"\r\n,"say ""hi"""\r\n');
     expect(quoteIdent('users')).toBe('users');
     expect(quoteIdent('MyTable')).toBe('"MyTable"');
+  });
+});
+
+describe('JDBC parameters', () => {
+  it('turns $n into ? in the order used, leaving strings, names and comments alone', () => {
+    expect(jdbcParameters(`UPDATE "T$1" SET a = $2::INTEGER, b = '$1' -- $1\nWHERE id = $1 AND x = $1 /* $2 */`, ['k', 5])).toEqual({
+      sql: `UPDATE "T$1" SET a = ?::INTEGER, b = '$1' -- $1\nWHERE id = ? AND x = ? /* $2 */`,
+      values: [5, 'k', 'k'],
+    });
+    expect(jdbcParameters(`SELECT 'it''s $1', $1`, ['v'])).toEqual({ sql: `SELECT 'it''s $1', ?`, values: ['v'] });
   });
 });

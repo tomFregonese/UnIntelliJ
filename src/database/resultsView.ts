@@ -5,7 +5,8 @@ import { Connections, QueryResult } from './connections';
 import { COLOR_VALUES, DataSource } from './dataSourceLogic';
 import type { FromResultsWebview, ResultTab, RowChange, ToResultsWebview } from './resultsProtocol';
 import { formatValue, quoteIdent, toCsv } from './sqlLogic';
-import { changeStatements, ColumnRow, COLUMNS_SQL, TableInfo, tableInfo } from './tableEdit';
+import { dialectOf } from './dialect';
+import { changeStatements, ColumnRow, TableInfo, tableInfo } from './tableEdit';
 
 /** Rows shown in a grid (IntelliJ also fetches the first 500 rows). */
 export const MAX_ROWS = 500;
@@ -22,8 +23,8 @@ interface TabState {
   panel?: vscode.WebviewPanel;
   /** Table editor: columns and how rows are identified. */
   info?: TableInfo;
-  /** Table editor without primary key: ctid of each shown row. */
-  ctids: string[];
+  /** Table editor without primary key: row id of each shown row (ctid, _ROWID_). */
+  rowIds: string[];
 }
 
 /** Bottom panel with one tab per executed query, like IntelliJ's Services › Database results; table data opens as editor tabs. */
@@ -118,7 +119,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   /** Column types, keys and editability of a table editor (IntelliJ reads them from its introspection). */
   private async loadColumns(state: TabState): Promise<void> {
-    const result = await this.connections.query(state.source, COLUMNS_SQL, undefined, [state.table!.schema, state.table!.name]);
+    const result = await this.connections.query(state.source, dialectOf(state.source).editColumnsSql, undefined, [state.table!.schema, state.table!.name]);
     const rows = result.rows.map((r) => Object.fromEntries(result.columns.map((c, i) => [c, r[i]])) as unknown as ColumnRow);
     const info = tableInfo(rows);
     state.info = info;
@@ -129,9 +130,9 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
   private tableSql(state: TabState): string {
     const table = state.tab.table!;
     const name = `${quoteIdent(state.table!.schema)}.${quoteIdent(state.table!.name)}`;
-    // Tables without a primary key: rows are found again by their physical address.
-    const ctid = state.info?.identity === 'ctid' && !state.tab.edit?.readOnlyReason ? 'ctid, ' : '';
-    return `SELECT ${ctid}* FROM ${name}${table.where.trim() ? ` WHERE ${table.where}` : ''}${table.orderBy.trim() ? ` ORDER BY ${table.orderBy}` : ''} LIMIT ${table.pageSize + 1} OFFSET ${table.page * table.pageSize}`;
+    // Tables without a primary key: rows are found again by their row id (physical address).
+    const rowId = state.info?.identity === 'rowId' && !state.tab.edit?.readOnlyReason ? `${dialectOf(state.source).rowId.column}, ` : '';
+    return `SELECT ${rowId}* FROM ${name}${table.where.trim() ? ` WHERE ${table.where}` : ''}${table.orderBy.trim() ? ` ORDER BY ${table.orderBy}` : ''} LIMIT ${table.pageSize + 1} OFFSET ${table.page * table.pageSize}`;
   }
 
   private newTab(source: DataSource, sql: string, schema: string | undefined, title: string): TabState {
@@ -151,7 +152,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
       source,
       schema,
       raw: [],
-      ctids: [],
+      rowIds: [],
       tab: {
         id,
         title,
@@ -182,11 +183,11 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
       // Table editors read PostgreSQL's own text of each value: shown and written back unchanged.
       const result = await this.connections.query(state.source, tab.sql, state.schema, undefined, Boolean(state.table));
       const limit = tab.table ? tab.table.pageSize : MAX_ROWS;
-      const withCtid = Boolean(state.table) && tab.sql.startsWith('SELECT ctid, ');
+      const withRowId = Boolean(state.table) && tab.sql.startsWith(`SELECT ${dialectOf(state.source).rowId.column}, `);
       const rows = result.rows.slice(0, limit);
-      state.ctids = withCtid ? rows.map((r) => String(r[0])) : [];
-      state.raw = withCtid ? rows.map((r) => r.slice(1)) : rows;
-      tab.columns = withCtid ? result.columns.slice(1) : result.columns;
+      state.rowIds = withRowId ? rows.map((r) => String(r[0])) : [];
+      state.raw = withRowId ? rows.map((r) => r.slice(1)) : rows;
+      tab.columns = withRowId ? result.columns.slice(1) : result.columns;
       tab.rows = state.raw.map((r) => r.map((v) => (v === null || v === undefined ? null : formatValue(v))));
       if (tab.edit) {
         tab.edit = { ...tab.edit, version: tab.edit.version + 1, submitError: undefined };
@@ -294,7 +295,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     state.tab.edit = { ...edit, submitting: true, submitError: undefined };
     this.post(state);
     try {
-      const statements = changeStatements(state.table.schema, state.table.name, state.info, state.tab.rows, state.ctids, changes);
+      const statements = changeStatements(state.table.schema, state.table.name, state.info, state.tab.rows, state.rowIds, changes, dialectOf(state.source));
       const changed = await this.connections.transaction(state.source, statements);
       vscode.window.setStatusBarMessage(t('{0} rows changed in {1}', changed, state.table.name), 4000);
       state.tab.edit = { ...state.tab.edit!, submitting: false };

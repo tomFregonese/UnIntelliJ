@@ -17,6 +17,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - run: npm run check:generated
       - run: npm run typecheck
       - run: npm run lint

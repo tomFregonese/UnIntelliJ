@@ -1,6 +1,7 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { writeFilesToClipboard } from './fileClipboard';
 import { VcsService } from '../vcs/vcsService';
 import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
 import { t } from '../i18n/i18n';
@@ -503,6 +504,11 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
     const text = targets.map((x) => x.uri.fsPath).join('\n');
     this.clipboard = { uris: targets.map((x) => x.uri), cut, text };
     await vscode.env.clipboard.writeText(text);
+    // As files too, for Finder / File Explorer (same text, so pasting here still works). Text only
+    // where the system has no way to do it (Linux, remote files).
+    if (targets.every((x) => x.uri.scheme === 'file')) {
+      void writeFilesToClipboard(targets.map((x) => x.uri.fsPath), cut).catch(() => undefined);
+    }
   }
 
   /**

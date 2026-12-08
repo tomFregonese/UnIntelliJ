@@ -33,7 +33,7 @@ describe('tableInfo', () => {
     expect(keyed.columns.map((c) => c.kind)).toEqual(['number', 'text', 'timestamp']);
     expect(keyed.readOnlyReason).toBeUndefined();
     expect(tableInfo([column('x', 'text', 'text', { relkind: 'v' })]).readOnlyReason).toBe('view');
-    expect(tableInfo([column('x', 'text', 'text')]).identity).toBe('ctid');
+    expect(tableInfo([column('x', 'text', 'text')]).identity).toBe('rowId');
   });
 
   it('maps base types to editors', () => {

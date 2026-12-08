@@ -3,6 +3,7 @@ import { t } from '../i18n/i18n';
 import { matchRanges, pickMatch, speedSearchMatch, step } from '../search/speedSearch';
 import { Connections, DataSourceStore } from './connections';
 import { COLOR_VALUES, DataSource, describeSource, inDatabase, shownDatabases, visibleSchemas } from './dataSourceLogic';
+import { dialectOf } from './dialect';
 import { folderContent, folderOf, FolderPath, formatFolder, moveFolder, moveSources, sourcesUnder } from './folderLogic';
 
 type Folder = 'tables' | 'views' | 'functions' | 'sequences' | 'keys' | 'indexes';
@@ -382,14 +383,15 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Tre
 
   /** Non-system schemas of the source's database, public first. */
   async schemas(source: DataSource): Promise<string[]> {
-    const rows = await this.rows(source, `SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema' ORDER BY nspname = 'public' DESC, nspname`);
+    const rows = await this.rows(source, dialectOf(source).schemasSql);
     return rows.map((r) => String(r[0]));
   }
 
   /** Databases of the server that accept connections (templates excluded). */
   async databases(source: DataSource): Promise<string[]> {
-    const rows = await this.rows(source, 'SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn ORDER BY datname');
-    return rows.map((r) => String(r[0]));
+    const sql = dialectOf(source).databasesSql;
+    // H2: a connection has its own database only.
+    return sql ? (await this.rows(source, sql)).map((r) => String(r[0])) : [source.database];
   }
 
   /** Sub-folders then data sources of a folder (`[]`: the top of the tree). */
@@ -414,15 +416,7 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Tre
       case 'folder':
         return this.folderChildren(node);
       case 'table': {
-        const columns = await this.rows(
-          node.source,
-          `SELECT c.column_name, c.data_type, c.is_nullable, c.column_default,
-                  EXISTS (SELECT 1 FROM information_schema.key_column_usage k JOIN information_schema.table_constraints tc
-                          ON tc.constraint_name = k.constraint_name AND tc.table_schema = k.table_schema
-                          WHERE tc.constraint_type = 'PRIMARY KEY' AND k.table_schema = c.table_schema AND k.table_name = c.table_name AND k.column_name = c.column_name)
-             FROM information_schema.columns c WHERE c.table_schema = $1 AND c.table_name = $2 ORDER BY c.ordinal_position`,
-          [node.schema, node.name],
-        );
+        const columns = await this.rows(node.source, dialectOf(node.source).treeColumnsSql, [node.schema, node.name]);
         const leaves: DbNode[] = columns.map((r) => ({
           kind: 'leaf',
           source: node.source,
@@ -445,35 +439,25 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Tre
     switch (node.folder) {
       case 'tables':
       case 'views': {
-        const types = node.folder === 'tables' ? `('BASE TABLE', 'FOREIGN', 'LOCAL TEMPORARY')` : `('VIEW')`;
-        const rows = await this.rows(source, `SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_type IN ${types} ORDER BY table_name`, [schema]);
-        const matviews = node.folder === 'views' ? await this.rows(source, 'SELECT matviewname FROM pg_matviews WHERE schemaname = $1 ORDER BY 1', [schema]) : [];
+        const dialect = dialectOf(source);
+        const rows = await this.rows(source, dialect.tablesSql(node.folder === 'views'), [schema]);
+        const matviews = node.folder === 'views' && dialect.materializedViewsSql ? await this.rows(source, dialect.materializedViewsSql, [schema]) : [];
         return [...rows, ...matviews].map((r) => ({ kind: 'table', source, schema, name: String(r[0]), view: node.folder === 'views' }));
       }
       case 'functions': {
-        const rows = await this.rows(
-          source,
-          `SELECT p.proname, pg_get_function_identity_arguments(p.oid), pg_get_function_result(p.oid)
-             FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.prokind IN ('f', 'p') ORDER BY 1, 2`,
-          [schema],
-        );
+        const rows = await this.rows(source, dialectOf(source).routinesSql, [schema]);
         return rows.map((r) => ({ kind: 'leaf', source, label: `${String(r[0])}(${String(r[1])})`, description: r[2] ? `: ${String(r[2])}` : t('procedure'), icon: 'function' }));
       }
       case 'sequences': {
-        const rows = await this.rows(source, 'SELECT sequence_name, data_type FROM information_schema.sequences WHERE sequence_schema = $1 ORDER BY 1', [schema]);
+        const rows = await this.rows(source, dialectOf(source).sequencesSql, [schema]);
         return rows.map((r) => ({ kind: 'leaf', source, label: String(r[0]), description: String(r[1]), icon: 'sequence' }));
       }
       case 'keys': {
-        const rows = await this.rows(
-          source,
-          `SELECT conname, pg_get_constraintdef(c.oid) FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
-            WHERE n.nspname = $1 AND t.relname = $2 AND c.contype IN ('p', 'f', 'u') ORDER BY c.contype, conname`,
-          [schema, node.table],
-        );
+        const rows = await this.rows(source, dialectOf(source).keysSql, [schema, node.table]);
         return rows.map((r) => ({ kind: 'leaf', source, label: String(r[0]), description: String(r[1]), icon: 'key', tooltip: String(r[1]) }));
       }
       case 'indexes': {
-        const rows = await this.rows(source, 'SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = $1 AND tablename = $2 ORDER BY 1', [schema, node.table]);
+        const rows = await this.rows(source, dialectOf(source).indexesSql, [schema, node.table]);
         return rows.map((r) => ({ kind: 'leaf', source, label: String(r[0]), description: String(r[1]).replace(/^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING /, '$1'), icon: 'index', tooltip: String(r[1]) }));
       }
     }

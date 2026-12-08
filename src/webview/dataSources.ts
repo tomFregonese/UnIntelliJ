@@ -1,8 +1,8 @@
 /**
- * Data Sources window (runs in the webview): PostgreSQL sources on the left, the selected one's
+ * Data Sources window (runs in the webview): PostgreSQL and H2 sources on the left, the selected one's
  * connection form on the right, Test Connection, OK / Cancel / Apply like IntelliJ.
  */
-import { COLOR_VALUES, DataSource, describeSource, newDataSource, SOURCE_COLORS, SSL_MODES, SourceColor, SslMode, validateDataSource } from '../database/dataSourceLogic';
+import { COLOR_VALUES, DataSource, describeSource, Driver, DRIVER_NAMES, DRIVERS, h2DatabaseName, newDataSource, SOURCE_COLORS, SSL_MODES, SourceColor, SslMode, validateDataSource, withDriver } from '../database/dataSourceLogic';
 import { folderOf, formatFolder, parseFolder } from '../database/folderLogic';
 import type { DataSourcesModel, FromDataSourcesWebview, ToDataSourcesWebview } from '../database/dataSourcesProtocol';
 import { setLanguage, t, type Language } from '../i18n/i18n';
@@ -52,12 +52,21 @@ const dirty = (): boolean => JSON.stringify(sources) !== JSON.stringify(model?.s
 const problems = (): string[] => sources.flatMap((s) => validateDataSource(s).map((p) => `${s.name || t('Unnamed')}: ${t(p)}`));
 
 function update(patch: Partial<DataSource>): void {
-  sources = sources.map((s) => (s.id === selected ? { ...s, ...patch } : s));
+  // H2: the database shown in the tree is named after the URL.
+  const withName = 'url' in patch ? { ...patch, database: h2DatabaseName(patch.url ?? '') } : patch;
+  sources = sources.map((s) => (s.id === selected ? { ...s, ...withName } : s));
   testStatus = undefined;
   refreshFooter();
-  if ('name' in patch || 'color' in patch || 'host' in patch || 'database' in patch || 'user' in patch || 'port' in patch) {
+  if ('name' in patch || 'color' in patch || 'host' in patch || 'database' in patch || 'user' in patch || 'port' in patch || 'url' in patch) {
     renderList();
   }
+}
+
+/** Another driver: its fields and defaults (IntelliJ's Driver choice). */
+function changeDriver(driver: Driver): void {
+  sources = sources.map((s) => (s.id === selected ? withDriver(s, driver) : s));
+  testStatus = undefined;
+  render();
 }
 
 function add(): void {
@@ -184,15 +193,16 @@ function row(label: string, control: HTMLElement, help?: string): HTMLElement {
   return h('div', { className: 'row' }, h('label', {}, label), control, help && h('div', { className: 'help' }, help));
 }
 
-function input(key: 'name' | 'host' | 'database' | 'user', value: string, placeholder = ''): HTMLInputElement {
+function input(key: 'name' | 'host' | 'database' | 'user' | 'url', value: string, placeholder = ''): HTMLInputElement {
   return h('input', { type: 'text', value, placeholder, onInput: (e: Event) => update({ [key]: (e.target as HTMLInputElement).value }) });
 }
 
 function renderForm(): HTMLElement {
   const source = current();
   if (!source) {
-    return h('p', { className: 'muted' }, t('Click + to add a PostgreSQL data source.'));
+    return h('p', { className: 'muted' }, t('Click + to add a data source.'));
   }
+  const h2 = source.driver === 'h2';
   const stored = model?.withPassword.includes(source.id) && passwords[source.id] !== null;
   const password = h('input', {
     type: 'password',
@@ -219,20 +229,34 @@ function renderForm(): HTMLElement {
       h('input', { type: 'text', value: formatFolder(folderOf(source)), placeholder: t('<none>'), onChange: (e: Event) => update({ folder: parseFolder((e.target as HTMLInputElement).value) }) }),
       t('Folder in the Database tool window; a/b for a folder b in a folder a. Folders can also be dragged there.'),
     ),
-    row(t('Host:'), input('host', source.host, 'localhost')),
-    row(t('Port:'), h('input', { type: 'number', value: source.port, min: 1, max: 65535, onInput: (e: Event) => update({ port: Number((e.target as HTMLInputElement).value) }) })),
-    row(t('Database:'), input('database', source.database, 'postgres'), t('Connection database. Other databases and the schemas shown are chosen in the Database tool window: right-click › Choose Databases… / Choose Schemas…')),
-    row(t('User:'), input('user', source.user, 'postgres')),
+    row(
+      t('Driver:'),
+      h('select', { onChange: (e: Event) => changeDriver((e.target as HTMLSelectElement).value as Driver) }, ...DRIVERS.map((d) => h('option', { value: d, selected: d === (source.driver ?? 'postgresql') }, DRIVER_NAMES[d]))),
+    ),
+    ...(h2
+      ? [
+          row(
+            t('URL:'),
+            input('url', source.url ?? '', 'jdbc:h2:~/test'),
+            t('jdbc:h2:~/test or jdbc:h2:file:/path/db (file), jdbc:h2:tcp://localhost:9092/~/test (server), add ;AUTO_SERVER=TRUE to share a file with a running application. Runs with Java and the H2 driver of the Maven or Gradle cache (else downloaded once).'),
+          ),
+        ]
+      : [
+          row(t('Host:'), input('host', source.host, 'localhost')),
+          row(t('Port:'), h('input', { type: 'number', value: source.port, min: 1, max: 65535, onInput: (e: Event) => update({ port: Number((e.target as HTMLInputElement).value) }) })),
+          row(t('Database:'), input('database', source.database, 'postgres'), t('Connection database. Other databases and the schemas shown are chosen in the Database tool window: right-click › Choose Databases… / Choose Schemas…')),
+        ]),
+    row(t('User:'), input('user', source.user, h2 ? 'sa' : 'postgres')),
     row(t('Password:'), password, t('Stored in the operating system keychain, never in settings files.')),
     stored && h('div', { className: 'buttons-inline' }, h('button', { className: 'secondary', onClick: () => ((passwords[source.id] = null), render()) }, t('Forget Password'))),
-    row(t('SSL mode:'), ssl),
+    !h2 && row(t('SSL mode:'), ssl),
     row(t('Color:'), color, t('Tints SQL editors attached to this data source, like IntelliJ (red for production).')),
     h(
       'div',
       { className: 'row checkbox-row' },
       h('input', { type: 'checkbox', id: 'readonly', checked: source.readOnly, onChange: (e: Event) => update({ readOnly: (e.target as HTMLInputElement).checked }) }),
       h('label', { for: 'readonly' }, t('Read-only')),
-      h('div', { className: 'help' }, t('The server refuses any change made through this data source.')),
+      h('div', { className: 'help' }, h2 ? t('UnIntelliJ refuses changes from the SQL editor and the table editor (H2 has no read-only sessions).') : t('The server refuses any change made through this data source.')),
     ),
     h(
       'div',
@@ -270,7 +294,7 @@ function render(): void {
   const toolbar = h(
     'div',
     { className: 'toolbar' },
-    h('button', { className: 'tool', title: t('Add PostgreSQL Data Source'), onClick: add }, h('span', { className: 'icon icon-add' })),
+    h('button', { className: 'tool', title: t('Add Data Source'), onClick: add }, h('span', { className: 'icon icon-add' })),
     h('button', { className: 'tool', title: t('Remove'), disabled: !current(), onClick: remove }, h('span', { className: 'icon icon-remove' })),
     h('button', { className: 'tool', title: t('Duplicate'), disabled: !current(), onClick: duplicate }, h('span', { className: 'icon icon-copy' })),
     h('button', { className: 'tool', title: t('Move Up (Alt+↑)'), disabled: !current() || sources[0]?.id === selected, onClick: () => move(-1) }, h('span', { className: 'icon icon-arrow-up' })),

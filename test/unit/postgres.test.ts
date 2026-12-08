@@ -7,7 +7,10 @@ import type { Client } from 'pg';
 import { DataSource, inDatabase } from '../../src/database/dataSourceLogic';
 import { openClient } from '../../src/database/pgClient';
 import { splitStatements } from '../../src/database/sqlLogic';
-import { changeStatements, ColumnRow, COLUMNS_SQL, tableInfo } from '../../src/database/tableEdit';
+import { POSTGRESQL } from '../../src/database/dialect';
+import { changeStatements, ColumnRow, tableInfo } from '../../src/database/tableEdit';
+
+const COLUMNS_SQL = POSTGRESQL.editColumnsSql;
 
 const port = Number(process.env.UNINTELLIJ_TEST_PG_PORT);
 const source: DataSource = { id: 't', name: 'test', host: 'localhost', port, database: 'postgres', user: 'postgres', ssl: 'prefer', readOnly: false, color: 'none' };

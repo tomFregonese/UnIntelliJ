@@ -38,7 +38,7 @@
   "command.unintellij.maven.toggleSkipTests": "Ignorer les tests",
   "command.unintellij.maven.toggleSkipTestsOff": "Ignorer les tests (actif : cliquer pour lancer les tests)",
   "command.unintellij.run.refreshConfigurations": "Actualiser les configurations d'exécution",
-  "command.unintellij.database.addSource": "Ajouter une source de données PostgreSQL…",
+  "command.unintellij.database.addSource": "Ajouter une source de données…",
   "command.unintellij.database.editSources": "Propriétés de la source de données…",
   "command.unintellij.database.refresh": "Actualiser la base de données",
   "command.unintellij.database.disconnect": "Se déconnecter",

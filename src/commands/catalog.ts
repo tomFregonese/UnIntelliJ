@@ -59,7 +59,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.maven.toggleSkipTests', title: 'Skip Tests', icon: '$(beaker)' },
   { command: 'unintellij.maven.toggleSkipTestsOff', title: 'Skip Tests (on: click to run tests)', icon: '$(beaker-stop)', hidden: true },
   { command: 'unintellij.run.refreshConfigurations', title: 'Refresh Run Configurations', hidden: true },
-  { command: 'unintellij.database.addSource', title: 'Add PostgreSQL Data Source…', icon: '$(add)' },
+  { command: 'unintellij.database.addSource', title: 'Add Data Source…', icon: '$(add)' },
   { command: 'unintellij.database.editSources', title: 'Data Source Properties…', icon: '$(settings-gear)' },
   { command: 'unintellij.database.refresh', title: 'Refresh Database', icon: '$(refresh)' },
   { command: 'unintellij.database.disconnect', title: 'Disconnect', icon: '$(debug-disconnect)' },

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Database: H2 data sources. In Data Sources, choose the H2 driver and give the JDBC URL (`jdbc:h2:~/test`, `jdbc:h2:file:/path/db;AUTO_SERVER=TRUE`, `jdbc:h2:tcp://localhost:9092/~/test`); the tree (schemas, tables, views, columns, keys, indexes, routines, sequences), SQL consoles and files, completion, results, the table editor (also for tables without a primary key), transactions and Cancel work as with PostgreSQL. H2 runs through Java (JAVA_HOME, Java's settings or Red Hat Java's runtime) with the H2 driver of the Maven or Gradle cache, the newest one found; without one, UnIntelliJ offers to download it from Maven Central.
+- Project view: Copy and Cut also put the files on the system clipboard as files, so they paste in Finder or File Explorer (Cut moves them there on Windows); the paths still paste as text in an editor.
+
 ## 0.6.21
 
 - Project view: the arrow keys (and Page Up / Page Down, Home / End) move the selection, like IntelliJ; the row clicked first no longer stays selected. A multiple selection keeps VS Code's behavior.

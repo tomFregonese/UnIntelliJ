@@ -325,7 +325,7 @@ Le titre de la tool window est un menu **« Project ▾ »** qui change la faço
 
 ## 16. Base de données PostgreSQL façon IntelliJ (itération 2)
 
-Besoin : se connecter aux bases **PostgreSQL** (locales et distantes) et exécuter des scripts SQL directement depuis l'éditeur, avec le même fonctionnement que l'outil Database d'IntelliJ. **PostgreSQL uniquement** : pas d'autre moteur, pour garder cette partie simple.
+Besoin : se connecter aux bases **PostgreSQL** (locales et distantes) et exécuter des scripts SQL directement depuis l'éditeur, avec le même fonctionnement que l'outil Database d'IntelliJ. **PostgreSQL uniquement** : pas d'autre moteur, pour garder cette partie simple. Ajouté ensuite à la demande : **H2** (0.7.0), par son pilote JDBC.
 
 ### 16.1 Tool window Database
 

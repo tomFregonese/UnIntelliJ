@@ -1,7 +1,13 @@
 /**
- * PostgreSQL data sources, as in IntelliJ's "Data Sources and Drivers" dialog. Pure: no `vscode`
- * import. Passwords are never part of these objects: they live in VS Code's SecretStorage.
+ * PostgreSQL and H2 data sources, as in IntelliJ's "Data Sources and Drivers" dialog. Pure: no
+ * `vscode` import. Passwords are never part of these objects: they live in VS Code's SecretStorage.
  */
+
+export type Driver = 'postgresql' | 'h2';
+export const DRIVERS: readonly Driver[] = ['postgresql', 'h2'];
+export const DRIVER_NAMES: Record<Driver, string> = { postgresql: 'PostgreSQL', h2: 'H2' };
+/** H2 database created in the user's home by default, like IntelliJ's H2 template. */
+export const DEFAULT_H2_URL = 'jdbc:h2:~/test';
 
 export type SslMode = 'disable' | 'prefer' | 'require' | 'verify-full';
 export const SSL_MODES: readonly SslMode[] = ['disable', 'prefer', 'require', 'verify-full'];
@@ -24,6 +30,10 @@ export const COLOR_VALUES: Record<Exclude<SourceColor, 'none'>, string> = {
 export interface DataSource {
   id: string;
   name: string;
+  /** Missing: PostgreSQL (sources saved before 0.7). */
+  driver?: Driver;
+  /** H2: the JDBC URL (embedded file, tcp:// server, mem:); host, port and ssl are not used. */
+  url?: string;
   host: string;
   port: number;
   database: string;
@@ -41,12 +51,36 @@ export interface DataSource {
   folder?: string[];
 }
 
-export function newDataSource(id: string, existingNames: readonly string[]): DataSource {
-  let name = 'postgres@localhost';
+export function newDataSource(id: string, existingNames: readonly string[], driver: Driver = 'postgresql'): DataSource {
+  const base = driver === 'h2' ? h2DatabaseName(DEFAULT_H2_URL) : 'postgres@localhost';
+  let name = base;
   for (let i = 1; existingNames.includes(name); i++) {
-    name = `postgres@localhost (${i})`;
+    name = `${base} (${i})`;
   }
-  return { id, name, host: 'localhost', port: 5432, database: 'postgres', user: 'postgres', ssl: 'prefer', readOnly: false, color: 'none' };
+  const source: DataSource = { id, name, host: 'localhost', port: 5432, database: 'postgres', user: 'postgres', ssl: 'prefer', readOnly: false, color: 'none' };
+  return driver === 'h2' ? withDriver(source, 'h2') : source;
+}
+
+/** The source with another driver, its fields set to that driver's defaults where they were the other's. */
+export function withDriver(source: DataSource, driver: Driver): DataSource {
+  if (driver === 'h2') {
+    const url = source.url ?? DEFAULT_H2_URL;
+    return { ...source, driver, url, user: source.user === 'postgres' ? 'sa' : source.user, database: h2DatabaseName(url) };
+  }
+  const rest = { ...source };
+  delete rest.driver;
+  delete rest.url;
+  return { ...rest, user: source.user === 'sa' ? 'postgres' : source.user, database: source.driver === 'h2' ? 'postgres' : source.database };
+}
+
+/**
+ * The database name of an H2 URL, shown in the tree: the file name of `jdbc:h2:~/data/shop;MODE=…`,
+ * `jdbc:h2:tcp://localhost/~/shop`, `jdbc:h2:mem:shop` → `shop`.
+ */
+export function h2DatabaseName(url: string): string {
+  const path = url.replace(/^jdbc:h2:/i, '').split(';')[0];
+  const name = path.split(/[/\\:]/).filter(Boolean).pop() ?? '';
+  return name.replace(/\.(mv|h2)\.db$/i, '') || 'h2';
 }
 
 /** Problems that prevent saving, as English texts (translated by the caller). */
@@ -54,6 +88,12 @@ export function validateDataSource(source: DataSource): string[] {
   const problems: string[] = [];
   if (!source.name.trim()) {
     problems.push('Name is required');
+  }
+  if (source.driver === 'h2') {
+    if (!/^jdbc:h2:\S/i.test(source.url?.trim() ?? '')) {
+      problems.push('The URL must start with jdbc:h2:');
+    }
+    return problems;
   }
   if (!source.host.trim()) {
     problems.push('Host is required');
@@ -72,6 +112,9 @@ export function validateDataSource(source: DataSource): string[] {
 
 /** `postgresql://user@host:port/db`, shown next to the name like IntelliJ. */
 export function describeSource(source: DataSource): string {
+  if (source.driver === 'h2') {
+    return source.url ?? '';
+  }
   return `${source.user}@${source.host}:${source.port}/${source.database}`;
 }
 
@@ -83,6 +126,9 @@ export function normalizeSource(source: DataSource): DataSource {
     .filter(Boolean);
   const rest = { ...source };
   delete rest.schemas;
+  if (rest.driver === 'h2') {
+    rest.database = h2DatabaseName(rest.url ?? '');
+  }
   if (legacy.length === 0 || rest.schemaFilter?.[source.database]) {
     return rest;
   }

@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { compareVersions, h2JarVersion } from '../../src/database/h2DriverLogic';
+import { describeSource, h2DatabaseName, newDataSource, normalizeSource, validateDataSource, withDriver } from '../../src/database/dataSourceLogic';
+
+describe('H2 data sources', () => {
+  it('names the database after the URL', () => {
+    expect(h2DatabaseName('jdbc:h2:~/test')).toBe('test');
+    expect(h2DatabaseName('jdbc:h2:file:./data/shop;AUTO_SERVER=TRUE')).toBe('shop');
+    expect(h2DatabaseName('jdbc:h2:tcp://localhost:9092/~/shop')).toBe('shop');
+    expect(h2DatabaseName('jdbc:h2:file:C:\\data\\shop.mv.db')).toBe('shop');
+    expect(h2DatabaseName('jdbc:h2:mem:orders;DB_CLOSE_DELAY=-1')).toBe('orders');
+  });
+
+  it('creates and validates H2 sources, and switches drivers back and forth', () => {
+    const h2 = newDataSource('a', [], 'h2');
+    expect(h2).toMatchObject({ driver: 'h2', url: 'jdbc:h2:~/test', user: 'sa', database: 'test', name: 'test' });
+    expect(validateDataSource(h2)).toEqual([]);
+    expect(validateDataSource({ ...h2, url: 'jdbc:postgresql://x' })).toEqual(['The URL must start with jdbc:h2:']);
+    expect(describeSource(h2)).toBe('jdbc:h2:~/test');
+    const pg = withDriver(h2, 'postgresql');
+    expect(pg.driver).toBeUndefined();
+    expect(pg).toMatchObject({ user: 'postgres', database: 'postgres' });
+    expect(normalizeSource({ ...h2, url: 'jdbc:h2:~/other', database: 'test' }).database).toBe('other');
+  });
+});
+
+describe('H2 driver choice', () => {
+  it('orders jar versions numerically', () => {
+    const jars = ['/m2/h2-1.4.200.jar', '/m2/h2-2.3.232.jar', '/m2/h2-2.1.214.jar'];
+    expect(jars.sort((a, b) => compareVersions(h2JarVersion(b), h2JarVersion(a)))).toEqual(['/m2/h2-2.3.232.jar', '/m2/h2-2.1.214.jar', '/m2/h2-1.4.200.jar']);
+  });
+});

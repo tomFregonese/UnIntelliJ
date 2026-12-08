@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir } from 'node:fs/promises';
 import * as esbuild from 'esbuild';
 
@@ -41,6 +42,16 @@ const webviews = {
 // The regular expression engine of TextMate grammars (code colors in popups), loaded at runtime.
 await mkdir('dist', { recursive: true });
 await copyFile('node_modules/vscode-oniguruma/release/onig.wasm', 'dist/onig.wasm');
+
+// The JDBC bridge (H2 data sources), compiled for Java 11 and later. A release needs it.
+try {
+  execFileSync('javac', ['--release', '11', '-d', 'dist/jdbc', 'java/JdbcBridge.java'], { stdio: 'inherit' });
+} catch (error) {
+  if (production) {
+    throw error;
+  }
+  console.warn(`javac failed or is missing: H2 data sources will not work in this build (${error.message})`);
+}
 
 if (watch) {
   for (const options of [extension, webviews]) {

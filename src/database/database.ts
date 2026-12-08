@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { Connections, DataSourceStore } from './connections';
 import { DataSourcesPanel } from './dataSourcesPanel';
+import { H2Drivers } from './h2Driver';
 import { DatabaseView, DbNode } from './databaseView';
 import { ResultsView } from './resultsView';
 import { SqlEditor } from './sqlEditor';
@@ -9,11 +10,12 @@ import { quoteIdent } from './sqlLogic';
 import { DataSource, shownDatabases, visibleSchemas, withDatabases, withSchemas } from './dataSourceLogic';
 import { allFolders, folderOf, FolderPath, formatFolder, moveFolder, moveSources, parseFolder, removeFolder, renameFolder, samePath } from './folderLogic';
 
-/** PostgreSQL support (IntelliJ's Database tool window, data sources, SQL consoles, results). */
+/** PostgreSQL and H2 support (IntelliJ's Database tool window, data sources, SQL consoles, results). */
 export function registerDatabase(context: vscode.ExtensionContext): vscode.Disposable[] {
   const store = new DataSourceStore(context.globalState, context.secrets);
-  const connections = new Connections(store);
-  const panel = new DataSourcesPanel(context.extensionUri, store);
+  const h2 = new H2Drivers(context.extensionUri);
+  const connections = new Connections(store, h2);
+  const panel = new DataSourcesPanel(context.extensionUri, store, connections);
   const view = new DatabaseView(context.extensionUri, store, connections);
   const results = new ResultsView(context.extensionUri, connections);
   const sql = new SqlEditor(context.workspaceState, store, connections, results);
@@ -29,6 +31,7 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
   return [
     store,
     connections,
+    h2,
     panel,
     view,
     results,

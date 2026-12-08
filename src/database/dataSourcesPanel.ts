@@ -4,7 +4,7 @@ import { language, t } from '../i18n/i18n';
 import { Connections, DataSourceStore } from './connections';
 import type { FromDataSourcesWebview, ToDataSourcesWebview } from './dataSourcesProtocol';
 
-/** IntelliJ's "Data Sources and Drivers" dialog (PostgreSQL only), as an editor tab. */
+/** IntelliJ's "Data Sources and Drivers" dialog (PostgreSQL and H2), as an editor tab. */
 export class DataSourcesPanel implements vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined;
   private selected: string | undefined;
@@ -13,9 +13,10 @@ export class DataSourcesPanel implements vscode.Disposable {
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly store: DataSourceStore,
+    private readonly connections: Connections,
   ) {}
 
-  /** `add`: starts with a new data source, like IntelliJ's + › PostgreSQL. */
+  /** `add`: starts with a new data source (PostgreSQL; the form changes the driver). */
   show(selected?: string, add = false): void {
     this.selected = selected;
     this.addOnOpen = add;
@@ -64,7 +65,7 @@ export class DataSourcesPanel implements vscode.Disposable {
       case 'test': {
         try {
           const password = message.password ?? (await this.store.password(message.source.id));
-          const version = await Connections.test(message.source, password);
+          const version = await this.connections.test(message.source, password);
           await this.post({ type: 'testResult', ok: true, message: t('Succeeded · {0}', version) });
         } catch (error) {
           await this.post({ type: 'testResult', ok: false, message: error instanceof Error ? error.message : String(error) });

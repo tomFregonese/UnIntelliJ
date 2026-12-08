@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { Connections, DataSourceStore } from './connections';
 import { COLOR_VALUES, DataSource, describeSource, inDatabase, sessionKey, shownDatabases, visibleSchemas } from './dataSourceLogic';
+import { dialectOf } from './dialect';
 import { ResultsView } from './resultsView';
 import { isModification, isUnsafeModification, splitStatements, Statement, statementAt } from './sqlLogic';
 
@@ -143,7 +144,7 @@ export class SqlEditor implements vscode.Disposable {
     const source = inDatabase(picked.source, database);
     let schemas: string[] = [];
     try {
-      schemas = (await this.connections.query(source, `SELECT nspname FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema' ORDER BY 1`)).rows.map((r) => String(r[0]));
+      schemas = (await this.connections.query(source, dialectOf(source).schemasSql)).rows.map((r) => String(r[0])).sort();
     } catch (error) {
       void vscode.window.showErrorMessage(t('Cannot connect to {0}: {1}', source.name, error instanceof Error ? error.message : String(error)));
     }
@@ -154,7 +155,7 @@ export class SqlEditor implements vscode.Disposable {
     const schema =
       schemas.length > 0
         ? await vscode.window.showQuickPick(
-            schemas.map((s) => ({ label: s, picked: s === (current?.schema ?? 'public') })),
+            schemas.map((s) => ({ label: s, picked: s === (current?.schema ?? dialectOf(source).defaultSchema) })),
             { title: t('Schema'), placeHolder: t('Choose the default schema (search_path)') },
           )
         : undefined;
@@ -388,17 +389,16 @@ export class SqlEditor implements vscode.Disposable {
     if (!attached) {
       return [];
     }
-    const key = `${sessionKey(attached.source)}|${attached.schema ?? 'public'}`;
+    const schema = attached.schema ?? dialectOf(attached.source).defaultSchema;
+    const key = `${sessionKey(attached.source)}|${schema}`;
     let items = this.completionCache.get(key);
     if (!items) {
       items = this.connections
         .query(
           attached.source,
-          `SELECT c.table_name, c.column_name, c.data_type, t.table_type FROM information_schema.columns c
-             JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-            WHERE c.table_schema = $1 ORDER BY c.table_name, c.ordinal_position`,
+          dialectOf(attached.source).completionSql,
           undefined,
-          [attached.schema ?? 'public'],
+          [schema],
         )
         .then((r) => {
           const tables = new Map<string, string>();

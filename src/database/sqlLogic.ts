@@ -156,3 +156,34 @@ export function toCsv(columns: readonly string[], rows: readonly (readonly unkno
 export function quoteIdent(name: string): string {
   return /^[a-z_][a-z0-9_$]*$/.test(name) ? name : `"${name.replace(/"/g, '""')}"`;
 }
+
+/**
+ * `$1`-style parameters (PostgreSQL's, used throughout UnIntelliJ) as JDBC's `?`, with the values in
+ * the order of the `?`s (a parameter used twice is passed twice). Strings, quoted names and comments
+ * are left as they are.
+ */
+export function jdbcParameters(sql: string, values: readonly unknown[]): { sql: string; values: unknown[] } {
+  let out = '';
+  const ordered: unknown[] = [];
+  let i = 0;
+  while (i < sql.length) {
+    const c = sql[i];
+    const rest = sql.slice(i);
+    const skipped = c === "'" ? /^'(?:[^']|'')*'?/.exec(rest) : c === '"' ? /^"(?:[^"]|"")*"?/.exec(rest) : rest.startsWith('--') ? /^--[^\n]*/.exec(rest) : rest.startsWith('/*') ? /^\/\*[\s\S]*?(\*\/|$)/.exec(rest) : null;
+    if (skipped) {
+      out += skipped[0];
+      i += skipped[0].length;
+      continue;
+    }
+    const parameter = c === '$' && !/[\w$]/.test(sql[i - 1] ?? '') ? /^\$(\d+)/.exec(rest) : null;
+    if (parameter) {
+      out += '?';
+      ordered.push(values[Number(parameter[1]) - 1]);
+      i += parameter[0].length;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return { sql: out, values: ordered };
+}
