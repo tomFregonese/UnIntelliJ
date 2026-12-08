@@ -225,7 +225,26 @@ const SPEED_SEARCH_KEYS: readonly [string, string][] = [
 ];
 
 /** Keybindings of UnIntelliJ's own UI (not IntelliJ actions): active whatever the keymap. */
+/**
+ * The Project view's selection follows the keyboard like IntelliJ's (and VS Code's Explorer): VS Code
+ * moves only the focus in extension trees, leaving the clicked row selected. Deselect, move, select;
+ * a multiple selection keeps VS Code's behavior.
+ */
+const PROJECT_TREE_NAVIGATION = "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection";
+const followSelection = (key: string, move: string): Keybinding => ({
+  key,
+  command: 'runCommands',
+  when: PROJECT_TREE_NAVIGATION,
+  args: { commands: ['list.toggleSelection', move, 'list.toggleSelection'] },
+});
+
 export const INTERNAL_KEYBINDINGS: readonly Keybinding[] = [
+  followSelection('down', 'list.focusDown'),
+  followSelection('up', 'list.focusUp'),
+  followSelection('pagedown', 'list.focusPageDown'),
+  followSelection('pageup', 'list.focusPageUp'),
+  followSelection('home', 'list.focusFirst'),
+  followSelection('end', 'list.focusLast'),
   { key: 'tab', command: 'unintellij.searchEverywhere.nextTab', when: 'inQuickOpen && unintellij.searchEverywhereVisible' },
   { key: 'shift+tab', command: 'unintellij.searchEverywhere.previousTab', when: 'inQuickOpen && unintellij.searchEverywhereVisible' },
   ...SPEED_SEARCH_KEYS.map(([key, type]): Keybinding => ({ key, command: 'unintellij.database.speedSearch', when: DATABASE_TREE, args: { type } })),

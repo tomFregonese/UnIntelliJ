@@ -2,7 +2,7 @@
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
   "description": "Make VS Code look and behave like IntelliJ IDEA (New UI / Islands).",
-  "version": "0.6.20",
+  "version": "0.6.21",
   "publisher": "TomFregonese",
   "license": "MIT",
   "private": true,
@@ -2881,6 +2881,78 @@
         "key": "cmd+shift+n",
         "command": "workbench.action.files.newUntitledFile",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.NewScratchFile"
+      },
+      {
+        "key": "down",
+        "command": "runCommands",
+        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
+        "args": {
+          "commands": [
+            "list.toggleSelection",
+            "list.focusDown",
+            "list.toggleSelection"
+          ]
+        }
+      },
+      {
+        "key": "up",
+        "command": "runCommands",
+        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
+        "args": {
+          "commands": [
+            "list.toggleSelection",
+            "list.focusUp",
+            "list.toggleSelection"
+          ]
+        }
+      },
+      {
+        "key": "pagedown",
+        "command": "runCommands",
+        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
+        "args": {
+          "commands": [
+            "list.toggleSelection",
+            "list.focusPageDown",
+            "list.toggleSelection"
+          ]
+        }
+      },
+      {
+        "key": "pageup",
+        "command": "runCommands",
+        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
+        "args": {
+          "commands": [
+            "list.toggleSelection",
+            "list.focusPageUp",
+            "list.toggleSelection"
+          ]
+        }
+      },
+      {
+        "key": "home",
+        "command": "runCommands",
+        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
+        "args": {
+          "commands": [
+            "list.toggleSelection",
+            "list.focusFirst",
+            "list.toggleSelection"
+          ]
+        }
+      },
+      {
+        "key": "end",
+        "command": "runCommands",
+        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
+        "args": {
+          "commands": [
+            "list.toggleSelection",
+            "list.focusLast",
+            "list.toggleSelection"
+          ]
+        }
       },
       {
         "key": "tab",

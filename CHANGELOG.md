@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.21
+
+- Project view: the arrow keys (and Page Up / Page Down, Home / End) move the selection, like IntelliJ; the row clicked first no longer stays selected. A multiple selection keeps VS Code's behavior.
+
 ## 0.6.20
 
 - Ctrl+click / Show Usages: IntelliJ's usages popup, drawn in the window under the caret (with Islands+): "Usages of X in Project Files" and the count, each usage's line of code in the editor's colors (theme, semantic colors) with the usage marked, the file name and line number on the right, test code on a green background. Typing filters the list (speed search), Enter opens, Shift+Enter opens to the side, Escape closes. Without Islands+, the list at the top shows the file icons, `File.java 12` and the test usages apart under "Test code".
