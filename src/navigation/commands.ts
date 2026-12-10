@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { ChosenResults } from '../search/chosen';
 import { FileIndex } from '../search/fileIndex';
 import { NavigationHistory } from '../search/history';
 import { RecentPopups, showFileStructure } from '../search/popups';
@@ -16,9 +17,10 @@ export interface Navigation {
 
 /** Search Everywhere, Go to Class/File/Symbol, Find Action, Recent Files/Locations, File Structure. */
 export function registerNavigationCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, javaServer: JavaServer, bridge?: PopupBridge): Navigation {
-  const fileIndex = new FileIndex();
+  const fileIndex = new FileIndex(context.storageUri);
   const history = new NavigationHistory(context.workspaceState);
-  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint());
+  const chosen = new ChosenResults(context.workspaceState);
+  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint(), chosen);
   const recent = new RecentPopups(context.extensionUri, history);
   const open = (tab: TabId) => () => searchEverywhere.show(tab);
   return {
@@ -27,6 +29,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
     disposables: [
       fileIndex,
       history,
+      chosen,
       searchEverywhere,
       vscode.commands.registerCommand('unintellij.searchEverywhere', open('all')),
       vscode.commands.registerCommand('unintellij.gotoClass', open('classes')),

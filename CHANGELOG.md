@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- Search Everywhere remembers what you choose, like IntelliJ: the file, class, symbol, action or text line picked for a text comes first the next time you type that text (or the beginning of it), more often and more recently chosen first. It shows at once, before the language server answers. Kept per workspace; renamed files follow, deleted ones are forgotten.
+- Search Everywhere is faster: workspace symbols stay in memory between searches (shown at once, asked again behind when files changed, the list updated if they differ), and the project's file list is saved, so the first search after starting VS Code does not wait for it; new files are listed as soon as the list is rebuilt behind, without blocking.
+
 ## 0.7.1
 
 - Database › Data Sources › H2: Detect button. It proposes the H2 URLs of the workspace's Spring configuration (application*.properties / .yml) and persistence.xml (relative files made absolute, with AUTO_SERVER=TRUE to share them with the running application), its .mv.db database files and the H2 servers listening on ports 9092–9099; one click fills the URL (and the user). In-memory databases are listed with how to make them reachable.
