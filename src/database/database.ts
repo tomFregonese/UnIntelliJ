@@ -15,7 +15,7 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
   const store = new DataSourceStore(context.globalState, context.secrets);
   const h2 = new H2Drivers(context.extensionUri);
   const connections = new Connections(store, h2);
-  const panel = new DataSourcesPanel(context.extensionUri, store, connections);
+  const panel = new DataSourcesPanel(context.extensionUri, store, connections, h2);
   const view = new DatabaseView(context.extensionUri, store, connections);
   const results = new ResultsView(context.extensionUri, connections);
   const sql = new SqlEditor(context.workspaceState, store, connections, results);

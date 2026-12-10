@@ -1,5 +1,6 @@
 /** Messages between the Data Sources window and the extension. Pure. */
 import type { DataSource } from './dataSourceLogic';
+import type { H2Detected } from './h2DetectLogic';
 
 export interface DataSourcesModel {
   sources: DataSource[];
@@ -10,11 +11,14 @@ export interface DataSourcesModel {
 
 export type ToDataSourcesWebview =
   | { type: 'model'; model: DataSourcesModel }
-  | { type: 'testResult'; ok: boolean; message: string };
+  | { type: 'testResult'; ok: boolean; message: string }
+  | { type: 'detected'; items: H2Detected[] };
 
 export type FromDataSourcesWebview =
   | { type: 'ready' }
   /** passwords: new value, null = remove, absent = keep. */
   | { type: 'save'; sources: DataSource[]; passwords: Record<string, string | null>; close: boolean }
   | { type: 'test'; source: DataSource; password?: string }
+  /** Looks for H2 databases (configuration, files, servers). */
+  | { type: 'detect' }
   | { type: 'cancel' };

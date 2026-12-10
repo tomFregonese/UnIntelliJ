@@ -108,3 +108,27 @@ footer .errors {
 .tree li.drop-after {
   box-shadow: inset 0 -2px 0 var(--vscode-focusBorder);
 }
+
+/* Data Sources › H2 › Detect: the proposals, one per line, clickable when usable. */
+.detected-list {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+}
+
+.detected-list .detected {
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.detected-list .detected.usable {
+  cursor: pointer;
+}
+
+.detected-list .detected.usable:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.detected-list .detected:not(.usable) code {
+  opacity: 0.7;
+}

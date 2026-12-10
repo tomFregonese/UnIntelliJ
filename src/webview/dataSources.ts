@@ -5,6 +5,7 @@
 import { COLOR_VALUES, DataSource, describeSource, Driver, DRIVER_NAMES, DRIVERS, h2DatabaseName, newDataSource, SOURCE_COLORS, SSL_MODES, SourceColor, SslMode, validateDataSource, withDriver } from '../database/dataSourceLogic';
 import { folderOf, formatFolder, parseFolder } from '../database/folderLogic';
 import type { DataSourcesModel, FromDataSourcesWebview, ToDataSourcesWebview } from '../database/dataSourcesProtocol';
+import type { H2Detected } from '../database/h2DetectLogic';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
@@ -18,6 +19,8 @@ let sources: DataSource[] = [];
 let passwords: Record<string, string | null> = {};
 let selected: string | undefined;
 let testStatus: { ok: boolean; message: string } | 'running' | undefined;
+/** H2 Detect button: searching, or what it found (until one is chosen or another source selected). */
+let detected: H2Detected[] | 'running' | undefined;
 
 type Child = Node | string | false | null | undefined;
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
@@ -66,6 +69,7 @@ function update(patch: Partial<DataSource>): void {
 function changeDriver(driver: Driver): void {
   sources = sources.map((s) => (s.id === selected ? withDriver(s, driver) : s));
   testStatus = undefined;
+  detected = undefined;
   render();
 }
 
@@ -143,7 +147,7 @@ function renderList(): void {
     ...sources.map((s, index) => {
       const item = h(
         'li',
-        { className: `child${s.id === selected ? ' selected' : ''}`, title: describeSource(s), draggable: 'true', onClick: () => ((selected = s.id), (testStatus = undefined), render()) },
+        { className: `child${s.id === selected ? ' selected' : ''}`, title: describeSource(s), draggable: 'true', onClick: () => ((selected = s.id), (testStatus = undefined), (detected = undefined), render()) },
         h('span', { className: 'grip', title: t('Drag to reorder') }, '⋮⋮'),
         s.name || t('Unnamed'),
         s.color !== 'none' && h('span', { className: 'color-dot', style: `background:${COLOR_VALUES[s.color]}` }),
@@ -240,6 +244,7 @@ function renderForm(): HTMLElement {
             input('url', source.url ?? '', 'jdbc:h2:~/test'),
             t('jdbc:h2:~/test or jdbc:h2:file:/path/db (file), jdbc:h2:tcp://localhost:9092/~/test (server), add ;AUTO_SERVER=TRUE to share a file with a running application. Runs with Java and the H2 driver of the Maven or Gradle cache (else downloaded once).'),
           ),
+          renderDetect(),
         ]
       : [
           row(t('Host:'), input('host', source.host, 'localhost')),
@@ -277,6 +282,63 @@ function renderForm(): HTMLElement {
       ),
       status,
     ),
+  );
+}
+
+const DETECT_NOTES: Record<NonNullable<H2Detected['note']>, string> = {
+  memory: 'In-memory database: only reachable inside the application. Make it a file (jdbc:h2:file:./data/name;AUTO_SERVER=TRUE) or start an H2 TCP server in it.',
+  missing: 'The file does not exist yet: start the application once.',
+  server: 'H2 server: replace ~/test with the database path or mem:name it serves.',
+};
+
+/** H2's Detect button and its proposals: URLs of the project's configuration, database files, local H2 servers. */
+function renderDetect(): HTMLElement {
+  const items =
+    detected === 'running'
+      ? [h('li', { className: 'muted' }, t('Searching…'))]
+      : detected?.length === 0
+        ? [h('li', { className: 'muted' }, t('No H2 database found in the workspace configuration, its files or on ports 9092–9099.'))]
+        : (detected ?? []).map((d) =>
+            h(
+              'li',
+              {
+                className: d.usable ? 'detected usable' : 'detected',
+                title: d.usable ? t('Use this URL') : '',
+                onClick: () => {
+                  if (d.usable) {
+                    update(d.user ? { url: d.url, user: d.user } : { url: d.url });
+                    detected = undefined;
+                    render();
+                  }
+                },
+              },
+              h('code', {}, d.url),
+              h('span', { className: 'muted' }, ` — ${d.origin}`),
+              d.note && h('div', { className: 'help' }, t(DETECT_NOTES[d.note])),
+            ),
+          );
+  return h(
+    'div',
+    { className: 'detect' },
+    h(
+      'div',
+      { className: 'buttons-inline' },
+      h(
+        'button',
+        {
+          className: 'secondary',
+          disabled: detected === 'running',
+          title: t('Looks for H2 URLs in application.properties / .yml and persistence.xml, for .mv.db files and for H2 servers on ports 9092–9099'),
+          onClick: () => {
+            detected = 'running';
+            render();
+            vscode.postMessage({ type: 'detect' });
+          },
+        },
+        t('Detect'),
+      ),
+    ),
+    detected !== undefined && h('ul', { className: 'detected-list' }, ...items),
   );
 }
 
@@ -327,6 +389,9 @@ window.addEventListener('message', (event: MessageEvent<ToDataSourcesWebview>) =
       return;
     }
     selected = model.selected && sources.some((s) => s.id === model!.selected) ? model.selected : sources[0]?.id;
+    render();
+  } else if (data.type === 'detected') {
+    detected = data.items;
     render();
   } else if (data.type === 'testResult') {
     testStatus = { ok: data.ok, message: data.message };

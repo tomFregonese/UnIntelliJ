@@ -8,6 +8,7 @@ import { t } from '../i18n/i18n';
 import { DataSource, normalizeSource, sessionKey } from './dataSourceLogic';
 import { dialectOf } from './dialect';
 import { H2Drivers } from './h2Driver';
+import { connectionUrl } from './h2DetectLogic';
 import { JdbcSession } from './jdbcBridge';
 import { jdbcParameters } from './sqlLogic';
 
@@ -151,7 +152,7 @@ function javaError(error: unknown): unknown {
 
 async function openH2(drivers: H2Drivers, source: DataSource, password: string | undefined, events: SessionEvents): Promise<{ session: Session; version: string }> {
   const bridge = await drivers.get();
-  const opened = await JdbcSession.open(bridge, source.url ?? '', source.user, password).catch((error: unknown) => {
+  const opened = await JdbcSession.open(bridge, connectionUrl(source.url ?? ''), source.user, password).catch((error: unknown) => {
     throw javaError(error);
   });
   const stop = bridge.onExit(() => events.ended());

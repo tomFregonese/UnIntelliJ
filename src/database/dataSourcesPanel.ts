@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { language, t } from '../i18n/i18n';
 import { Connections, DataSourceStore } from './connections';
+import type { H2Drivers } from './h2Driver';
+import { detectH2 } from './h2Detect';
 import type { FromDataSourcesWebview, ToDataSourcesWebview } from './dataSourcesProtocol';
 
 /** IntelliJ's "Data Sources and Drivers" dialog (PostgreSQL and H2), as an editor tab. */
@@ -14,6 +16,7 @@ export class DataSourcesPanel implements vscode.Disposable {
     private readonly extensionUri: vscode.Uri,
     private readonly store: DataSourceStore,
     private readonly connections: Connections,
+    private readonly h2: H2Drivers,
   ) {}
 
   /** `add`: starts with a new data source (PostgreSQL; the form changes the driver). */
@@ -72,6 +75,9 @@ export class DataSourcesPanel implements vscode.Disposable {
         }
         break;
       }
+      case 'detect':
+        await this.post({ type: 'detected', items: await detectH2(this.h2) });
+        break;
       case 'cancel':
         this.panel?.dispose();
         break;

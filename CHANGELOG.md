@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- Database › Data Sources › H2: Detect button. It proposes the H2 URLs of the workspace's Spring configuration (application*.properties / .yml) and persistence.xml (relative files made absolute, with AUTO_SERVER=TRUE to share them with the running application), its .mv.db database files and the H2 servers listening on ports 9092–9099; one click fills the URL (and the user). In-memory databases are listed with how to make them reachable.
+- H2: a URL to a database that does not exist now fails instead of creating an empty one (IFEXISTS=TRUE, unless the URL sets it), so Test Connection no longer succeeds on a wrong path.
+
 ## 0.7.0
 
 - Database: H2 data sources. In Data Sources, choose the H2 driver and give the JDBC URL (`jdbc:h2:~/test`, `jdbc:h2:file:/path/db;AUTO_SERVER=TRUE`, `jdbc:h2:tcp://localhost:9092/~/test`); the tree (schemas, tables, views, columns, keys, indexes, routines, sequences), SQL consoles and files, completion, results, the table editor (also for tables without a primary key), transactions and Cancel work as with PostgreSQL. H2 runs through Java (JAVA_HOME, Java's settings or Red Hat Java's runtime) with the H2 driver of the Maven or Gradle cache, the newest one found; without one, UnIntelliJ offers to download it from Maven Central.
