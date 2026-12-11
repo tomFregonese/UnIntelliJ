@@ -3,7 +3,7 @@ import type { ChangedFile, GraphRow } from './logLogic';
 
 export interface LogFilters {
   text: string;
-  /** `all`, `HEAD` or a branch name. */
+  /** `all`, `HEAD` or a local or remote branch name (`origin/main`). */
   branch: string;
   /** `all` or an author name. */
   author: string;
@@ -13,7 +13,8 @@ export interface LogFilters {
   path: string;
 }
 
-export const DEFAULT_FILTERS: LogFilters = { text: '', branch: 'all', author: 'all', since: 'all', path: '' };
+/** IntelliJ opens the log on the current branch (HEAD); All is one click away. */
+export const DEFAULT_FILTERS: LogFilters = { text: '', branch: 'HEAD', author: 'all', since: 'all', path: '' };
 
 export interface RefLabel {
   name: string;
@@ -40,7 +41,7 @@ export interface CommitDetails {
 }
 
 export type ToGitLog =
-  | { type: 'log'; commits: CommitRow[]; graph: GraphRow[]; branches: string[]; authors: string[]; filters: LogFilters; hasMore: boolean }
+  | { type: 'log'; commits: CommitRow[]; graph: GraphRow[]; branches: string[]; remoteBranches: string[]; authors: string[]; filters: LogFilters; hasMore: boolean }
   | { type: 'details'; details: CommitDetails }
   | { type: 'unavailable'; reason: string };
 

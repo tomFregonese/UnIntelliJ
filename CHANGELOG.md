@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.3
+
+- Git tool window: the log opens on the current branch (HEAD), like IntelliJ; the Branch filter also lists remote branches (origin/…), to see a branch as it is on the remote.
+- Commit tool window: Shift+Up / Shift+Down extend the selection over any number of files (it stopped at two), and the list scrolls to keep the selected row visible.
+- Editor: TODO and FIXME comments in IntelliJ's TODO color (blue in Islands Light, green in Islands Dark), italic, marked in the scrollbar; in Java, TypeScript, HTML, XML, SQL, YAML, properties, Python and more, not in strings.
+- Islands themes: occurrence highlights are translucent, IntelliJ's colors on the editor background: a selected word no longer looks like its highlighted occurrences.
+- Search Everywhere: remembered results and the file list saved by the previous session are checked on disk before being offered.
+
 ## 0.7.2
 
 - Search Everywhere remembers what you choose, like IntelliJ: the file, class, symbol, action or text line picked for a text comes first the next time you type that text (or the beginning of it), more often and more recently chosen first. It shows at once, before the language server answers. Kept per workspace; renamed files follow, deleted ones are forgotten.

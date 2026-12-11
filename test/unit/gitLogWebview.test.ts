@@ -16,7 +16,7 @@ const graph = layoutGraph([
   { hash: commits[1].hash, parents: [commits[2].hash], author: '', email: '', date: 0, refs: [], subject: '' },
   { hash: commits[2].hash, parents: [], author: '', email: '', date: 0, refs: [], subject: '' },
 ]);
-const log: ToGitLog = { type: 'log', commits, graph, branches: ['main'], authors: ['Ann', 'Tom'], filters: { text: '', branch: 'all', author: 'all', since: 'all', path: '' }, hasMore: true };
+const log: ToGitLog = { type: 'log', commits, graph, branches: ['main'], remoteBranches: ['origin/main'], authors: ['Ann', 'Tom'], filters: { text: '', branch: 'all', author: 'all', since: 'all', path: '' }, hasMore: true };
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const deliver = async (data: unknown) => {

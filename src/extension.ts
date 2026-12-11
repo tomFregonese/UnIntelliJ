@@ -4,6 +4,7 @@ import { setLanguage, t } from './i18n/i18n';
 import { ThemeSync } from './appearance/themeSync';
 import { registerDatabase } from './database/database';
 import { registerEditorCommands } from './editor/commands';
+import { registerTodoHighlight } from './editor/todoHighlight';
 import { StatusDetails } from './editor/statusDetails';
 import { detectIntegrations, formatIntegrations, IntegrationStatus } from './integrations';
 import { syncDisabledActions } from './keymap/disabledActions';
@@ -101,6 +102,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     javaServer,
     ...navigation.disposables,
     ...registerEditorCommands(),
+    ...registerTodoHighlight(),
     ...registerSettingsCommands(context, log, setup, java),
     ...vcs.disposables,
     syncDisabledActions(),

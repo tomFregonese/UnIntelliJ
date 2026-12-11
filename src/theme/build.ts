@@ -22,6 +22,26 @@ export interface ColorThemeJson {
   semanticTokenColors: Record<string, string | { foreground?: string; fontStyle?: string; italic?: boolean; strikethrough?: boolean }>;
 }
 
+/**
+ * `color` as the most transparent color that looks exactly like it on `background`. VS Code draws word
+ * and search highlights over the selection: opaque, they would hide it (a selected word looked like its
+ * highlighted occurrences); translucent, the editor shows IntelliJ's color and a selection stays visible.
+ */
+export function overlayOn(color: string, background: string): string {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const c = rgb(color);
+  const b = rgb(background);
+  // Smallest alpha for which every channel stays within 0..255.
+  const needed = Math.max(...c.map((v, i) => (v < b[i] ? (b[i] - v) / b[i] : v > b[i] ? (v - b[i]) / (255 - b[i]) : 0)));
+  if (needed === 0) {
+    return TRANSPARENT;
+  }
+  const alpha = Math.ceil(needed * 255);
+  const a = alpha / 255;
+  const channel = (v: number, i: number) => Math.min(255, Math.max(0, Math.round((v - b[i] * (1 - a)) / a)));
+  return `#${[...c.map(channel), alpha].map((v) => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+}
+
 export function buildWorkbenchColors(p: ThemePalette): Record<string, string> {
   const { ui, editor: e, vcs, terminal: t } = p;
   return {
@@ -245,15 +265,15 @@ export function buildWorkbenchColors(p: ThemePalette): Record<string, string> {
     'editor.lineHighlightBorder': TRANSPARENT,
     'editor.selectionBackground': e.selection,
     'editor.inactiveSelectionBackground': e.inactiveSelection,
-    'editor.selectionHighlightBackground': e.identifierUnderCaret,
-    'editor.wordHighlightBackground': e.identifierUnderCaret,
-    'editor.wordHighlightStrongBackground': e.identifierUnderCaretWrite,
-    'editor.wordHighlightTextBackground': e.identifierUnderCaret,
+    'editor.selectionHighlightBackground': overlayOn(e.identifierUnderCaret, e.background),
+    'editor.wordHighlightBackground': overlayOn(e.identifierUnderCaret, e.background),
+    'editor.wordHighlightStrongBackground': overlayOn(e.identifierUnderCaretWrite, e.background),
+    'editor.wordHighlightTextBackground': overlayOn(e.identifierUnderCaret, e.background),
     'editor.findMatchBackground': e.searchResult,
     'editor.findMatchHighlightBackground': e.searchResultHighlight,
     'editor.findRangeHighlightBackground': `${ui.selection}40`,
     'editor.rangeHighlightBackground': `${ui.selection}40`,
-    'editor.hoverHighlightBackground': e.identifierUnderCaret,
+    'editor.hoverHighlightBackground': overlayOn(e.identifierUnderCaret, e.background),
     'editorLineNumber.foreground': e.lineNumber,
     'editorLineNumber.activeForeground': e.activeLineNumber,
     'editorIndentGuide.background1': e.indentGuide,
@@ -467,6 +487,8 @@ export const EXTENSION_COLORS: { id: string; description: string; value: (p: The
   { id: 'unintellij.tabSelectedBorder', description: 'Frame of the selected editor tab (Islands+).', value: (p) => p.ui.tabSelectedBorder },
   { id: 'unintellij.tabInactiveSelectedBorder', description: 'Frame of the selected editor tab in an unfocused group (Islands+).', value: (p) => p.ui.tabInactiveSelectedBorder },
   { id: 'unintellij.incomingCommits', description: 'Incoming commits count of the branch widget.', value: (p) => p.ui.accent },
+  { id: 'unintellij.todoForeground', description: 'TODO and FIXME comments, like IntelliJ.', value: (p) => p.editor.todo },
+  { id: 'unintellij.todoStripe', description: 'Scrollbar mark of TODO and FIXME comments.', value: (p) => p.editor.todoStripe },
   { id: 'unintellij.outgoingCommits', description: 'Outgoing commits count of the branch widget.', value: (p) => p.ui.success },
 ];
 

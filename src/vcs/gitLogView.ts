@@ -123,8 +123,10 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       date: formatDate(c.date),
       refs: c.refs.flatMap((r) => classifyRef(r, remotes)),
     }));
-    const [branches, authors] = await Promise.all([
+    const [branches, remoteBranches, authors] = await Promise.all([
       this.vcs.git(['for-each-ref', '--format=%(refname:short)', 'refs/heads'], false).catch(() => ''),
+      // Remote branches as last fetched (origin/feature), to see a branch as it is on the remote.
+      this.vcs.git(['for-each-ref', '--format=%(refname:short)', 'refs/remotes'], false).catch(() => ''),
       this.vcs.git(['log', '--all', '--format=%an', '-n', '2000'], false).catch(() => ''),
     ]);
     return {
@@ -132,6 +134,8 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       commits: rows,
       graph: layoutGraph(commits),
       branches: branches.split('\n').filter(Boolean),
+      // origin/HEAD is shown as "origin" by refname:short: an alias, not a branch.
+      remoteBranches: remoteBranches.split('\n').filter((b) => b && b.includes('/') && !b.endsWith('/HEAD')),
       authors: [...new Set(authors.split('\n').filter(Boolean))].sort((a, b) => a.localeCompare(b)),
       filters,
       hasMore,

@@ -69,6 +69,9 @@ export interface EditorPalette {
   whitespace: string;
   /** "Identifier under caret" (read access). */
   identifierUnderCaret: string;
+  /** TODO and FIXME in comments (IntelliJ's TODO_DEFAULT_ATTRIBUTES: italic), and their scrollbar mark. */
+  todo: string;
+  todoStripe: string;
   /** "Identifier under caret" (write access). */
   identifierUnderCaretWrite: string;
   searchResult: string;
@@ -207,6 +210,8 @@ export const ISLANDS_DARK: ThemePalette = {
     indentGuide: '#323438',
     activeIndentGuide: '#4E5157',
     whitespace: '#6F737A40',
+    todo: '#8BB33D',
+    todoStripe: '#73AD2B',
     identifierUnderCaret: '#373B39',
     identifierUnderCaretWrite: '#402F33',
     searchResult: '#114957',
@@ -332,6 +337,8 @@ export const ISLANDS_LIGHT: ThemePalette = {
     indentGuide: '#EBECF0',
     activeIndentGuide: '#AEB3C2',
     whitespace: '#D3D5DB',
+    todo: '#008DDE',
+    todoStripe: '#54AAE3',
     identifierUnderCaret: '#EDEBFC',
     identifierUnderCaretWrite: '#FCE8F4',
     searchResult: '#FCD47E',

@@ -2,7 +2,7 @@
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
   "description": "Make VS Code look and behave like IntelliJ IDEA (New UI / Islands).",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "publisher": "TomFregonese",
   "license": "MIT",
   "private": true,
@@ -3688,6 +3688,26 @@
           "light": "#3871E1",
           "highContrast": "#3871E1",
           "highContrastLight": "#3871E1"
+        }
+      },
+      {
+        "id": "unintellij.todoForeground",
+        "description": "%color.unintellij.todoForeground%",
+        "defaults": {
+          "dark": "#8BB33D",
+          "light": "#008DDE",
+          "highContrast": "#8BB33D",
+          "highContrastLight": "#008DDE"
+        }
+      },
+      {
+        "id": "unintellij.todoStripe",
+        "description": "%color.unintellij.todoStripe%",
+        "defaults": {
+          "dark": "#73AD2B",
+          "light": "#54AAE3",
+          "highContrast": "#73AD2B",
+          "highContrastLight": "#54AAE3"
         }
       },
       {

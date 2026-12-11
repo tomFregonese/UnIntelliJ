@@ -17,6 +17,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 let commits: CommitRow[] = [];
 let graph: GraphRow[] = [];
 let branches: string[] = [];
+let remoteBranches: string[] = [];
 let authors: string[] = [];
 let filters: LogFilters | undefined;
 let hasMore = false;
@@ -102,6 +103,25 @@ function dropdown(label: string, value: string, options: [string, string][], onC
   return el;
 }
 
+/** IntelliJ's Branch filter: All, the current branch, then local and remote branches in groups. */
+function branchDropdown(value: string): HTMLElement {
+  const label = t('Branch');
+  const option = (v: string, text: string) => h('option', { value: v, selected: v === value }, `${label}: ${text}`);
+  const group = (name: string, names: string[]) => {
+    const el = h('optgroup', { label: name });
+    el.append(...names.map((b) => option(b, b)));
+    return names.length > 0 && el;
+  };
+  return h(
+    'select',
+    { title: label, onChange: (e: Event) => setFilter({ branch: (e.target as HTMLSelectElement).value }) },
+    option('all', t('All')),
+    option('HEAD', t('HEAD (Current Branch)')),
+    group(t('Local'), branches),
+    group(t('Remote'), remoteBranches),
+  );
+}
+
 function renderToolbar(): HTMLElement {
   const f = filters!;
   const text = h('input', {
@@ -118,7 +138,7 @@ function renderToolbar(): HTMLElement {
     'div',
     { className: 'toolbar' },
     text,
-    dropdown(t('Branch'), f.branch, [['all', t('All')], ['HEAD', 'HEAD'], ...branches.map((b): [string, string] => [b, b])], (v) => setFilter({ branch: v })),
+    branchDropdown(f.branch),
     dropdown(t('User'), f.author, [['all', t('All')], ...authors.map((a): [string, string] => [a, a])], (v) => setFilter({ author: v })),
     dropdown(t('Date'), f.since, [['all', t('All')], ['1', t('Last 24 hours')], ['7', t('Last 7 days')], ['30', t('Last 30 days')]], (v) => setFilter({ since: v })),
     f.path && h('span', { className: 'path-filter', title: t('Showing history of this path') }, `Path: ${f.path}`, h('button', { className: 'tool', title: t('Clear'), onClick: () => setFilter({ path: '' }) }, h('span', { className: 'icon icon-close' }))),
@@ -227,7 +247,7 @@ window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
   const data = event.data;
   if (data.type === 'log') {
     unavailable = undefined;
-    ({ commits, graph, branches, authors, filters, hasMore } = data);
+    ({ commits, graph, branches, remoteBranches, authors, filters, hasMore } = data);
     if (selected && !commits.some((c) => c.hash === selected)) {
       selected = undefined;
       details = undefined;

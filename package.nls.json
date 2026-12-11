@@ -168,5 +168,7 @@
   "color.unintellij.tabSelectedBorder": "Frame of the selected editor tab (Islands+).",
   "color.unintellij.tabInactiveSelectedBorder": "Frame of the selected editor tab in an unfocused group (Islands+).",
   "color.unintellij.incomingCommits": "Incoming commits count of the branch widget.",
+  "color.unintellij.todoForeground": "TODO and FIXME comments, like IntelliJ.",
+  "color.unintellij.todoStripe": "Scrollbar mark of TODO and FIXME comments.",
   "color.unintellij.outgoingCommits": "Outgoing commits count of the branch widget."
 }

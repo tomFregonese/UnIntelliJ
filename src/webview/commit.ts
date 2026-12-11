@@ -32,7 +32,12 @@ const checked = new Set(saved?.checked ?? []);
 const known = new Set(saved?.known ?? []);
 const collapsed = new Set(saved?.collapsed ?? []);
 let selection = new Set<string>();
+/** Where a Shift selection starts. */
 let anchor: string | undefined;
+/** The row the keyboard is on: Shift+arrows extend from the anchor to it (IntelliJ's lead). */
+let lead: string | undefined;
+/** After a keyboard move, the lead row is scrolled into view. */
+let revealLead = false;
 
 const UNVERSIONED = '__unversioned__';
 const STATUS_TITLES: Record<string, string> = { M: t('Modified'), A: t('Added'), D: t('Deleted'), R: t('Renamed'), U: t('Unversioned'), C: t('Merge conflict') };
@@ -128,6 +133,7 @@ function select(path: string, event: MouseEvent | KeyboardEvent): void {
   if (event.shiftKey && anchor && files.includes(anchor)) {
     const [from, to] = [files.indexOf(anchor), files.indexOf(path)].sort((a, b) => a - b);
     selection = new Set(files.slice(from, to + 1));
+    lead = path;
   } else if (event.ctrlKey || event.metaKey) {
     if (selection.has(path)) {
       selection.delete(path);
@@ -135,9 +141,11 @@ function select(path: string, event: MouseEvent | KeyboardEvent): void {
       selection.add(path);
     }
     anchor = path;
+    lead = path;
   } else {
     selection = new Set([path]);
     anchor = path;
+    lead = path;
   }
   render();
 }
@@ -224,6 +232,7 @@ function renderGroup(group: Group): HTMLElement[] {
         }
         selection = e.ctrlKey || e.metaKey ? new Set([...selection, ...paths]) : new Set(paths);
         anchor = paths[0];
+        lead = paths[0];
         render();
         (document.querySelector('.changes') as HTMLElement | null)?.focus({ preventScroll: true });
       },
@@ -353,6 +362,11 @@ function render(): void {
   const scrollTop = document.querySelector('.changes')?.scrollTop ?? 0;
   app.replaceChildren(toolbar, list, commitArea);
   list.scrollTop = scrollTop;
+  if (revealLead) {
+    revealLead = false;
+    // A keyboard move past the visible rows scrolls the list to the row, like IntelliJ.
+    [...list.querySelectorAll<HTMLElement>('.row.file')].find((row) => row.dataset.path === lead)?.scrollIntoView({ block: 'nearest' });
+  }
   if (focusedId === 'message') {
     const area = document.getElementById('message') as HTMLTextAreaElement;
     area.focus();
@@ -375,24 +389,27 @@ function onListKey(e: KeyboardEvent): void {
   if (files.length === 0) {
     return;
   }
-  const current = anchor ? files.findIndex((f) => f.path === anchor) : -1;
+  const from = lead ?? anchor;
+  const current = from ? files.findIndex((f) => f.path === from) : -1;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     const next = files[Math.min(files.length - 1, Math.max(0, current + (e.key === 'ArrowDown' ? 1 : -1)))];
+    revealLead = true;
     if (e.shiftKey) {
       select(next.path, e);
     } else {
       selection = new Set([next.path]);
       anchor = next.path;
+      lead = next.path;
       render();
       preview(next.path);
     }
   } else if (e.key === ' ') {
     e.preventDefault();
     toggle([...selection]);
-  } else if (e.key === 'Enter' && anchor) {
+  } else if (e.key === 'Enter' && lead) {
     e.preventDefault();
-    vscode.postMessage({ type: 'diff', path: anchor });
+    vscode.postMessage({ type: 'diff', path: lead });
   } else if (e.key === 'a' && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     selection = new Set(files.map((f) => f.path));

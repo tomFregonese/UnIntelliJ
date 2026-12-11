@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import * as vscode from 'vscode';
 import { getSetting } from '../config/settings';
 import { ActionEntry, collectActions } from './actions';
@@ -354,6 +355,10 @@ export class SearchEverywhere implements vscode.Disposable {
 
   private chosenItem(entry: ChosenEntry, raw: string, query: ParsedQuery): SearchItem | undefined {
     const uri = entry.uri ? vscode.Uri.parse(entry.uri) : undefined;
+    // Remembered paths are checked before being offered: moved or deleted outside VS Code, not proposed.
+    if (uri && !exists(uri)) {
+      return undefined;
+    }
     switch (entry.kind) {
       case 'file': {
         const file = uri && indexedFile(uri);
@@ -471,7 +476,10 @@ export class SearchEverywhere implements vscode.Disposable {
       return [];
     }
     const files = await this.fileIndex.files(this.includeNonProject);
-    return rank(files, (f) => matchFile(query, f.name, searchedDir(f.relativeDir))?.score, (f) => f.relativeDir + f.name, limit).map((f) => this.fileItem(f, query));
+    const ranked = rank(files, (f) => matchFile(query, f.name, searchedDir(f.relativeDir))?.score, (f) => f.relativeDir + f.name, limit);
+    // The list saved by the previous session answers while it is rebuilt: its files are checked.
+    const checked = this.fileIndex.isFresh(this.includeNonProject) ? ranked : ranked.filter((f) => exists(f.uri));
+    return checked.map((f) => this.fileItem(f, query));
   }
 
   private async recentItems(query: ParsedQuery, limit: number): Promise<SearchItem[]> {
@@ -690,6 +698,11 @@ export function withChosen(chosen: readonly SearchItem[], items: readonly Search
 function sameSymbols(a: readonly vscode.SymbolInformation[], b: readonly vscode.SymbolInformation[]): boolean {
   const key = (s: vscode.SymbolInformation) => `${s.name}|${s.location.uri.toString()}|${s.location.range.start.line}|${s.location.range.start.character}`;
   return a.length === b.length && a.every((s, i) => key(s) === key(b[i]));
+}
+
+/** Whether a local file is still there (other schemes are trusted). */
+function exists(uri: vscode.Uri): boolean {
+  return uri.scheme !== 'file' || existsSync(uri.fsPath);
 }
 
 /** A file outside the index (chosen before), with its name and directory as the index has them. */

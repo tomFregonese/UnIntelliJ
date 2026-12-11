@@ -6,6 +6,7 @@ import {
   vsCodeUpdatesFor,
   VsCodeThemeSettings,
 } from '../../src/appearance/themeLogic';
+import { overlayOn } from '../../src/theme/build';
 
 const appearance = (overrides: Partial<AppearanceSettings> = {}): AppearanceSettings => ({
   theme: 'islandsDark',
@@ -93,5 +94,33 @@ describe('appearanceUpdatesFor', () => {
       const synced = { ...vscode(), ...vsCodeUpdatesFor(a, vscode()) };
       expect(appearanceUpdatesFor(synced, a)).toEqual({});
     }
+  });
+});
+
+describe('overlayOn', () => {
+  const blend = (overlay: string, background: string) => {
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const a = parseInt(overlay.slice(7, 9), 16) / 255;
+    const o = rgb(overlay);
+    return rgb(background).map((b, i) => Math.round(o[i] * a + b * (1 - a)));
+  };
+
+  it('looks like the opaque color on the editor background, and lets a selection show through', () => {
+    for (const [color, background, selection] of [
+      ['#EDEBFC', '#FFFFFF', '#A6D2FF'],
+      ['#FCE8F4', '#FFFFFF', '#A6D2FF'],
+      ['#373B39', '#191A1C', '#214283'],
+      ['#402F33', '#191A1C', '#214283'],
+    ]) {
+      const overlay = overlayOn(color, background);
+      expect(overlay).toMatch(/^#[0-9A-F]{8}$/);
+      const expected = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+      blend(overlay, background).forEach((v, i) => expect(Math.abs(v - expected[i])).toBeLessThanOrEqual(1));
+      // Over the selection, still close to the selection (not the highlight color).
+      const onSelection = blend(overlay, selection);
+      const sel = [1, 3, 5].map((i) => parseInt(selection.slice(i, i + 2), 16));
+      onSelection.forEach((v, i) => expect(Math.abs(v - sel[i])).toBeLessThan(40));
+    }
+    expect(overlayOn('#FFFFFF', '#FFFFFF')).toBe('#00000000');
   });
 });

@@ -168,5 +168,7 @@
   "color.unintellij.tabSelectedBorder": "Cadre de l'onglet sélectionné (Islands+).",
   "color.unintellij.tabInactiveSelectedBorder": "Cadre de l'onglet sélectionné dans un groupe inactif (Islands+).",
   "color.unintellij.incomingCommits": "Nombre de commits entrants du widget de branche.",
+  "color.unintellij.todoForeground": "Commentaires TODO et FIXME, comme IntelliJ.",
+  "color.unintellij.todoStripe": "Marque des commentaires TODO et FIXME dans la barre de défilement.",
   "color.unintellij.outgoingCommits": "Nombre de commits sortants du widget de branche."
 }

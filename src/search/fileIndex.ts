@@ -87,6 +87,11 @@ export class FileIndex implements vscode.Disposable {
     return list ?? build;
   }
 
+  /** Whether the list was built in this session and no file was created since (else it may list moved files). */
+  isFresh(includeNonProjectItems: boolean): boolean {
+    return !this.stale.has(includeNonProjectItems) && !this.builds.has(includeNonProjectItems);
+  }
+
   private rebuild(mode: boolean): Promise<IndexedFile[]> {
     let build = this.builds.get(mode);
     if (!build) {
