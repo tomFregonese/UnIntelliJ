@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import { t } from '../i18n/i18n';
+import { ProjectIndex } from '../indexing/projectIndex';
 import { ChosenResults } from '../search/chosen';
 import { FileIndex } from '../search/fileIndex';
 import { NavigationHistory } from '../search/history';
@@ -17,16 +19,22 @@ export interface Navigation {
 
 /** Search Everywhere, Go to Class/File/Symbol, Find Action, Recent Files/Locations, File Structure. */
 export function registerNavigationCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, javaServer: JavaServer, bridge?: PopupBridge): Navigation {
-  const fileIndex = new FileIndex(context.storageUri);
+  const projectIndex = new ProjectIndex(context.extensionUri, context.storageUri, log);
+  if (context.storageUri) {
+    // The file list saved by 0.7.2 and 0.7.3, replaced by the project index.
+    void vscode.workspace.fs.delete(vscode.Uri.joinPath(context.storageUri, 'file-index.json')).then(undefined, () => undefined);
+  }
+  const fileIndex = new FileIndex();
   const history = new NavigationHistory(context.workspaceState);
   const chosen = new ChosenResults(context.workspaceState);
-  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint(), chosen);
+  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint(), chosen, projectIndex);
   const recent = new RecentPopups(context.extensionUri, history);
   const open = (tab: TabId) => () => searchEverywhere.show(tab);
   return {
     searchEverywhere,
     history,
     disposables: [
+      projectIndex,
       fileIndex,
       history,
       chosen,
@@ -42,8 +50,22 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.recentFiles', () => recent.showRecentFiles()),
       vscode.commands.registerCommand('unintellij.recentLocations', () => recent.showRecentLocations()),
       vscode.commands.registerCommand('unintellij.fileStructure', () => showFileStructure(context.extensionUri)),
+      vscode.commands.registerCommand('unintellij.invalidateCaches', () => invalidateCaches(projectIndex)),
       ...new Usages(context.extensionUri, bridge).register(),
       new AngularNavigation(),
     ],
   };
+}
+
+/** IntelliJ's File › Invalidate Caches…: the project index is deleted and built again. */
+async function invalidateCaches(projectIndex: ProjectIndex): Promise<void> {
+  const rebuild = t('Invalidate and Rebuild');
+  const answer = await vscode.window.showWarningMessage(
+    t('Invalidate Caches'),
+    { modal: true, detail: t('The project index (files, classes and symbols for Search Everywhere) is deleted and built again from the files on disk.') },
+    rebuild,
+  );
+  if (answer === rebuild) {
+    await projectIndex.invalidate();
+  }
 }

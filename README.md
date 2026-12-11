@@ -5,6 +5,9 @@ fingers still think in JetBrains shortcuts.
 
 - **Search Everywhere** on double Shift, with All · Classes · Files · Symbols · Actions · Text tabs and IntelliJ-style
   matching (`USvc` → `UserService`, `app/user/serv`, `file.ts:42`)
+- A **project index** like IntelliJ's: files, classes and symbols (Java, Kotlin, TypeScript/JavaScript, C#, Go, Swift,
+  Python) indexed in the background, saved outside the workspace and kept up to date as files change; Java classes are found
+  without a language server. *Invalidate Caches…* rebuilds it
 - IntelliJ **Windows and macOS keymaps** (~110 actions), chosen by OS; each shortcut can be disabled or reassigned
 - **Islands Dark / Islands Light** themes with *Sync with OS*, New UI **file and UI icons**, IntelliJ symbol colors
 - Tool windows: **Commit** (changelists, check-to-commit, amend), **Git** log with graph, **Structure**, **npm**,

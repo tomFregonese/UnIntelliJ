@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+
+- Project index, like IntelliJ's: the files of the project and the declarations they contain (classes, interfaces, enums, methods, fields, properties, constants, functions) in Java, Kotlin, TypeScript/JavaScript, C#, Go, Swift and Python. Built in the background when a workspace is first opened ("Indexing…" in the status bar), in a separate thread so typing never waits; saved in VS Code's storage for the workspace (never in the workspace), loaded at once the next time, then checked against the disk so only files changed meanwhile are read again. Created, modified, deleted and moved files and folders update it as they change, and the workspace is checked again when the window gets the focus back. Files excluded from Search Everywhere (build output, node_modules, files.exclude, search.exclude) are not indexed.
+- Search Everywhere searches the index: files, classes and symbols come at once, abbreviations (`USvc`) work on the whole project, and Java classes and methods are found without the Java extension (or in Lightweight mode). Language servers only add libraries ("Include non-project items") and other languages. While the index is being built, a row says results may be incomplete.
+- Invalidate Caches… (Find Action): deletes the project index and builds it again.
+- Replaces the file list saved by 0.7.2 (its file is deleted).
+
 ## 0.7.3
 
 - Git tool window: the log opens on the current branch (HEAD), like IntelliJ; the Branch filter also lists remote branches (origin/…), to see a branch as it is on the remote.

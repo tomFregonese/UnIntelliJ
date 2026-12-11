@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import * as vscode from 'vscode';
 import { getSetting } from '../config/settings';
+import type { ProjectIndex } from '../indexing/projectIndex';
 import { ActionEntry, collectActions } from './actions';
 import type { ChosenResults } from './chosen';
 import type { ChosenEntry } from './chosenLogic';
@@ -28,6 +29,11 @@ const LIMITS = { all: 5, tab: 100, text: 200, allText: 10, chosenAll: 5, chosenT
 const SYMBOL_CACHE = { maxSymbols: 300_000, maxQueries: 500, refreshMs: 30_000 };
 /** A provider slower than this: the results chosen before are shown alone meanwhile. */
 const CHOSEN_FIRST_MS = 40;
+/**
+ * With the project index, language servers only add libraries and other languages: their first
+ * answer for a text is not waited for longer than this (it comes in when ready).
+ */
+const PROVIDER_WAIT_MS = 300;
 
 export interface SearchItem extends vscode.QuickPickItem {
   open?(toSide: boolean): Thenable<unknown>;
@@ -90,6 +96,7 @@ export class SearchEverywhere implements vscode.Disposable {
     /** Why Java classes and methods may be missing (Java support absent, Lightweight mode), or undefined. */
     private readonly javaHint: () => Promise<{ label: string; detail: string; run: () => Thenable<unknown> } | undefined> = async () => undefined,
     private readonly chosen?: ChosenResults,
+    private readonly projectIndex?: ProjectIndex,
   ) {
     const changed = () => this.symbolEpoch++;
     this.disposables.push(
@@ -98,6 +105,7 @@ export class SearchEverywhere implements vscode.Disposable {
       vscode.workspace.onDidDeleteFiles(changed),
       vscode.workspace.onDidRenameFiles(changed),
       fileIndex.onDidUpdate(() => this.refreshResults()),
+      ...(projectIndex ? [projectIndex.onDidChange(() => this.refreshResults())] : []),
     );
   }
 
@@ -285,12 +293,14 @@ export class SearchEverywhere implements vscode.Disposable {
         return;
       }
       this.refreshChrome();
-      const hint = raw.trim() !== '' && (this.tab === 'all' || this.tab === 'classes' || this.tab === 'symbols') ? await this.javaHint().catch(() => undefined) : undefined;
+      // The project index finds Java classes and methods by itself; without it, say why they may be missing.
+      const hint =
+        raw.trim() !== '' && !this.projectIndex?.available && (this.tab === 'all' || this.tab === 'classes' || this.tab === 'symbols') ? await this.javaHint().catch(() => undefined) : undefined;
       if (generation !== this.generation || !this.quickPick) {
         return;
       }
       const hintItems: SearchItem[] = hint ? [{ label: hint.label, detail: hint.detail, run: () => (quickPick.hide(), void hint.run()) }] : [];
-      this.showItems(quickPick, [...hintItems, ...withChosen(chosen, items), ...this.footer(raw)].map((i) => ({ ...i, alwaysShow: true })));
+      this.showItems(quickPick, [...hintItems, ...withChosen(chosen, items), ...this.indexingRow(raw), ...this.footer(raw)].map((i) => ({ ...i, alwaysShow: true })));
     } catch (error) {
       this.log.error(`Search Everywhere failed: ${String(error)}`);
     } finally {
@@ -378,6 +388,14 @@ export class SearchEverywhere implements vscode.Disposable {
           ? this.textItem(uri, entry.label, entry.description ?? '', entry.line ?? 0, entry.character ?? 0, entry.length ?? 0)
           : undefined;
     }
+  }
+
+  /** IntelliJ's "results may be incomplete" while the index is built or checked against the disk. */
+  private indexingRow(raw: string): SearchItem[] {
+    if (!this.projectIndex?.available || this.projectIndex.complete || raw.trim() === '' || this.tab === 'actions' || this.tab === 'text') {
+      return [];
+    }
+    return [{ label: `$(sync~spin) ${t('Indexing…')}`, description: t('Results may be incomplete until indexing is done'), run: () => undefined }];
   }
 
   /** Last row: include libraries and build output, when they are not already searched. */
@@ -475,6 +493,13 @@ export class SearchEverywhere implements vscode.Disposable {
     if (query.name === '' && !query.path) {
       return [];
     }
+    const hits = this.includeNonProject ? undefined : await this.projectIndex?.files(query, limit);
+    if (hits) {
+      const indexed = hits.map((h) => ({ uri: vscode.Uri.file(h.path), name: h.name, relativeDir: h.relativeDir }));
+      // Saved index not yet checked against the disk: files deleted meanwhile are left out.
+      const present = this.projectIndex!.complete ? indexed : indexed.filter((f) => exists(f.uri));
+      return present.map((f) => this.fileItem(f, query));
+    }
     const files = await this.fileIndex.files(this.includeNonProject);
     const ranked = rank(files, (f) => matchFile(query, f.name, searchedDir(f.relativeDir))?.score, (f) => f.relativeDir + f.name, limit);
     // The list saved by the previous session answers while it is rebuilt: its files are checked.
@@ -501,22 +526,30 @@ export class SearchEverywhere implements vscode.Disposable {
     if (query.name.length === 0) {
       return [];
     }
-    const symbols = await this.workspaceSymbols(query.name);
+    const index = this.projectIndex;
+    const [indexed, provided] = await Promise.all([index?.symbols(query.name, classesOnly, limit), this.workspaceSymbols(query.name, index?.available === true)]);
     const multiRoot = (vscode.workspace.workspaceFolders?.length ?? 0) > 1;
     // Like IntelliJ, the Symbols tab includes classes too; only the Classes tab filters by kind.
-    const candidates = symbols.filter(
-      (s) => (!classesOnly || CLASS_KINDS.has(s.kind)) && (this.includeNonProject || isProjectFile(s.location.uri)),
-    );
-    const ranked = rank(candidates, (s) => matchName(query.name, s.name)?.score, (s) => s.name, limit);
-    return ranked.map((s) =>
-      this.symbolItem({
+    let fromProviders = provided.filter((s) => (!classesOnly || CLASS_KINDS.has(s.kind)) && (this.includeNonProject || isProjectFile(s.location.uri)));
+    if (indexed) {
+      // The index has the declarations of its files; language servers add the rest (libraries, other languages).
+      const covered = await index!.covered(fromProviders.map((s) => s.location.uri));
+      fromProviders = fromProviders.filter((s) => s.location.uri.scheme !== 'file' || !covered.has(s.location.uri.fsPath));
+    }
+    const candidates = [
+      ...(indexed ?? [])
+        .map((h) => ({ ...h, uri: vscode.Uri.file(h.path) }))
+        .filter((h) => index!.complete || exists(h.uri))
+        .map((h) => ({ name: h.name, kind: h.kind as vscode.SymbolKind, uri: h.uri, position: new vscode.Position(h.line, h.character), description: [h.container, h.relativePath].filter(Boolean).join(' — ') })),
+      ...fromProviders.map((s) => ({
         name: s.name,
         kind: s.kind,
         uri: s.location.uri,
         position: s.location.range.start,
         description: [s.containerName, vscode.workspace.asRelativePath(s.location.uri, multiRoot)].filter(Boolean).join(' — '),
-      }),
-    );
+      })),
+    ];
+    return rank(candidates, (s) => matchName(query.name, s.name)?.score, (s) => s.name, limit).map((s) => this.symbolItem(s));
   }
 
   private symbolItem(s: { name: string; kind: vscode.SymbolKind; uri: vscode.Uri; position: vscode.Position; description: string }): SearchItem {
@@ -545,9 +578,9 @@ export class SearchEverywhere implements vscode.Disposable {
    * abbreviations (`USvc`). Ask for the full query and for its first letter, then let our matcher
    * filter and rank. Results are cached for the lifetime of the popup.
    */
-  private async workspaceSymbols(name: string): Promise<vscode.SymbolInformation[]> {
+  private async workspaceSymbols(name: string, bounded = false): Promise<vscode.SymbolInformation[]> {
     const queries = [...new Set([name, name[0].toLowerCase()])];
-    const results = await Promise.all(queries.map((q) => this.providerSymbols(q)));
+    const results = await Promise.all(queries.map((q) => (bounded ? this.boundedProviderSymbols(q) : this.providerSymbols(q))));
     const seen = new Set<string>();
     return results.flat().filter((s) => {
       const key = `${s.name}|${s.location.uri.toString()}|${s.location.range.start.line}|${s.location.range.start.character}`;
@@ -575,6 +608,23 @@ export class SearchEverywhere implements vscode.Disposable {
       return cached.symbols;
     }
     return this.askSymbols(query);
+  }
+
+  /** {@link providerSymbols}, or nothing when the answer is slow: it is shown when it comes. */
+  private boundedProviderSymbols(query: string): Promise<vscode.SymbolInformation[]> {
+    const answer = this.providerSymbols(query);
+    let late = false;
+    const timeout = new Promise<vscode.SymbolInformation[]>((resolve) =>
+      setTimeout(() => {
+        late = true;
+        resolve([]);
+      }, PROVIDER_WAIT_MS),
+    );
+    void answer.then(
+      (symbols) => late && symbols.length > 0 && this.refreshResults(),
+      () => undefined,
+    );
+    return Promise.race([answer.catch(() => []), timeout]);
   }
 
   /** Asks the language servers (one request per query at a time) and keeps non-empty answers. */
@@ -682,9 +732,24 @@ export function withChosen(chosen: readonly SearchItem[], items: readonly Search
   if (chosen.length === 0) {
     return [...items];
   }
-  const fresh = new Map(items.filter((i) => i.remember).map((i) => [i.remember!.key, i]));
+  // A symbol is the same result when its key matches, or its name and file (the key's container
+  // text differs between the project index and language servers).
+  const symbolId = (r: Omit<ChosenEntry, 'queries'>) => (r.kind === 'symbol' ? `${r.uri}|${r.label}` : undefined);
+  const fresh = new Map<string, SearchItem>();
+  for (const item of items) {
+    if (item.remember) {
+      fresh.set(item.remember.key, item);
+      const id = symbolId(item.remember);
+      if (id && !fresh.has(id)) {
+        fresh.set(id, item);
+      }
+    }
+  }
+  const pick = (c: SearchItem) => fresh.get(c.remember!.key) ?? fresh.get(symbolId(c.remember!) ?? '') ?? c;
+  const picked = chosen.map(pick);
+  const shown = new Set(picked);
   const keys = new Set(chosen.map((c) => c.remember!.key));
-  const rest = items.filter((i) => !i.remember || !keys.has(i.remember.key));
+  const rest = items.filter((i) => !shown.has(i) && (!i.remember || !keys.has(i.remember.key)));
   const kept = rest.filter((item, i) => {
     if (item.kind !== vscode.QuickPickItemKind.Separator) {
       return true;
@@ -692,7 +757,7 @@ export function withChosen(chosen: readonly SearchItem[], items: readonly Search
     const next = rest[i + 1];
     return next !== undefined && next.kind !== vscode.QuickPickItemKind.Separator;
   });
-  return [...chosen.map((c) => fresh.get(c.remember!.key) ?? c), ...kept];
+  return [...picked, ...kept];
 }
 
 function sameSymbols(a: readonly vscode.SymbolInformation[], b: readonly vscode.SymbolInformation[]): boolean {

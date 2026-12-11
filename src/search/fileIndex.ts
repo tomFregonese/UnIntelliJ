@@ -10,19 +10,12 @@ export interface IndexedFile {
 }
 
 const MAX_FILES = 200_000;
-const SAVED_FILE = 'file-index.json';
-
-interface Saved {
-  version: 1;
-  folders: string[];
-  files: string[];
-}
 
 /**
- * List of workspace files, one per "include non-project items" mode, kept in memory.
+ * List of workspace files, one per "include non-project items" mode, kept in memory: the files
+ * Search Everywhere shows with non-project items, and the project's when the project index is not
+ * available (folders not on the local disk).
  *
- * - The project list is also saved in the workspace's storage: the first search after VS Code starts
- *   uses it at once, while the list is rebuilt behind.
  * - Created files make the list rebuild behind; until then searches use the previous list, and
  *   `onDidUpdate` tells when the new one is there. Deleted files leave the list at once.
  * - Folders or exclusions changed: the list is rebuilt before use (never a wrong exclusion).
@@ -36,9 +29,8 @@ export class FileIndex implements vscode.Disposable {
   /** A list was rebuilt with changes the previous searches did not see. */
   readonly onDidUpdate = this.updated.event;
   private readonly disposables: vscode.Disposable[] = [];
-  private loaded: Promise<void> | undefined;
 
-  constructor(private readonly storage?: vscode.Uri) {
+  constructor() {
     const watcher = vscode.workspace.createFileSystemWatcher('**/*', false, true, false);
     const forget = (): void => {
       this.lists.clear();
@@ -74,10 +66,6 @@ export class FileIndex implements vscode.Disposable {
   }
 
   async files(includeNonProjectItems: boolean): Promise<IndexedFile[]> {
-    if (!includeNonProjectItems) {
-      this.loaded ??= this.load();
-      await this.loaded;
-    }
     const list = this.lists.get(includeNonProjectItems);
     if (list && !this.stale.has(includeNonProjectItems)) {
       return list;
@@ -102,9 +90,6 @@ export class FileIndex implements vscode.Disposable {
           if (this.builds.get(mode) === build) {
             this.builds.delete(mode);
             this.lists.set(mode, files);
-            if (!mode) {
-              void this.save(files);
-            }
             if (before && !sameFiles(before, files)) {
               this.updated.fire();
             }
@@ -126,39 +111,6 @@ export class FileIndex implements vscode.Disposable {
     // `null` disables files.exclude; we pass our own complete list instead.
     const uris = await vscode.workspace.findFiles('**/*', exclude ?? null, MAX_FILES);
     return uris.map(indexed);
-  }
-
-  private folders(): string[] {
-    return (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.toString());
-  }
-
-  /** The list saved by the previous session, marked to rebuild (files may have changed since). */
-  private async load(): Promise<void> {
-    if (!this.storage || this.lists.has(false)) {
-      return;
-    }
-    try {
-      const saved = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.storage, SAVED_FILE)))) as Saved;
-      if (saved.version === 1 && JSON.stringify(saved.folders) === JSON.stringify(this.folders()) && !this.lists.has(false)) {
-        this.lists.set(false, saved.files.map((u) => indexed(vscode.Uri.parse(u))));
-        this.stale.add(false);
-      }
-    } catch {
-      // Nothing saved yet, or an older format: built as usual.
-    }
-  }
-
-  private async save(files: IndexedFile[]): Promise<void> {
-    if (!this.storage) {
-      return;
-    }
-    const saved: Saved = { version: 1, folders: this.folders(), files: files.map((f) => f.uri.toString()) };
-    try {
-      await vscode.workspace.fs.createDirectory(this.storage);
-      await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(this.storage, SAVED_FILE), new TextEncoder().encode(JSON.stringify(saved)));
-    } catch {
-      // Only a speed-up: the list is rebuilt next time.
-    }
   }
 
   dispose(): void {

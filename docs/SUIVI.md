@@ -37,9 +37,10 @@ Cocher et dater quand c'est réglé.
 - [ ] **Rendu non vérifié** : les onglets sont affichés dans le titre du popup (`[All]   Classes   Files…`) faute d'API d'onglets ; vérifier que c'est lisible et que l'ordre des résultats est bien le nôtre (propriété `sortByLabel` non documentée).
 - [ ] **Surlignage des caractères trouvés** : c'est VS Code qui surligne, avec son propre algorithme, pas toujours les mêmes lettres que notre matcher (pas d'API stable pour fournir les positions).
 - [ ] **Ouvrir à côté** : bouton sur chaque ligne ; pas de `Shift+Enter` (l'API ne transmet pas les modificateurs).
-- [ ] **Abréviations de classes sur très gros projets** : on interroge le serveur de langage avec la 1re lettre ; s'il tronque ses résultats, des classes peuvent manquer. À tester sur le projet Angular du travail.
+- [x] **Abréviations de classes sur très gros projets** — réglé le 2026-12-11 par l'index du projet : les classes et symboles sont cherchés dans notre propre index, plus de troncature par le serveur de langage.
 - [ ] **Actions** : les commandes internes de VS Code n'ont pas de titre accessible aux extensions ; l'entrée « All Commands… » ouvre la palette native pour elles.
-- [ ] **Java** : Classes/Symbols dépendent de l'extension Red Hat (jdtls) ; à tester quand elle sera installée.
+- [x] **Java** : Classes/Symbols ne dépendent plus de jdtls pour les classes du projet (index du projet, 2026-12-11) ; jdtls n'apporte plus que les classes des bibliothèques (« Include non-project items »).
+- [ ] **Index du projet** : déclarations lues par nos propres analyseurs (Java, Kotlin, TypeScript/JavaScript, C#, Go, Swift, Python), validés sur le JDK, la bibliothèque Python, nos projets TS et C#. Autres langages (Rust, PHP, C/C++…) : seulement par leur serveur de langage. Fichiers non enregistrés : indexés à l'enregistrement. À essayer au travail sous Windows (gros projet Angular + Spring).
 
 ## Lot 6 — Fenêtre Settings
 

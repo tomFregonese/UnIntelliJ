@@ -7,7 +7,7 @@ const watch = process.argv.includes('--watch');
 
 /** @type {import('esbuild').BuildOptions} */
 const extension = {
-  entryPoints: { extension: 'src/extension.ts', uninstall: 'src/islandsPlus/uninstall.ts' },
+  entryPoints: { extension: 'src/extension.ts', uninstall: 'src/islandsPlus/uninstall.ts', indexWorker: 'src/indexing/worker.ts' },
   bundle: true,
   outdir: 'dist',
   format: 'cjs',

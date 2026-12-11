@@ -8,6 +8,7 @@
   "command.unintellij.recentFiles": "Recent Files",
   "command.unintellij.recentLocations": "Recent Locations",
   "command.unintellij.fileStructure": "File Structure",
+  "command.unintellij.invalidateCaches": "Invalidate Caches…",
   "command.unintellij.searchEverywhere.text": "Search Everywhere: Text",
   "command.unintellij.searchEverywhere.nextTab": "Search Everywhere: Next Tab",
   "command.unintellij.searchEverywhere.previousTab": "Search Everywhere: Previous Tab",

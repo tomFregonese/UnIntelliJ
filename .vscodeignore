@@ -1,6 +1,7 @@
 **
 !dist/extension.js
 !dist/uninstall.js
+!dist/indexWorker.js
 !dist/onig.wasm
 !dist/jdbc/*.class
 !dist/webview/*.js
