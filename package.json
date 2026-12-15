@@ -364,6 +364,31 @@
         }
       },
       {
+        "command": "unintellij.pdf.zoomIn",
+        "title": "%command.unintellij.pdf.zoomIn%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.pdf.zoomOut",
+        "title": "%command.unintellij.pdf.zoomOut%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.pdf.actualSize",
+        "title": "%command.unintellij.pdf.actualSize%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.pdf.fitWidth",
+        "title": "%command.unintellij.pdf.fitWidth%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.pdf.find",
+        "title": "%command.unintellij.pdf.find%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.toggleReadOnly",
         "title": "%command.unintellij.toggleReadOnly%",
         "category": "%command.category%"
@@ -904,6 +929,26 @@
         },
         {
           "command": "unintellij.inspection.error",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.pdf.zoomIn",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.pdf.zoomOut",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.pdf.actualSize",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.pdf.fitWidth",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.pdf.find",
           "when": "false"
         },
         {
@@ -2860,6 +2905,54 @@
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.NewScratchFile"
       },
       {
+        "key": "ctrl+=",
+        "mac": "cmd+=",
+        "command": "unintellij.pdf.zoomIn",
+        "when": "activeCustomEditorId == 'unintellij.pdfViewer'"
+      },
+      {
+        "key": "ctrl+shift+=",
+        "mac": "cmd+shift+=",
+        "command": "unintellij.pdf.zoomIn",
+        "when": "activeCustomEditorId == 'unintellij.pdfViewer'"
+      },
+      {
+        "key": "ctrl+numpad_add",
+        "mac": "cmd+numpad_add",
+        "command": "unintellij.pdf.zoomIn",
+        "when": "activeCustomEditorId == 'unintellij.pdfViewer'"
+      },
+      {
+        "key": "ctrl+-",
+        "mac": "cmd+-",
+        "command": "unintellij.pdf.zoomOut",
+        "when": "activeCustomEditorId == 'unintellij.pdfViewer'"
+      },
+      {
+        "key": "ctrl+shift+-",
+        "mac": "cmd+shift+-",
+        "command": "unintellij.pdf.zoomOut",
+        "when": "activeCustomEditorId == 'unintellij.pdfViewer'"
+      },
+      {
+        "key": "ctrl+numpad_subtract",
+        "mac": "cmd+numpad_subtract",
+        "command": "unintellij.pdf.zoomOut",
+        "when": "activeCustomEditorId == 'unintellij.pdfViewer'"
+      },
+      {
+        "key": "ctrl+0",
+        "mac": "cmd+0",
+        "command": "unintellij.pdf.actualSize",
+        "when": "activeCustomEditorId == 'unintellij.pdfViewer'"
+      },
+      {
+        "key": "ctrl+numpad0",
+        "mac": "cmd+numpad0",
+        "command": "unintellij.pdf.actualSize",
+        "when": "activeCustomEditorId == 'unintellij.pdfViewer'"
+      },
+      {
         "key": "down",
         "command": "runCommands",
         "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
@@ -3197,8 +3290,23 @@
         "modified": false
       },
       "scm.diffDecorationsGutterWidth": 3,
-      "git.enableStatusBarSync": false
-    }
+      "git.enableStatusBarSync": false,
+      "workbench.editorAssociations": {
+        "*.pdf": "unintellij.pdfViewer"
+      }
+    },
+    "customEditors": [
+      {
+        "viewType": "unintellij.pdfViewer",
+        "displayName": "%customEditor.unintellij.pdfViewer%",
+        "selector": [
+          {
+            "filenamePattern": "*.pdf"
+          }
+        ],
+        "priority": "default"
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",
@@ -3249,6 +3357,7 @@
   },
   "dependencies": {
     "jsonc-parser": "^3.3.1",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.4.1",

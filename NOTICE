@@ -26,3 +26,9 @@ dist/extension.js bundles vscode-textmate and vscode-oniguruma (Copyright Micros
 Corporation, MIT License) and ws (Copyright Einar Otto Stangvik and contributors,
 MIT License). dist/onig.wasm is vscode-oniguruma's build of Oniguruma
 (Copyright K.Kosako, BSD 2-Clause License).
+
+dist/webview/pdf.js bundles pdf.js (https://github.com/mozilla/pdf.js, Copyright Mozilla
+Foundation, Apache License 2.0), and dist/pdf/ holds its worker, character maps, standard
+fonts, color profiles and WebAssembly decoders (pdf.js's license is dist/pdf/LICENSE, the
+decoders' are in dist/pdf/wasm; the standard fonts are Foxit's and Liberation's, see
+dist/pdf/standard_fonts/LICENSE_FOXIT and LICENSE_LIBERATION).

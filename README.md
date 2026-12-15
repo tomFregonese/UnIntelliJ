@@ -66,6 +66,13 @@ the **active changelist** and nothing is checked until you check it. Right-click
 file or changelist for Show Diff, Rollback, Move to Another Changelist, Set Active… Changelists can be turned off in
 Settings › Version Control › Git.
 
+### PDF files
+
+`.pdf` files open in UnIntelliJ's own viewer, entirely local (pdf.js is bundled: nothing is downloaded and the page has no network access). No toolbar:
+the document fills the editor. Two fingers on the trackpad scroll it, a pinch or `Ctrl` + wheel zooms around the pointer, `Ctrl`/`⌘` `+` `-` `0` zoom in, out and back to
+100 %. `Ctrl+F` / `⌘F` searches the text (`Enter` / `Shift+Enter` for the next / previous match, `Esc` closes). The PDF is shown again when it changes on disk.
+It replaces VS Code's own PDF preview for `.pdf` (a default of `workbench.editorAssociations`: *Reopen Editor With…* switches back).
+
 ## Settings
 
 Everything is under **Settings** (`Ctrl+Alt+S`), or `unintellij.*` in VS Code's settings:

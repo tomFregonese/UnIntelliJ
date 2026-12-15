@@ -195,6 +195,8 @@ export type KeymapOs = 'windows' | 'macos';
 
 export interface Keybinding {
   key: string;
+  /** Shortcut on macOS when it differs. */
+  mac?: string;
   command: string;
   when: string;
   args?: unknown;
@@ -224,7 +226,14 @@ const followSelection = (key: string, move: string): Keybinding => ({
   args: { commands: ['list.toggleSelection', move, 'list.toggleSelection'] },
 });
 
+/** Zoom of the PDF viewer: VS Code's own zoom keys, but on the PDF when one is in front. */
+const PDF_VIEWER = "activeCustomEditorId == 'unintellij.pdfViewer'";
+const pdfZoom = (command: string, keys: readonly (readonly [string, string])[]): Keybinding[] => keys.map(([key, mac]) => ({ key, mac, command, when: PDF_VIEWER }));
+
 export const INTERNAL_KEYBINDINGS: readonly Keybinding[] = [
+  ...pdfZoom('unintellij.pdf.zoomIn', [['ctrl+=', 'cmd+='], ['ctrl+shift+=', 'cmd+shift+='], ['ctrl+numpad_add', 'cmd+numpad_add']]),
+  ...pdfZoom('unintellij.pdf.zoomOut', [['ctrl+-', 'cmd+-'], ['ctrl+shift+-', 'cmd+shift+-'], ['ctrl+numpad_subtract', 'cmd+numpad_subtract']]),
+  ...pdfZoom('unintellij.pdf.actualSize', [['ctrl+0', 'cmd+0'], ['ctrl+numpad0', 'cmd+numpad0']]),
   followSelection('down', 'list.focusDown'),
   followSelection('up', 'list.focusUp'),
   followSelection('pagedown', 'list.focusPageDown'),

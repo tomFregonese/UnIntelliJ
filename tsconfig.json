@@ -30,6 +30,7 @@
     "test/unit/settingsWebview.test.ts",
     "test/unit/commitWebview.test.ts",
     "test/unit/resultsWebview.test.ts",
+    "test/unit/pdfWebview.test.ts",
     "test/unit/databaseWebview.test.ts",
     "test/unit/dataSourcesWebview.test.ts",
     "test/unit/gitLogWebview.test.ts"

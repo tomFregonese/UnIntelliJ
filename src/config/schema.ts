@@ -319,4 +319,8 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   { key: 'git.enableStatusBarSync', value: false, reason: 'Sync is in the branch widget' },
 ];
 
-export const CONFIGURATION_DEFAULTS: Record<string, unknown> = Object.fromEntries(INTELLIJ_DEFAULTS.map((d) => [d.key, d.value]));
+export const CONFIGURATION_DEFAULTS: Record<string, unknown> = {
+  ...Object.fromEntries(INTELLIJ_DEFAULTS.map((d) => [d.key, d.value])),
+  // VS Code has its own PDF preview, also a default editor for .pdf: without this, VS Code asks which one to keep.
+  'workbench.editorAssociations': { '*.pdf': 'unintellij.pdfViewer' },
+};

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- PDF viewer: `.pdf` files open in the editor in UnIntelliJ's own viewer, entirely local (pdf.js is bundled, the page cannot reach the network). No toolbar: two-finger scroll, trackpad pinch or Ctrl + wheel zoom around the pointer, `Ctrl`/`⌘` `+` `-` `0`, search with `Ctrl+F` / `⌘F` (match count, highlights, next / previous), links, text selection and copy, password-protected files, and the file is reloaded at the same place when it changes on disk. It takes over from VS Code's own PDF preview through `workbench.editorAssociations` (*Reopen Editor With…* gives it back).
+
 ## 0.8.1
 
 - Activating UnIntelliJ gives the whole IntelliJ look by itself: Islands theme, New UI file and product icons. A theme or icon theme you had chosen yourself is replaced (no more question), remembered, and given back when UnIntelliJ is uninstalled.

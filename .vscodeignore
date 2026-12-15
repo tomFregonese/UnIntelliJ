@@ -5,6 +5,7 @@
 !dist/onig.wasm
 !dist/jdbc/*.class
 !dist/webview/*.js
+!dist/pdf/**
 !media/*.css
 !package.json
 !README.md

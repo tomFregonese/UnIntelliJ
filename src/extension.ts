@@ -6,6 +6,7 @@ import { getSetting, onSettingsChanged } from './config/settings';
 import { setLanguage, t } from './i18n/i18n';
 import { ThemeSync } from './appearance/themeSync';
 import { registerDatabase } from './database/database';
+import { PdfEditorProvider } from './pdf/pdfEditor';
 import { registerEditorCommands } from './editor/commands';
 import { registerTodoHighlight } from './editor/todoHighlight';
 import { StatusDetails } from './editor/statusDetails';
@@ -140,6 +141,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     registerLaunchFileActions(),
     new StatusDetails(),
     ...registerDatabase(context),
+    new PdfEditorProvider(context.extensionUri),
     new ProjectView(context, vcs.service),
     new ProjectWidget(),
     new MavenView(context.workspaceState),

@@ -15,7 +15,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { buildCommandContribution, buildCommandPaletteMenu } from '../src/commands/catalog';
-import { MENUS, TASK_DEFINITIONS, VIEW_CONTAINERS, VIEWS } from '../src/commands/contributions';
+import { CUSTOM_EDITORS, MENUS, TASK_DEFINITIONS, VIEW_CONTAINERS, VIEWS } from '../src/commands/contributions';
 import { buildConfigurationContribution, CONFIGURATION_DEFAULTS } from '../src/config/schema';
 import { buildKeybindings, buildKeymapMarkdown } from '../src/keymap/keymap';
 import { buildColorContribution, buildColorTheme, themeFileName } from '../src/theme/build';
@@ -48,6 +48,7 @@ pkg.contributes.commands = buildCommandContribution();
 pkg.contributes.menus = { commandPalette: buildCommandPaletteMenu(), ...MENUS };
 pkg.contributes.viewsContainers = VIEW_CONTAINERS;
 pkg.contributes.views = VIEWS;
+pkg.contributes.customEditors = CUSTOM_EDITORS;
 pkg.contributes.taskDefinitions = TASK_DEFINITIONS;
 pkg.contributes.keybindings = buildKeybindings();
 pkg.contributes.colors = buildColorContribution(ISLANDS_DARK, ISLANDS_LIGHT);

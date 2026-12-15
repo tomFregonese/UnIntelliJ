@@ -180,3 +180,8 @@ export const TASK_DEFINITIONS = [
     },
   },
 ];
+
+/** `.pdf` files open in UnIntelliJ's own viewer (pdf.js, bundled: nothing leaves the machine). */
+export const CUSTOM_EDITORS = [
+  { viewType: 'unintellij.pdfViewer', displayName: 'PDF Viewer', selector: [{ filenamePattern: '*.pdf' }], priority: 'default' },
+] as const;
