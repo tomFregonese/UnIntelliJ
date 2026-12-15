@@ -4,12 +4,19 @@ import { getSetting, setSetting } from '../config/settings';
 import {
   AppearanceSettings,
   appearanceUpdatesFor,
+  FILE_ICON_THEME,
+  lookToReplace,
+  OwnLook,
+  PRODUCT_ICON_THEME,
   themeIdFromLabel,
   vsCodeUpdatesFor,
   VsCodeThemeSettings,
 } from './themeLogic';
 
 const INITIALIZED_KEY = 'appearance.themeInitialized';
+/** The theme, file icons and product icons the user had before UnIntelliJ took over (given back on uninstall). */
+const PREVIOUS_LOOK_KEY = 'appearance.previousLook';
+const LOOK_KEYS = ['colorTheme', 'iconTheme', 'productIconTheme'] as const;
 
 const APPEARANCE_KEYS = {
   theme: 'appearance.theme',
@@ -88,16 +95,61 @@ export class ThemeSync implements vscode.Disposable {
       if (!syncExplicit && readVsCode().autoDetectColorScheme) {
         await this.write(() => setSetting('appearance.syncWithOs', true));
       }
-      // A theme the user chose themselves is never replaced here: SetupPrompt asks once instead.
-      const own = vscode.workspace.getConfiguration('workbench').inspect<string>('colorTheme')?.globalValue;
-      if (own === undefined) {
-        await this.applyToVsCode();
-      } else if (themeIdFromLabel(own)) {
+      // Activating UnIntelliJ gives the IntelliJ look at once: the theme, file icons and product icons the user
+      // had set themselves are replaced (and remembered, to be given back when UnIntelliJ is uninstalled).
+      const own = this.readOwnLook();
+      const replaced = lookToReplace(own);
+      if (Object.keys(replaced).length > 0) {
+        await this.state.update(PREVIOUS_LOOK_KEY, replaced);
+      }
+      if (replaced.iconTheme !== undefined || replaced.productIconTheme !== undefined) {
+        // No user value: the icon themes contributed as defaults apply.
+        for (const key of ['iconTheme', 'productIconTheme'] as const) {
+          if (replaced[key] !== undefined) {
+            await this.write(() => vscode.workspace.getConfiguration('workbench').update(key, undefined, vscode.ConfigurationTarget.Global));
+          }
+        }
+      }
+      if (own.colorTheme !== undefined && themeIdFromLabel(own.colorTheme)) {
         // Already on an Islands theme chosen by the user: adopt it rather than replace it.
         await this.reflectFromVsCode();
+      } else {
+        await this.applyToVsCode();
       }
       await this.state.update(INITIALIZED_KEY, true);
     });
+  }
+
+  /**
+   * Called when UnIntelliJ is being uninstalled: gives back the look the user had and forgets the one-time
+   * setup, so that installing it again starts afresh.
+   */
+  async onUninstall(): Promise<void> {
+    const previous = this.state.get<OwnLook>(PREVIOUS_LOOK_KEY) ?? {};
+    const workbench = vscode.workspace.getConfiguration('workbench');
+    const own = this.readOwnLook();
+    const ours: Record<(typeof LOOK_KEYS)[number], (value: string | undefined) => boolean> = {
+      colorTheme: (value) => themeIdFromLabel(value) !== undefined,
+      iconTheme: (value) => value === FILE_ICON_THEME,
+      productIconTheme: (value) => value === PRODUCT_ICON_THEME,
+    };
+    for (const key of LOOK_KEYS) {
+      // Only what is still UnIntelliJ's: a theme the user picked since is theirs.
+      if (ours[key](own[key])) {
+        await workbench.update(key, previous[key], vscode.ConfigurationTarget.Global);
+      }
+    }
+    await this.state.update(PREVIOUS_LOOK_KEY, undefined);
+    await this.state.update(INITIALIZED_KEY, undefined);
+  }
+
+  private readOwnLook(): OwnLook {
+    const workbench = vscode.workspace.getConfiguration('workbench');
+    return {
+      colorTheme: workbench.inspect<string>('colorTheme')?.globalValue,
+      iconTheme: workbench.inspect<string>('iconTheme')?.globalValue,
+      productIconTheme: workbench.inspect<string>('productIconTheme')?.globalValue,
+    };
   }
 
   /** Waits for pending synchronizations (used by tests). */

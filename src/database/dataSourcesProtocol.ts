@@ -17,7 +17,7 @@ export type ToDataSourcesWebview =
 export type FromDataSourcesWebview =
   | { type: 'ready' }
   /** passwords: new value, null = remove, absent = keep. */
-  | { type: 'save'; sources: DataSource[]; passwords: Record<string, string | null>; close: boolean }
+  | { type: 'save'; sources: DataSource[]; passwords: Record<string, string | null>; /** New id → id whose stored password it takes (duplicated sources). */ copies?: Record<string, string>; close: boolean }
   | { type: 'test'; source: DataSource; password?: string }
   /** Looks for H2 databases (configuration, files, servers). */
   | { type: 'detect' }

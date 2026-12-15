@@ -137,7 +137,7 @@ export class IslandsPlus implements vscode.Disposable {
     await recordPatchedRoot(vscode.env.appRoot, true);
     this.log.info(`Islands+ applied to ${this.patcher.workbenchFile}`);
     const message = { installed: t('Islands+ is installed.'), vscodeUpdated: t('VS Code was updated: Islands+ has been re-applied.'), refreshed: t('Islands+ has been updated.') }[reason];
-    const answer = await vscode.window.showInformationMessage(t('{0} Reload the window to see it.', message), t('Reload Window'));
+    const answer = await vscode.window.showInformationMessage(t('{0} Reload the window to see it. If VS Code says its installation is corrupt, it is not: it only noticed the change, and a full restart clears the notice.', message), t('Reload Window'));
     if (answer === t('Reload Window')) {
       await vscode.commands.executeCommand('workbench.action.reloadWindow');
     }

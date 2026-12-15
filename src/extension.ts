@@ -1,3 +1,6 @@
+import { watch } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { getSetting, onSettingsChanged } from './config/settings';
 import { setLanguage, t } from './i18n/i18n';
@@ -28,6 +31,7 @@ import { RunWidget } from './run/runWidget';
 import { registerLaunchFileActions } from './run/launchFile';
 import { GutterRunner } from './testing/gutterRunner';
 import { registerVcsCommands } from './vcs/commands';
+import { isRegistered } from './vcs/uninstallLogic';
 import type { CommitViewState } from './vcs/commitProtocol';
 import type { GitLogView } from './vcs/gitLogView';
 import type { VcsService } from './vcs/vcsService';
@@ -39,7 +43,7 @@ export interface UnIntelliJApi {
   /** Search Everywhere results for a tab and query, without UI (used by tests). */
   search(tab: TabId, query: string): Promise<vscode.QuickPickItem[]>;
   /** Version control service and Commit tool window (used by tests). */
-  vcs: { service: VcsService; commitState(): CommitViewState; gitLog: GitLogView };
+  vcs: { service: VcsService; commitState(): CommitViewState; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
   /** User keybindings written for reassigned shortcuts (used by tests). */
   keymap: { file: string; sync(): Promise<void> };
   /** Settings window operations (used by tests). */
@@ -96,6 +100,30 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   }
   const navigation = registerNavigationCommands(context, log, javaServer, popupBridge);
   const vcs = registerVcsCommands(context, log);
+  let givenBack = false;
+  uninstallCleanup = async () => {
+    // The extensions folder lists what is installed: an uninstalled UnIntelliJ is no longer in it (an update is).
+    const list = await readFile(path.join(path.dirname(context.extensionPath), 'extensions.json'), 'utf8').catch(() => undefined);
+    if (!givenBack && list !== undefined && isRegistered(list, context.extension.id) === false) {
+      givenBack = true;
+      await vcs.restoreNativeViews();
+      await uninstallTheme?.();
+    }
+  };
+  // VS Code unlists the extension as soon as it is uninstalled, while the window is still alive and can be changed:
+  // give back what was changed then (at shutdown it is too late for the window).
+  let pending: NodeJS.Timeout | undefined;
+  try {
+    const watcher = watch(path.dirname(context.extensionPath), (_event, file) => {
+      if (file === 'extensions.json') {
+        clearTimeout(pending);
+        pending = setTimeout(() => void uninstallCleanup?.().catch((error) => log.warn(`Uninstall cleanup failed: ${String(error)}`)), 1500);
+      }
+    });
+    context.subscriptions.push({ dispose: () => { clearTimeout(pending); watcher.close(); } });
+  } catch (error) {
+    log.warn(`Cannot watch the extensions folder: ${String(error)}`);
+  }
   const setup = new SetupPrompt(context, log);
   const java = new JavaExtensions(context.globalState);
   context.subscriptions.push(
@@ -128,6 +156,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
 
   const themeSync = new ThemeSync(context.globalState, log);
   context.subscriptions.push(themeSync);
+  uninstallTheme = () => themeSync.onUninstall();
   await themeSync.initialize();
   // Not awaited: the notification stays until the user answers. Skipped in extension tests.
   if (context.extensionMode !== vscode.ExtensionMode.Test) {
@@ -141,7 +170,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     integrations: detectIntegrations,
     appearanceIdle: () => themeSync.idle(),
     search: (tab, query) => navigation.searchEverywhere.search(tab, query),
-    vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), gitLog: vcs.gitLog },
+    vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
     settings: {
       applyChanges,
@@ -150,6 +179,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   };
 }
 
-export function deactivate(): void {
-  // Nothing to clean up: everything is registered through context.subscriptions.
+/** Set on activation: gives back what UnIntelliJ hid in VS Code when it is being uninstalled. */
+let uninstallTheme: (() => Promise<void>) | undefined;
+let uninstallCleanup: (() => Promise<void>) | undefined;
+
+export async function deactivate(): Promise<void> {
+  // Everything else is registered through context.subscriptions.
+  await uninstallCleanup?.().catch(() => undefined);
 }

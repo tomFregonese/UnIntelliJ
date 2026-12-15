@@ -26,6 +26,32 @@ export interface VsCodeThemeSettings {
   preferredLightColorTheme: string | undefined;
 }
 
+/** The icon themes UnIntelliJ contributes (and sets as VS Code defaults). */
+export const FILE_ICON_THEME = 'unintellij-file-icons';
+export const PRODUCT_ICON_THEME = 'unintellij-product-icons';
+
+/** The look settings a user may have set themselves, by VS Code setting name. */
+export interface OwnLook {
+  colorTheme?: string;
+  iconTheme?: string;
+  productIconTheme?: string;
+}
+
+/** What the user set themselves that is not UnIntelliJ's look: what activating UnIntelliJ takes over. */
+export function lookToReplace(own: OwnLook): OwnLook {
+  const result: OwnLook = {};
+  if (own.colorTheme !== undefined && !themeIdFromLabel(own.colorTheme)) {
+    result.colorTheme = own.colorTheme;
+  }
+  if (own.iconTheme !== undefined && own.iconTheme !== FILE_ICON_THEME) {
+    result.iconTheme = own.iconTheme;
+  }
+  if (own.productIconTheme !== undefined && own.productIconTheme !== PRODUCT_ICON_THEME) {
+    result.productIconTheme = own.productIconTheme;
+  }
+  return result;
+}
+
 export function themeIdFromLabel(label: string | undefined): ThemeId | undefined {
   return THEMES.find((id) => THEME_LABELS[id] === label);
 }

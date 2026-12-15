@@ -17,6 +17,8 @@ let model: DataSourcesModel | undefined;
 let sources: DataSource[] = [];
 /** Passwords typed in this window: value, or null to forget the stored one. */
 let passwords: Record<string, string | null> = {};
+/** Duplicated sources (new id → id of the source whose stored password they take). */
+let copiedFrom: Record<string, string> = {};
 let selected: string | undefined;
 let testStatus: { ok: boolean; message: string } | 'running' | undefined;
 /** H2 Detect button: searching, or what it found (until one is chosen or another source selected). */
@@ -81,12 +83,24 @@ function add(): void {
   render();
 }
 
+/** A password is stored for the source (or will be copied for a duplicate), and not forgotten here. */
+function hasStoredPassword(id: string): boolean {
+  return passwords[id] !== null && (!!model?.withPassword.includes(id) || id in copiedFrom);
+}
+
 function duplicate(): void {
   const source = current();
   if (!source) {
     return;
   }
   const id = `ds-${Date.now().toString(36)}`;
+  // The copy keeps the password: the one typed here, else the stored one (copied by the extension, never shown).
+  const typed = passwords[source.id];
+  if (typeof typed === 'string') {
+    passwords[id] = typed;
+  } else if (typed !== null && hasStoredPassword(source.id)) {
+    copiedFrom[id] = copiedFrom[source.id] ?? source.id;
+  }
   sources = [...sources, { ...source, id, name: `${source.name} (${t('copy')})` }];
   selected = id;
   render();
@@ -99,6 +113,7 @@ function remove(): void {
   }
   sources = sources.filter((s) => s.id !== selected);
   delete passwords[selected!];
+  delete copiedFrom[selected!];
   selected = sources[Math.min(index, sources.length - 1)]?.id;
   render();
 }
@@ -129,11 +144,13 @@ function save(close: boolean): void {
     refreshFooter();
     return;
   }
-  vscode.postMessage({ type: 'save', sources, passwords, close });
+  vscode.postMessage({ type: 'save', sources, passwords, copies: copiedFrom, close });
   if (model) {
-    model = { ...model, sources, withPassword: [...new Set([...model.withPassword, ...Object.entries(passwords).filter(([, p]) => p !== null).map(([id]) => id)])].filter((id) => passwords[id] !== null) };
+    const copied = Object.keys(copiedFrom).filter((id) => passwords[id] === undefined);
+    model = { ...model, sources, withPassword: [...new Set([...model.withPassword, ...copied, ...Object.entries(passwords).filter(([, p]) => p !== null).map(([id]) => id)])].filter((id) => passwords[id] !== null) };
   }
   passwords = {};
+  copiedFrom = {};
   refreshFooter();
 }
 
@@ -207,7 +224,7 @@ function renderForm(): HTMLElement {
     return h('p', { className: 'muted' }, t('Click + to add a data source.'));
   }
   const h2 = source.driver === 'h2';
-  const stored = model?.withPassword.includes(source.id) && passwords[source.id] !== null;
+  const stored = hasStoredPassword(source.id);
   const password = h('input', {
     type: 'password',
     value: passwords[source.id] ?? '',
@@ -253,7 +270,7 @@ function renderForm(): HTMLElement {
         ]),
     row(t('User:'), input('user', source.user, h2 ? 'sa' : 'postgres')),
     row(t('Password:'), password, t('Stored in the operating system keychain, never in settings files.')),
-    stored && h('div', { className: 'buttons-inline' }, h('button', { className: 'secondary', onClick: () => ((passwords[source.id] = null), render()) }, t('Forget Password'))),
+    stored && h('div', { className: 'buttons-inline' }, h('button', { className: 'secondary', onClick: () => ((passwords[source.id] = null), delete copiedFrom[source.id], render()) }, t('Forget Password'))),
     !h2 && row(t('SSL mode:'), ssl),
     row(t('Color:'), color, t('Tints SQL editors attached to this data source, like IntelliJ (red for production).')),
     h(
@@ -384,6 +401,7 @@ window.addEventListener('message', (event: MessageEvent<ToDataSourcesWebview>) =
     model = data.model;
     sources = model.sources.map((s) => ({ ...s }));
     passwords = {};
+    copiedFrom = {};
     if (model.selected === '__new__') {
       add();
       return;

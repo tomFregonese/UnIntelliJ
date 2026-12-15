@@ -118,9 +118,9 @@ export const SETTINGS: { [K in SettingKey]: SettingDefinition<Settings[K]> } = {
   'appearance.islandsPlus.enabled': {
     section: 'appearance',
     type: 'boolean',
-    default: true,
+    default: false,
     markdownDescription:
-      "**Islands+**: patch VS Code's workbench CSS to get IntelliJ's rounded panels and title bar widgets, and hide VS Code's own branch entry, Explorer and welcome logo. Modifies VS Code installation files and requires write access to them (not possible with the Windows \"System\" installer without admin rights). Turns itself off while UnIntelliJ is disabled and is removed when UnIntelliJ is uninstalled.",
+      "**Islands+** (off by default; UnIntelliJ offers it once): patch VS Code's workbench CSS to get IntelliJ's rounded panels and title bar widgets, and hide VS Code's own branch entry, Explorer and welcome logo. Modifies one VS Code installation file (`workbench.html`) and requires write access to it (not possible with the Windows \"System\" installer without admin rights); VS Code may then show a one-time \"installation appears to be corrupt\" notice, which is harmless. Turns itself off while UnIntelliJ is disabled and is removed when UnIntelliJ is uninstalled.",
   },
   'keymap.layout': {
     section: 'keymap',
@@ -315,7 +315,7 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   // IntelliJ change markers are solid bars, VS Code's are hatched for added/modified lines.
   { key: 'scm.diffDecorationsGutterPattern', value: { added: false, modified: false }, reason: 'Solid change markers in the gutter' },
   { key: 'scm.diffDecorationsGutterWidth', value: 3, reason: 'IntelliJ change marker width' },
-  // UnIntelliJ's branch widget shows the ↗/↙ counts and the Update / Push / Fetch buttons.
+  // UnIntelliJ's branch widget shows the ↗/↙ counts; its popup has Update / Push / Fetch.
   { key: 'git.enableStatusBarSync', value: false, reason: 'Sync is in the branch widget' },
 ];
 

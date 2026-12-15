@@ -1,11 +1,11 @@
 import * as vscode from 'vscode';
 import { getSetting, setSetting } from '../config/settings';
 import { hasJetBrainsMono, installJetBrainsMono } from '../appearance/fonts';
-import { themeIdFromLabel } from '../appearance/themeLogic';
 import { t } from '../i18n/i18n';
+import { IslandsPlus } from '../islandsPlus/islandsPlus';
 
-/** Set once the user was offered to replace their own (non-Islands) theme. */
-const THEME_OFFERED_KEY = 'settings.themeOffered';
+/** Set once Islands+ was offered. */
+const ISLANDS_OFFERED_KEY = 'settings.islandsPlusOffered';
 /** Set once the bottom panel was aligned to the left (IntelliJ layout). */
 const LAYOUT_KEY = 'settings.layoutApplied';
 /** Set when installing JetBrains Mono automatically failed, so the user is told only once. */
@@ -14,7 +14,7 @@ const FONT_FAILED_KEY = 'settings.fontInstallFailed';
 /**
  * Startup setup. The IntelliJ-like VS Code settings themselves are contributed as defaults (they come
  * and go with the extension); this only does what defaults cannot: install JetBrains Mono for the
- * user, align the bottom panel left once, and offer Islands to users who picked another theme.
+ * user, align the bottom panel left once, and offer Islands+.
  */
 export class SetupPrompt {
   constructor(
@@ -31,7 +31,7 @@ export class SetupPrompt {
       await state.update(LAYOUT_KEY, true);
     }
     await this.ensureFontIfUsed();
-    await this.offerTheme();
+    await this.offerIslandsPlus();
   }
 
   /** The editor font is JetBrains Mono (the default) but the font is missing: install it for the user. */
@@ -54,19 +54,25 @@ export class SetupPrompt {
     await this.offerRestart(t('JetBrains Mono, the IntelliJ editor font, was installed for your account. Restart VS Code to use it in the editor and the terminal.'));
   }
 
-  /** Once: the user chose a non-Islands theme themselves; ask instead of replacing it. */
-  private async offerTheme(): Promise<void> {
+  /**
+   * Once: Islands+ is off by default because it modifies a file of VS Code's installation; offer it,
+   * saying what it does and that the "corrupt installation" notice VS Code may show for it is harmless.
+   */
+  private async offerIslandsPlus(): Promise<void> {
     const state = this.context.globalState;
-    const own = vscode.workspace.getConfiguration('workbench').inspect<string>('colorTheme')?.globalValue;
-    if (state.get(THEME_OFFERED_KEY) || own === undefined || themeIdFromLabel(own)) {
+    const own = vscode.workspace.getConfiguration('unintellij').inspect<boolean>('appearance.islandsPlus.enabled')?.globalValue;
+    if (state.get(ISLANDS_OFFERED_KEY) || own !== undefined || !IslandsPlus.supported()) {
       return;
     }
-    await state.update(THEME_OFFERED_KEY, true);
-    const light = t('Islands Light');
-    const dark = t('Islands Dark');
-    const answer = await vscode.window.showInformationMessage(t('UnIntelliJ: your VS Code theme is "{0}". Switch to an IntelliJ Islands theme?', own), light, dark, t('Keep My Theme'));
-    if (answer === light || answer === dark) {
-      await this.setTheme(answer === light ? 'islandsLight' : 'islandsDark');
+    await state.update(ISLANDS_OFFERED_KEY, true);
+    const enable = t('Enable Islands+');
+    const answer = await vscode.window.showInformationMessage(
+      t('UnIntelliJ: Islands+ gives VS Code IntelliJ\'s rounded islands and title bar widgets. It works by modifying one of VS Code\'s own files (workbench.html), so VS Code may say once that its installation "appears to be corrupt". It is not: VS Code only noticed the change, and restarting it fully clears the notice. Turn it off in the settings at any time to restore the original file.'),
+      enable,
+      t('Not Now'),
+    );
+    if (answer === enable) {
+      await setSetting('appearance.islandsPlus.enabled', true);
     }
   }
 

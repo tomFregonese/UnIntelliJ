@@ -7,10 +7,10 @@ import { VcsService } from './vcsService';
 import { t } from '../i18n/i18n';
 
 /**
- * IntelliJ's branch widget, in the status bar (bottom left): one block with the branch name, ↙ incoming
- * and ↗ outgoing commit counts and the Update / Push / Fetch icons. Like IntelliJ, the whole block is a
- * single button that opens the Git popup (update, commit, push, fetch, branches). Islands+ moves it to
- * the title bar and colors the counts (blue incoming, green outgoing).
+ * IntelliJ's branch widget, in the status bar (bottom left): the branch name, then ↙ incoming and ↗ outgoing
+ * commit counts, shown only when there are some. Like IntelliJ, the whole block is a single button that
+ * opens the Git popup (update, commit, push, fetch, branches). Islands+ moves it to the title bar and
+ * colors the counts (blue incoming, green outgoing).
  * Also runs the periodic background fetch that keeps the incoming count up to date.
  */
 export class BranchWidget implements vscode.Disposable {
@@ -72,7 +72,7 @@ export class BranchWidget implements vscode.Disposable {
     const name = head.name ?? head.commit?.slice(0, 8) ?? '';
     const upstream = head.upstream ? `${head.upstream.remote}/${head.upstream.name}` : undefined;
     const counts = [head.behind ? `↙${head.behind}` : '', head.ahead ? `↗${head.ahead}` : ''].filter(Boolean).join(' ');
-    this.item.text = `$(git-branch) ${widgetBranchName(name)}${counts ? ` ${counts}` : ''}  $(repo-pull) $(repo-push) $(repo-fetch)`;
+    this.item.text = `$(git-branch) ${widgetBranchName(name)}${counts ? ` ${counts}` : ''}`;
     const shortcut = (command: string) => {
       const keys = shortcutFor(command);
       return keys ? ` (${keys})` : '';

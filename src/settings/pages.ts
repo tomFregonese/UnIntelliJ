@@ -47,7 +47,7 @@ export const PAGES: readonly Page[] = [
         type: 'checkbox',
         key: 'unintellij.appearance.islandsPlus.enabled',
         label: 'Islands+ (rounded islands, IntelliJ title bar)',
-        help: 'Experimental. Patches VS Code installation files: needs write access to them (not possible with a "system" install without admin rights). Restart VS Code to apply.',
+        help: 'Experimental, off by default. Modifies one VS Code file (workbench.html): needs write access to it (not possible with a "system" install without admin rights). VS Code may then say once that its installation is corrupt: it is not. Restart VS Code to apply.',
       },
       { type: 'select', key: 'window.zoomLevel', label: 'Zoom', options: [-2, -1, -0.5, 0, 0.5, 1, 2].map((v) => ({ value: v, label: `${Math.round(100 * 1.2 ** v)}%` })) },
     ],

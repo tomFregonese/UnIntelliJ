@@ -4,8 +4,9 @@
  */
 
 export const VIEW_CONTAINERS = {
-  // First in the activity bar: IntelliJ's Project tool window. VS Code's Explorer cannot host it
-  // instead of its Folders view (that view cannot be hidden).
+  // IntelliJ's Project tool window. VS Code's Explorer cannot host it instead of its Folders view (that view
+  // cannot be hidden), and an extension's container always comes after the built-in ones in the activity bar:
+  // Islands+ puts it first (islands.js), otherwise drag it there once.
   activitybar: [
     { id: 'unintellij-project', title: 'Project', icon: 'media/project.svg' },
     // Left, under Commit; IntelliJ shows it on the right: drag it to the secondary side bar if wanted.
@@ -22,7 +23,7 @@ export const VIEW_CONTAINERS = {
 
 export const VIEWS = {
   'unintellij-project': [{ id: 'unintellij.project', name: 'Project' }],
-  'unintellij-database': [{ id: 'unintellij.database', name: 'Database' }],
+  'unintellij-database': [{ type: 'webview', id: 'unintellij.database', name: 'Database' }],
   'unintellij-maven': [{ id: 'unintellij.maven', name: 'Maven', when: 'unintellij.mavenProjects' }],
   'unintellij-services': [{ type: 'webview', id: 'unintellij.dbResults', name: 'Database' }],
   'unintellij-git': [{ type: 'webview', id: 'unintellij.gitLog', name: 'Log' }],
@@ -44,6 +45,17 @@ const PROJECT_ITEM = "view == unintellij.project && viewItem =~ /^(file|folder)$
 
 export const MENUS = {
   'webview/context': [
+    { command: 'unintellij.database.openTable', when: "webviewId == 'unintellij.database' && webviewSection == 'table'", group: '1_open@1' },
+    { command: 'unintellij.database.newConsole', when: "webviewId == 'unintellij.database' && webviewSection =~ /^(source|database|schema)/", group: '1_open@2' },
+    { command: 'unintellij.database.copyName', when: "webviewId == 'unintellij.database' && webviewSection =~ /^(table|schema|dataColumn|key|function|sequence|index)$/", group: '2_copy@1' },
+    { command: 'unintellij.database.chooseDatabases', when: "webviewId == 'unintellij.database' && webviewSection =~ /^source/", group: '0_shown@1' },
+    { command: 'unintellij.database.chooseSchemas', when: "webviewId == 'unintellij.database' && webviewSection == 'database'", group: '0_shown@1' },
+    { command: 'unintellij.database.editSources', when: "webviewId == 'unintellij.database' && webviewSection =~ /^source/", group: '3_source@1' },
+    { command: 'unintellij.database.disconnect', when: "webviewId == 'unintellij.database' && webviewSection == 'source connected'", group: '3_source@2' },
+    { command: 'unintellij.database.moveToFolder', when: "webviewId == 'unintellij.database' && webviewSection =~ /^(source|group)/", group: '4_folder@1' },
+    { command: 'unintellij.database.newFolder', when: "webviewId == 'unintellij.database' && webviewSection == 'group'", group: '4_folder@2' },
+    { command: 'unintellij.database.renameFolder', when: "webviewId == 'unintellij.database' && webviewSection == 'group'", group: '4_folder@3' },
+    { command: 'unintellij.database.removeFolder', when: "webviewId == 'unintellij.database' && webviewSection == 'group'", group: '4_folder@4' },
     ...logMenu([
       ['unintellij.git.copyRevision', '1_copy@1'],
       ['unintellij.git.checkoutRevision', '2_branch@1'],
@@ -122,19 +134,6 @@ export const MENUS = {
     { command: 'unintellij.maven.run', when: 'view == unintellij.maven && viewItem == goal', group: '1_run@1' },
     { command: 'unintellij.maven.executeGoal', when: 'view == unintellij.maven && viewItem =~ /^(project|goal)$/', group: '1_run@2' },
     { command: 'unintellij.maven.openPom', when: 'view == unintellij.maven && viewItem == project', group: '2_open@1' },
-    { command: 'unintellij.database.openTable', when: 'view == unintellij.database && viewItem == table', group: '1_open@1' },
-    { command: 'unintellij.database.newConsole', when: 'view == unintellij.database && viewItem =~ /^(source|database|schema)/', group: '1_open@2' },
-    { command: 'unintellij.database.copyName', when: 'view == unintellij.database && viewItem =~ /^(table|schema|dataColumn|key|function|sequence|index)$/', group: '2_copy@1' },
-    { command: 'unintellij.database.chooseDatabases', when: 'view == unintellij.database && viewItem =~ /^source/', group: '0_shown@1' },
-    { command: 'unintellij.database.chooseSchemas', when: 'view == unintellij.database && viewItem == database', group: '0_shown@1' },
-    { command: 'unintellij.database.chooseSchemas', when: 'view == unintellij.database && viewItem == database', group: 'inline@1' },
-    { command: 'unintellij.database.chooseDatabases', when: 'view == unintellij.database && viewItem =~ /^source/', group: 'inline@1' },
-    { command: 'unintellij.database.editSources', when: 'view == unintellij.database && viewItem =~ /^source/', group: '3_source@1' },
-    { command: 'unintellij.database.disconnect', when: 'view == unintellij.database && viewItem == \'source connected\'', group: '3_source@2' },
-    { command: 'unintellij.database.moveToFolder', when: 'view == unintellij.database && viewItem =~ /^(source|group)/', group: '4_folder@1' },
-    { command: 'unintellij.database.newFolder', when: 'view == unintellij.database && viewItem == group', group: '4_folder@2' },
-    { command: 'unintellij.database.renameFolder', when: 'view == unintellij.database && viewItem == group', group: '4_folder@3' },
-    { command: 'unintellij.database.removeFolder', when: 'view == unintellij.database && viewItem == group', group: '4_folder@4' },
     { command: 'unintellij.project.newFile', when: PROJECT_ITEM, group: '1_new@1' },
     { command: 'unintellij.project.newFolder', when: PROJECT_ITEM, group: '1_new@2' },
     { command: 'unintellij.project.cut', when: PROJECT_ITEM, group: '2_clipboard@1' },

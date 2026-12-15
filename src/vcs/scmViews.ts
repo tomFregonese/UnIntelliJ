@@ -4,6 +4,8 @@ import * as vscode from 'vscode';
 const NATIVE_SCM_VIEWS = ['workbench.scm.history', 'workbench.scm'];
 /** False once the user asked to see VS Code's views again. */
 const HIDE_KEY = 'vcs.hideNativeScmViews';
+/** True once UnIntelliJ hid the views: only then does it give them back. */
+const HIDDEN_KEY = 'vcs.nativeScmViewsHidden';
 
 /**
  * Keeps VS Code's Source Control and Graph views hidden so that the Source Control container only
@@ -23,10 +25,13 @@ export class NativeScmViews {
     if (!this.state.get<boolean>(HIDE_KEY, true)) {
       return;
     }
-    const commands = new Set(await vscode.commands.getCommands(false));
-    // VS Code may re-add its Source Control view while Git registers: retry a few times.
+    // From now on the views are UnIntelliJ's to give back (they may already be hidden, from an earlier run).
+    await this.state.update(HIDDEN_KEY, true);
+    // VS Code may re-add its Source Control view while Git registers, and a view's commands exist
+    // only once it is created: look again at each try.
     for (const delay of [300, 1500, 4000]) {
       await new Promise((resolve) => setTimeout(resolve, delay));
+      const commands = new Set(await vscode.commands.getCommands(false));
       for (const view of NATIVE_SCM_VIEWS) {
         if (!commands.has(`${view}.removeView`)) {
           continue;
@@ -40,9 +45,29 @@ export class NativeScmViews {
     }
   }
 
+  /**
+   * Gives the views back, for when UnIntelliJ is uninstalled: VS Code keeps a view hidden in its own
+   * state, which would leave the Source Control container empty.
+   */
+  async restore(): Promise<void> {
+    if (!this.state.get<boolean>(HIDDEN_KEY, false)) {
+      return;
+    }
+    // The toggles act only while the container is shown.
+    await vscode.commands.executeCommand('workbench.view.scm');
+    const commands = new Set(await vscode.commands.getCommands(false));
+    for (const view of NATIVE_SCM_VIEWS) {
+      if (commands.has(`${view}.toggleVisibility`)) {
+        await Promise.resolve(vscode.commands.executeCommand(`${view}.toggleVisibility`)).catch((error) => this.log.warn(`Could not show ${view}: ${String(error)}`));
+      }
+    }
+    await this.state.update(HIDDEN_KEY, false);
+  }
+
   /** Shows VS Code's Source Control views again and stops hiding them. */
   async show(): Promise<void> {
     await this.state.update(HIDE_KEY, false);
+    await this.state.update(HIDDEN_KEY, false);
     await vscode.commands.executeCommand('workbench.view.scm');
     for (const view of NATIVE_SCM_VIEWS) {
       // Only offered while they are hidden: the toggle shows them.

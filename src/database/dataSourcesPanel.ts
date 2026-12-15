@@ -60,7 +60,7 @@ export class DataSourcesPanel implements vscode.Disposable {
         await this.post();
         break;
       case 'save':
-        await this.store.save(message.sources, message.passwords);
+        await this.store.save(message.sources, message.passwords, message.copies);
         if (message.close) {
           this.panel?.dispose();
         }

@@ -1,6 +1,6 @@
 /**
  * Commit tool window UI (webview). IntelliJ behavior: check the files to commit, active changelist
- * checked by default, unversioned files unchecked, Amend, Commit / Commit and Push.
+ * nothing checked until the user checks it, Amend, Commit / Commit and Push.
  */
 import type { AmendTarget, CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from '../vcs/commitProtocol';
 import { setLanguage, t, type Language } from '../i18n/i18n';
@@ -13,7 +13,6 @@ interface Persisted {
   /** The older commit picked in the Amend list; absent: the last commit. */
   amendTarget?: string;
   checked: string[];
-  known: string[];
   collapsed: string[];
 }
 
@@ -29,7 +28,6 @@ let amendTargets: AmendTarget[] = [];
 let busy = false;
 const checked = new Set(saved?.checked ?? []);
 /** Paths already seen, so that the default check state only applies to new changes. */
-const known = new Set(saved?.known ?? []);
 const collapsed = new Set(saved?.collapsed ?? []);
 let selection = new Set<string>();
 /** Where a Shift selection starts. */
@@ -43,7 +41,7 @@ const UNVERSIONED = '__unversioned__';
 const STATUS_TITLES: Record<string, string> = { M: t('Modified'), A: t('Added'), D: t('Deleted'), R: t('Renamed'), U: t('Unversioned'), C: t('Merge conflict') };
 
 function persist(): void {
-  vscode.setState({ message, amend, amendTarget, checked: [...checked], known: [...known], collapsed: [...collapsed] });
+  vscode.setState({ message, amend, amendTarget, checked: [...checked], collapsed: [...collapsed] });
 }
 
 type Child = Node | string | false | null | undefined;
@@ -103,18 +101,10 @@ function applyNewState(next: CommitViewState): void {
   for (const group of groups()) {
     for (const file of group.files) {
       all.add(file.path);
-      if (!known.has(file.path)) {
-        // IntelliJ checks the active changelist's changes and leaves unversioned files unchecked.
-        if (group.active || (!next.changelistsEnabled && group.id !== UNVERSIONED)) {
-          checked.add(file.path);
-        }
-        known.add(file.path);
-      }
     }
   }
-  for (const path of [...known]) {
+  for (const path of [...checked]) {
     if (!all.has(path)) {
-      known.delete(path);
       checked.delete(path);
     }
   }

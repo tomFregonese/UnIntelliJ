@@ -16,7 +16,7 @@ fingers still think in JetBrains shortcuts.
 - **Recent Files**, **Recent Locations**, **File Structure** popups
 - IntelliJ-style **Settings** window (Ctrl+Alt+S / ⌘,)
 - **Maven** tool window: Lifecycle, Plugins, Dependencies, Profiles, Execute Maven Goal, offline / skip tests
-- Optional **Islands+**: rounded islands and title bar widgets (patches VS Code, see below)
+- Optional **Islands+** (off by default, offered once): rounded islands and title bar widgets (patches a VS Code file, see below)
 
 No other extension is required. Java (Red Hat), Debugger for Java and Angular Language Service are used when installed.
 
@@ -37,7 +37,7 @@ Everything applies by itself and goes away with the extension:
   is enabled and disappear when it is disabled or uninstalled. A value you set yourself always wins; the list is in
   **Settings › Editor › General**.
 - **JetBrains Mono** is installed for your account (no admin rights) when it is missing.
-- **Islands+** is applied about 20 seconds after the first start (see below).
+- **Islands+** is offered once (a message with its explanation); it is off until you accept (see below).
 
 If you already chose another theme yourself, UnIntelliJ asks once instead of replacing it.
 
@@ -62,7 +62,7 @@ non-project items (e.g. `node_modules`).
 
 The Commit tool window replaces VS Code's Source Control view (its Changes and Graph views are hidden; run
 *UnIntelliJ: Show VS Code's Source Control Views Again* to get them back). It ignores Git's staging area: **check the files to commit** and press Commit. New changes go to
-the **active changelist**, which is checked by default; other changelists and unversioned files are not. Right-click a
+the **active changelist** and nothing is checked until you check it. Right-click a
 file or changelist for Show Diff, Rollback, Move to Another Changelist, Set Active… Changelists can be turned off in
 Settings › Version Control › Git.
 
@@ -74,7 +74,7 @@ Everything is under **Settings** (`Ctrl+Alt+S`), or `unintellij.*` in VS Code's 
 |---|---|---|
 | `unintellij.appearance.theme` | `islandsDark` | Islands Dark or Light |
 | `unintellij.appearance.syncWithOs` | `false` | Follow the OS light/dark mode with the preferred themes |
-| `unintellij.appearance.islandsPlus.enabled` | `true` | See Islands+ below |
+| `unintellij.appearance.islandsPlus.enabled` | `false` | See Islands+ below |
 | `unintellij.keymap.layout` | `auto` | `auto` (by OS), `windows` or `macos` keymap |
 | `unintellij.keymap.disabledActions` | `[]` | IntelliJ action IDs whose shortcut is disabled |
 | `unintellij.keymap.customShortcuts` | `{}` | Reassigned shortcuts (edited in Settings › Keymap, written to keybindings.json) |
@@ -85,16 +85,19 @@ Everything is under **Settings** (`Ctrl+Alt+S`), or `unintellij.*` in VS Code's 
 
 ## Islands+
 
-VS Code has no API to change the *shape* of its interface. Islands+ (on by default) adds a stylesheet and a small
+VS Code has no API to change the *shape* of its interface. Islands+ (off by default: UnIntelliJ offers it once, and it can be turned on in Settings › Appearance) adds a stylesheet and a small
 script next to VS Code's `workbench.html`, references them from it, and updates the file checksum in `product.json`
-so that VS Code does not report a corrupt installation. You get rounded islands on the window frame, rounded popups,
+so that VS Code does not report a corrupt installation. Windows that were already open, however, still compare the
+file with the checksum they read at start, so **VS Code may say once that its installation "appears to be corrupt"**:
+it is not, VS Code only noticed the change, and restarting it completely clears the notice. You get rounded islands on the window frame, rounded popups,
 IntelliJ fonts, and the project / branch / Run widgets in the title bar.
 
 - It needs **write access to VS Code's installation folder**. The Windows *System* installer (in `Program Files`)
   needs administrator rights: use the *User* installer, or start VS Code once as administrator after enabling it.
 - It is re-applied automatically after VS Code updates (you are asked to reload the window).
 - It switches itself off while UnIntelliJ is disabled (VS Code looks standard again, no restart needed) and is
-  removed from VS Code when UnIntelliJ is uninstalled.
+  removed from VS Code when UnIntelliJ is uninstalled. Uninstalling also gives back VS Code's own Source Control views,
+  which UnIntelliJ hides to show its Commit tool window.
 - Turning the setting off removes the block and restores the original checksum exactly. While it is applied, safety copies
   (`*.unintellij-backup`) sit next to the modified files; they are deleted when it is disabled.
 

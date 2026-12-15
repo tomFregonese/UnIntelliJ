@@ -28,7 +28,6 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.searchEverywhere.text', title: 'Search Everywhere: Text' },
   { command: 'unintellij.searchEverywhere.nextTab', title: 'Search Everywhere: Next Tab', hidden: true },
   { command: 'unintellij.searchEverywhere.previousTab', title: 'Search Everywhere: Previous Tab', hidden: true },
-  { command: 'unintellij.database.speedSearch', title: 'Database: Speed Search', hidden: true },
   // Editing
   { command: 'unintellij.nextMethod', title: 'Next Method' },
   { command: 'unintellij.previousMethod', title: 'Previous Method' },
@@ -54,7 +53,6 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.maven.openPom', title: 'Open pom.xml', hidden: true },
   { command: 'unintellij.maven.click', title: 'Maven Tree Click', hidden: true },
   { command: 'unintellij.vcs.noRepository', title: 'Version Control (No Repository)', hidden: true },
-  { command: 'unintellij.database.click', title: 'Database Tree Click', hidden: true },
   { command: 'unintellij.maven.toggleOffline', title: 'Work Offline', icon: '$(globe)' },
   { command: 'unintellij.maven.toggleOfflineOff', title: 'Work Offline (on: click to go online)', icon: '$(debug-disconnect)', hidden: true },
   { command: 'unintellij.maven.toggleSkipTests', title: 'Skip Tests', icon: '$(beaker)' },

@@ -16,7 +16,7 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
   const h2 = new H2Drivers(context.extensionUri);
   const connections = new Connections(store, h2);
   const panel = new DataSourcesPanel(context.extensionUri, store, connections, h2);
-  const view = new DatabaseView(context.extensionUri, store, connections);
+  const view = new DatabaseView(context.extensionUri, store, connections, context.workspaceState);
   const results = new ResultsView(context.extensionUri, connections);
   const sql = new SqlEditor(context.workspaceState, store, connections, results);
   const replace = async (updated: DataSource): Promise<void> => {
@@ -27,7 +27,12 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
   };
   const failed = (source: DataSource, error: unknown) =>
     void vscode.window.showErrorMessage(t('Cannot connect to {0}: {1}', source.name, error instanceof Error ? error.message : String(error)));
-  const selectedSource = (node?: DbNode) => (node && 'source' in node ? node.source : view.view.selection.find((n): n is Extract<DbNode, { source: unknown }> => 'source' in n)?.source);
+  const selectedSource = (node?: DbNode) => {
+    const chosen = node ?? view.selected;
+    return chosen && 'source' in chosen ? chosen.source : undefined;
+  };
+  // Commands get the node itself, or the context of the clicked row (native context menu).
+  const onNode = (command: string, run: (node?: DbNode) => unknown) => vscode.commands.registerCommand(command, (arg?: unknown) => run(view.resolve(arg)));
   return [
     store,
     connections,
@@ -37,9 +42,9 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
     results,
     sql,
     vscode.commands.registerCommand('unintellij.database.addSource', () => panel.show(undefined, true)),
-    vscode.commands.registerCommand('unintellij.database.editSources', (node?: DbNode) => panel.show(selectedSource(node)?.id)),
+    onNode('unintellij.database.editSources', (node) => panel.show(selectedSource(node)?.id)),
     vscode.commands.registerCommand('unintellij.database.refresh', () => view.refresh()),
-    vscode.commands.registerCommand('unintellij.database.disconnect', async (node?: DbNode) => {
+    onNode('unintellij.database.disconnect', async (node) => {
       const source = selectedSource(node);
       if (source) {
         await connections.disconnect(source.id);
@@ -47,7 +52,7 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
         await Promise.all(store.all.map((s) => connections.disconnect(s.id)));
       }
     }),
-    vscode.commands.registerCommand('unintellij.database.newConsole', async (node?: DbNode) => {
+    onNode('unintellij.database.newConsole', async (node) => {
       const source = selectedSource(node) ?? (store.all.length === 1 ? store.all[0] : undefined);
       if (!source) {
         void vscode.window.showInformationMessage(t('Select a data source in the Database tool window first.'));
@@ -56,7 +61,7 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
       await sql.newConsole(source, node && 'schema' in node ? node.schema : undefined);
     }),
     // IntelliJ: data source › "N of M" databases, database › "N of M" schemas, chosen with checkboxes.
-    vscode.commands.registerCommand('unintellij.database.chooseDatabases', async (node?: DbNode) => {
+    onNode('unintellij.database.chooseDatabases', async (node) => {
       const source = node?.kind === 'source' ? node.source : selectedSource(node) && store.get(selectedSource(node)!.id);
       if (!source) {
         return;
@@ -81,7 +86,7 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
         },
       );
     }),
-    vscode.commands.registerCommand('unintellij.database.chooseSchemas', async (node?: DbNode) => {
+    onNode('unintellij.database.chooseSchemas', async (node) => {
       if (node?.kind !== 'database') {
         return;
       }
@@ -110,23 +115,13 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
         },
       );
     }),
-    vscode.commands.registerCommand('unintellij.database.openTable', async (node?: DbNode) => {
+    onNode('unintellij.database.openTable', async (node) => {
       if (node?.kind === 'table') {
         await results.openTable(node.source, node.schema, node.name, view.icon(node.view ? 'view' : 'table'));
       }
     }),
-    // VS Code trees only report single clicks: two on the same table within 500 ms open it (IntelliJ double-click).
-    vscode.commands.registerCommand('unintellij.database.click', async (node?: DbNode) => {
-      if (node?.kind !== 'table') {
-        return;
-      }
-      if (await view.click(node)) {
-        await vscode.commands.executeCommand('unintellij.database.openTable', node);
-      }
-    }),
-    vscode.commands.registerCommand('unintellij.database.speedSearch', (action: Parameters<DatabaseView['speedSearch']>[0]) => view.speedSearch(action ?? {})),
     // Data source folders (IntelliJ's groups), any depth: also by drag and drop in the tree.
-    vscode.commands.registerCommand('unintellij.database.newFolder', async (node?: DbNode) => {
+    onNode('unintellij.database.newFolder', async (node) => {
       const parent = node?.kind === 'group' ? node.path : [];
       const path = await askFolderName(parent);
       if (!path) {
@@ -141,8 +136,8 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
         await store.save(moveSources(store.all, picked.map((p) => p.id), path), {});
       }
     }),
-    vscode.commands.registerCommand('unintellij.database.moveToFolder', async (node?: DbNode) => {
-      const moved = node ?? view.view.selection[0];
+    onNode('unintellij.database.moveToFolder', async (node) => {
+      const moved = node ?? view.selected;
       if (moved?.kind !== 'group' && moved?.kind !== 'source') {
         return;
       }
@@ -163,7 +158,7 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
         await store.save(sources, {});
       }
     }),
-    vscode.commands.registerCommand('unintellij.database.renameFolder', async (node?: DbNode) => {
+    onNode('unintellij.database.renameFolder', async (node) => {
       if (node?.kind !== 'group') {
         return;
       }
@@ -177,12 +172,12 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
         await store.save(sources, {});
       }
     }),
-    vscode.commands.registerCommand('unintellij.database.removeFolder', async (node?: DbNode) => {
+    onNode('unintellij.database.removeFolder', async (node) => {
       if (node?.kind === 'group') {
         await store.save(removeFolder(store.all, node.path), {});
       }
     }),
-    vscode.commands.registerCommand('unintellij.database.copyName', async (node?: DbNode) => {
+    onNode('unintellij.database.copyName', async (node) => {
       const name = node?.kind === 'table' ? `${quoteIdent(node.schema)}.${quoteIdent(node.name)}` : node?.kind === 'schema' ? quoteIdent(node.schema) : node?.kind === 'leaf' ? node.label : undefined;
       if (name) {
         await vscode.env.clipboard.writeText(name);

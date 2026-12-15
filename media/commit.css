@@ -123,8 +123,15 @@ body {
 .status-R {
   color: var(--vscode-gitDecoration-renamedResourceForeground);
 }
+/* Unversioned files are red in IntelliJ, whatever the VS Code theme says (most themes make them green). */
 .status-U {
   color: var(--vscode-gitDecoration-untrackedResourceForeground);
+}
+.vscode-light .status-U {
+  color: #b23247;
+}
+.vscode-dark .status-U {
+  color: #e88f89;
 }
 .status-C {
   color: var(--vscode-gitDecoration-conflictingResourceForeground);

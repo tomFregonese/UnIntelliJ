@@ -76,6 +76,8 @@ export type FromResultsWebview =
   | { type: 'close'; id: string }
   | { type: 'exportCsv'; id: string }
   | { type: 'copy'; id: string }
+  /** Ctrl+C in the table editor: just the selected cell or rows. */
+  | { type: 'copyText'; text: string }
   | { type: 'rerun'; id: string; pending?: number }
   | { type: 'cancel'; id: string }
   | { type: 'table'; id: string; where: string; orderBy: string; page: number; pending?: number }

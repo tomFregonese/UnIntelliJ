@@ -1,8 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
-import { t } from '../i18n/i18n';
-import { matchRanges, pickMatch, speedSearchMatch, step } from '../search/speedSearch';
+import { language, t } from '../i18n/i18n';
 import { Connections, DataSourceStore } from './connections';
-import { COLOR_VALUES, DataSource, describeSource, inDatabase, shownDatabases, visibleSchemas } from './dataSourceLogic';
+import { DataSource, describeSource, inDatabase, shownDatabases, visibleSchemas } from './dataSourceLogic';
+import { DragItem, FromDatabaseView, ToDatabaseView, TreeRow } from './databaseProtocol';
 import { dialectOf } from './dialect';
 import { folderContent, folderOf, FolderPath, formatFolder, moveFolder, moveSources, sourcesUnder } from './folderLogic';
 
@@ -21,9 +22,6 @@ export type DbNode =
   | { kind: 'error'; message: string };
 
 const FOLDER_LABELS: Record<Folder, string> = { tables: 'tables', views: 'views', functions: 'routines', sequences: 'sequences', keys: 'keys', indexes: 'indexes' };
-
-/** Context key set while a speed search is typed in the Database tool window. */
-export const SPEED_SEARCH_CONTEXT = 'unintellij.database.speedSearch';
 
 /** Stable identity of a node: also its tree item id (columns and routines: under their parent's). */
 function ownKey(node: DbNode, parentKey: string): string {
@@ -47,89 +45,110 @@ function ownKey(node: DbNode, parentKey: string): string {
   }
 }
 
-/** Text shown for a node, which speed search matches. */
-function labelOf(node: DbNode): string | undefined {
-  switch (node.kind) {
-    case 'group':
-      return node.path[node.path.length - 1];
-    case 'source':
-      return node.source.name;
-    case 'database':
-      return node.source.database;
-    case 'schema':
-      return node.schema;
-    case 'folder':
-      return t(FOLDER_LABELS[node.folder]);
-    case 'table':
-      return node.name;
-    case 'leaf':
-      return node.label;
-    default:
-      return undefined;
-  }
-}
-
 /** IntelliJ's Database tool window: folders › data source › database › schema › tables / views / routines / sequences › columns, keys, indexes. */
-/** Drag and drop of data sources and folders inside the Database tool window. */
-const DRAG_MIME = 'application/vnd.code.tree.unintellij.database';
-type Dragged = { folder: FolderPath } | { source: string };
+type Dragged = DragItem;
 
-export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.TreeDragAndDropController<DbNode>, vscode.Disposable {
-  readonly dragMimeTypes = [DRAG_MIME];
-  readonly dropMimeTypes = [DRAG_MIME];
-  private readonly changed = new vscode.EventEmitter<DbNode | undefined>();
-  readonly onDidChangeTreeData = this.changed.event;
-  readonly view: vscode.TreeView<DbNode>;
+const EXPANDED_KEY = 'unintellij.database.expanded';
+const EXPANDABLE: ReadonlySet<DbNode['kind']> = new Set(['group', 'source', 'database', 'schema', 'folder', 'table']);
+
+/**
+ * The tree is a webview, not a native tree: VS Code gives extension trees no search box of their
+ * own (a typed search could only be shown as a line of text), and IntelliJ's speed search is typed
+ * into a box at the top left.
+ */
+export class DatabaseView implements vscode.WebviewViewProvider, vscode.Disposable {
+  static readonly viewId = 'unintellij.database';
+  private view: vscode.WebviewView | undefined;
   private readonly disposables: vscode.Disposable[] = [];
-  /** Children loaded per parent key ('' for the data sources), until the next refresh. */
+  /** Children loaded per parent key ('' for the data sources). */
   private readonly cache = new Map<string, DbNode[]>();
-  private readonly meta = new WeakMap<DbNode, { key: string; parent?: DbNode }>();
-  private readonly expanded = new Set<string>();
-  /** Speed search: typed text and the matched letters of each visible node. */
-  private query = '';
-  private readonly highlights = new Map<string, number[]>();
-  /** Selection made by speed search itself (any other selection change ends the search). */
-  private searchSelection: string | undefined;
-  private lastClick: { key: string; time: number } | undefined;
-  private doubleClick: { key: string; time: number } | undefined;
-  private lastToggle: { key: string; time: number; expanded: boolean } | undefined;
+  private readonly nodes = new Map<string, DbNode>();
+  private readonly keys = new WeakMap<DbNode, string>();
+  private readonly expanded: Set<string>;
+  private readonly loading = new Set<string>();
+  private readonly inflight = new Map<string, Promise<void>>();
+  private selectedKey: string | undefined;
+  /** Bumped by each refresh: loads of older generations are dropped. */
+  private generation = 0;
 
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly store: DataSourceStore,
     private readonly connections: Connections,
+    private readonly state: vscode.Memento,
   ) {
-    this.view = vscode.window.createTreeView('unintellij.database', { treeDataProvider: this, dragAndDropController: this, showCollapseAll: true, canSelectMany: false });
+    this.expanded = new Set(state.get<string[]>(EXPANDED_KEY, []));
     this.disposables.push(
-      this.view,
-      this.changed,
+      vscode.window.registerWebviewViewProvider(DatabaseView.viewId, this, { webviewOptions: { retainContextWhenHidden: true } }),
       store.onDidChange(() => this.refresh()),
       connections.onDidChangeState(() => this.refresh()),
-      this.view.onDidExpandElement((e) => this.toggled(e.element, true)),
-      this.view.onDidCollapseElement((e) => this.toggled(e.element, false)),
-      this.view.onDidChangeSelection((e) => {
-        if (this.query && (e.selection.length !== 1 || this.keyOf(e.selection[0]) !== this.searchSelection)) {
-          this.clearSearch();
-        }
-      }),
-      this.view.onDidChangeVisibility((e) => !e.visible && this.clearSearch()),
     );
   }
 
-  /** Folders and data sources can be dragged (tables and the rest stay put). */
-  handleDrag(nodes: readonly DbNode[], data: vscode.DataTransfer): void {
-    const dragged = nodes.flatMap((n): Dragged[] => (n.kind === 'group' ? [{ folder: n.path }] : n.kind === 'source' ? [{ source: n.source.id }] : []));
-    if (dragged.length > 0) {
-      data.set(DRAG_MIME, new vscode.DataTransferItem(dragged));
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.view = view;
+    const roots = ['dist', 'media', 'icons'].map((d) => vscode.Uri.joinPath(this.extensionUri, d));
+    view.webview.options = { enableScripts: true, localResourceRoots: roots };
+    view.webview.html = this.html(view.webview);
+    view.webview.onDidReceiveMessage((m: FromDatabaseView) => void this.onMessage(m));
+    view.onDidDispose(() => (this.view = undefined));
+  }
+
+  private async onMessage(message: FromDatabaseView): Promise<void> {
+    switch (message.type) {
+      case 'ready':
+        this.refresh();
+        break;
+      case 'select':
+        this.selectedKey = message.key;
+        break;
+      case 'toggle':
+        await this.toggle(message.key);
+        break;
+      case 'open': {
+        const node = this.nodes.get(message.key);
+        if (node?.kind === 'table') {
+          await vscode.commands.executeCommand('unintellij.database.openTable', node);
+        }
+        break;
+      }
+      case 'action': {
+        const node = this.nodes.get(message.key);
+        if (node) {
+          await vscode.commands.executeCommand(`unintellij.database.${message.action}`, node);
+        }
+        break;
+      }
+      case 'drop':
+        await this.drop(message.target, message.items);
+        break;
     }
   }
 
+  /** The node a command was given: the node itself, or the context of a row's menu (`key`). */
+  resolve(arg: unknown): DbNode | undefined {
+    if (arg && typeof arg === 'object') {
+      if ('kind' in arg) {
+        return arg as DbNode;
+      }
+      if ('key' in arg && typeof arg.key === 'string') {
+        return this.nodes.get(arg.key);
+      }
+    }
+    return undefined;
+  }
+
+  /** The node selected in the tree. */
+  get selected(): DbNode | undefined {
+    return this.selectedKey ? this.nodes.get(this.selectedKey) : undefined;
+  }
+
   /** Dropped on a folder: into it; on a data source (or anything under it): into its folder; on empty space: to the top. */
-  async handleDrop(target: DbNode | undefined, data: vscode.DataTransfer): Promise<void> {
-    const dragged = data.get(DRAG_MIME)?.value as Dragged[] | undefined;
+  private async drop(targetKey: string | undefined, dragged: readonly Dragged[]): Promise<void> {
+    const target = targetKey ? this.nodes.get(targetKey) : undefined;
     const owner = target && 'source' in target ? this.store.get(target.source.id) : undefined;
     const destination = !target ? [] : target.kind === 'group' ? target.path : owner ? folderOf(owner) : undefined;
-    if (!dragged || !destination) {
+    if (!destination) {
       return;
     }
     const before = this.store.all;
@@ -142,134 +161,87 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Tre
     }
   }
 
-  /** Reloads everything from the databases. */
+  /** Reloads everything shown from the databases (the old rows stay until the new ones arrive). */
   refresh(): void {
-    this.cache.clear();
-    this.changed.fire(undefined);
+    const generation = ++this.generation;
+    this.inflight.clear();
+    void this.loadTree(undefined, '', generation, true);
   }
 
   private keyOf(node: DbNode): string {
-    return this.meta.get(node)?.key ?? ownKey(node, '');
+    return this.keys.get(node) ?? ownKey(node, '');
   }
 
-  getParent(node: DbNode): DbNode | undefined {
-    return this.meta.get(node)?.parent;
+  private async toggle(key: string): Promise<void> {
+    const node = this.nodes.get(key);
+    if (!node) {
+      return;
+    }
+    if (this.expanded.delete(key)) {
+      this.post();
+    } else {
+      this.expanded.add(key);
+      // A failed read is tried again.
+      if (this.cache.get(key)?.[0]?.kind === 'error') {
+        this.cache.delete(key);
+      }
+      await this.loadTree(node, key, this.generation, false);
+    }
+    await this.state.update(EXPANDED_KEY, [...this.expanded]);
   }
 
-  /** Label with the letters matched by speed search highlighted. */
-  private label(node: DbNode, text: string): string | vscode.TreeItemLabel {
-    const positions = this.highlights.get(this.keyOf(node));
-    return positions ? { label: text, highlights: matchRanges(positions) } : text;
+  /** Loads the children of a node (when missing, or `force`), then those of its expanded children. */
+  private async loadTree(node: DbNode | undefined, key: string, generation: number, force: boolean): Promise<void> {
+    if (force || !this.cache.has(key)) {
+      const running = this.inflight.get(key) ?? this.fetch(node, key).finally(() => this.inflight.delete(key));
+      this.inflight.set(key, running);
+      if (!this.cache.has(key)) {
+        this.loading.add(key);
+        this.post();
+      }
+      await running;
+      this.loading.delete(key);
+      if (generation !== this.generation) {
+        return;
+      }
+    }
+    this.post();
+    await Promise.all(
+      (this.cache.get(key) ?? [])
+        .filter((child) => EXPANDABLE.has(child.kind) && this.expanded.has(this.keyOf(child)))
+        .map((child) => this.loadTree(child, this.keyOf(child), generation, force)),
+    );
   }
 
-  /** Nodes shown in the tree, top to bottom (children of expanded nodes only). */
-  private visibleNodes(): DbNode[] {
-    const nodes: DbNode[] = [];
-    const walk = (parentKey: string) => {
+  private async fetch(node: DbNode | undefined, parentKey: string): Promise<void> {
+    let children: DbNode[];
+    try {
+      children = node ? await this.children(node) : this.folderNodes([]);
+    } catch (error) {
+      children = [{ kind: 'error', message: error instanceof Error ? error.message : String(error) }];
+    }
+    for (const child of children) {
+      const key = ownKey(child, parentKey);
+      this.keys.set(child, key);
+      this.nodes.set(key, child);
+    }
+    this.cache.set(parentKey, children);
+  }
+
+  private post(): void {
+    const rows: TreeRow[] = [];
+    const walk = (parentKey: string, depth: number) => {
       for (const child of this.cache.get(parentKey) ?? []) {
-        nodes.push(child);
         const key = this.keyOf(child);
-        if (this.expanded.has(key)) {
-          walk(key);
+        const open = EXPANDABLE.has(child.kind) && this.expanded.has(key);
+        rows.push(this.row(child, key, depth, open));
+        if (open) {
+          walk(key, depth + 1);
         }
       }
     };
-    walk('');
-    return nodes;
-  }
-
-  /** Speed search: `type` adds a character; backspace, next, previous, clear. */
-  async speedSearch(action: { type?: string; action?: 'backspace' | 'next' | 'previous' | 'clear' }): Promise<void> {
-    if (action.type) {
-      this.query += action.type;
-    } else if (action.action === 'backspace') {
-      this.query = this.query.slice(0, -1);
-    } else if (action.action === 'clear' || !this.query) {
-      this.clearSearch();
-      return;
-    }
-    if (!this.query) {
-      this.clearSearch();
-      return;
-    }
-    const nodes = this.visibleNodes();
-    this.highlights.clear();
-    const matches = nodes.map((node) => {
-      const text = labelOf(node);
-      const positions = text === undefined ? undefined : speedSearchMatch(this.query, text);
-      if (positions) {
-        this.highlights.set(this.keyOf(node), positions);
-      }
-      return !!positions;
-    });
-    const selected = this.view.selection[0];
-    const current = selected ? nodes.findIndex((n) => this.keyOf(n) === this.keyOf(selected)) : -1;
-    const index = action.action === 'next' || action.action === 'previous' ? step(matches, current, action.action === 'next' ? 1 : -1) : pickMatch(matches, current);
-    await vscode.commands.executeCommand('setContext', SPEED_SEARCH_CONTEXT, true);
-    this.view.message = index < 0 ? t('Search for: {0} (no matches)', this.query) : t('Search for: {0}', this.query);
-    this.changed.fire(undefined);
-    if (index >= 0 && index !== current) {
-      this.searchSelection = this.keyOf(nodes[index]);
-      await this.view.reveal(nodes[index], { select: true, focus: true });
-    }
-  }
-
-  private clearSearch(): void {
-    if (!this.query && this.highlights.size === 0) {
-      return;
-    }
-    this.query = '';
-    this.searchSelection = undefined;
-    this.highlights.clear();
-    this.view.message = undefined;
-    void vscode.commands.executeCommand('setContext', SPEED_SEARCH_CONTEXT, false);
-    this.changed.fire(undefined);
-  }
-
-  /**
-   * A click on a table: true on the second click of a double-click (open the table). VS Code also
-   * expands or collapses a node on double-click: that is undone, only the arrow does it (IntelliJ).
-   */
-  async click(node: DbNode): Promise<boolean> {
-    const key = this.keyOf(node);
-    const now = Date.now();
-    if (this.lastClick?.key !== key || now - this.lastClick.time >= 500) {
-      this.lastClick = { key, time: now };
-      return false;
-    }
-    this.lastClick = undefined;
-    this.doubleClick = { key, time: now };
-    // The expansion may be reported just before or just after the click.
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    await this.undoToggle(key);
-    return true;
-  }
-
-  private toggled(node: DbNode, expanded: boolean): void {
-    const key = this.keyOf(node);
-    if (expanded) {
-      this.expanded.add(key);
-    } else {
-      this.expanded.delete(key);
-    }
-    if (node.kind !== 'table') {
-      return;
-    }
-    this.lastToggle = { key, time: Date.now(), expanded };
-    if (this.doubleClick?.key === key && Date.now() - this.doubleClick.time < 500) {
-      void this.undoToggle(key);
-    }
-  }
-
-  private async undoToggle(key: string): Promise<void> {
-    const toggle = this.lastToggle;
-    if (!toggle || toggle.key !== key || Date.now() - toggle.time > 700) {
-      return;
-    }
-    this.lastToggle = undefined;
-    this.doubleClick = undefined;
-    // The double-clicked table has the focus in the tree.
-    await vscode.commands.executeCommand(toggle.expanded ? 'list.collapse' : 'list.expand');
+    walk('', 0);
+    void this.view?.webview.postMessage({ type: 'rows', rows, empty: this.cache.has('') ? t('No data sources. Add one with + above.') : undefined } satisfies ToDatabaseView);
   }
 
   icon(name: string): { light: vscode.Uri; dark: vscode.Uri } {
@@ -277,104 +249,61 @@ export class DatabaseView implements vscode.TreeDataProvider<DbNode>, vscode.Tre
     return { light: file('light'), dark: file('dark') };
   }
 
-  getTreeItem(node: DbNode): vscode.TreeItem {
-    const collapsed = vscode.TreeItemCollapsibleState.Collapsed;
+  private row(node: DbNode, key: string, depth: number, expanded: boolean): TreeRow {
+    const base = { key, depth, expandable: EXPANDABLE.has(node.kind), expanded, loading: expanded && this.loading.has(key) };
     switch (node.kind) {
       case 'group': {
-        const name = node.path[node.path.length - 1];
-        const item = new vscode.TreeItem(this.label(node, name), collapsed);
         const count = sourcesUnder(this.store.all, node.path).length;
-        item.description = count === 1 ? t('1 data source') : t('{0} data sources', count);
-        item.iconPath = vscode.ThemeIcon.Folder;
-        item.tooltip = formatFolder(node.path);
-        item.contextValue = 'group';
-        item.id = ownKey(node, '');
-        return item;
+        return { ...base, label: node.path[node.path.length - 1], description: count === 1 ? t('1 data source') : t('{0} data sources', count), icon: 'folder', tooltip: formatFolder(node.path), section: 'group', drag: { folder: node.path }, dropTarget: true };
       }
       case 'source': {
-        const item = new vscode.TreeItem(this.label(node, node.source.name), collapsed);
-        item.description = describeSource(node.source) + (node.source.readOnly ? ` · ${t('read-only')}` : '');
-        item.iconPath = this.icon('database');
-        item.contextValue = this.connections.isConnected(node.source.id) ? 'source connected' : 'source';
-        item.tooltip = new vscode.MarkdownString(`**${node.source.name}**  \n${describeSource(node.source)}${node.source.color !== 'none' ? `  \n<span style="color:${COLOR_VALUES[node.source.color]}">■</span> ${t(node.source.color)}` : ''}`);
-        item.tooltip.supportHtml = true;
-        item.id = `source:${node.source.id}`;
-        return item;
+        const color = node.source.color !== 'none' ? `\n■ ${t(node.source.color)}` : '';
+        return {
+          ...base,
+          label: node.source.name,
+          description: describeSource(node.source) + (node.source.readOnly ? ` · ${t('read-only')}` : ''),
+          icon: 'database',
+          tooltip: `${node.source.name}\n${describeSource(node.source)}${color}`,
+          section: this.connections.isConnected(node.source.id) ? 'source connected' : 'source',
+          drag: { source: node.source.id },
+          dropTarget: true,
+          action: 'chooseDatabases',
+        };
       }
       case 'database': {
-        const item = new vscode.TreeItem(this.label(node, node.source.database), collapsed);
-        item.iconPath = this.icon('database');
         const filter = visibleSchemas(node.source);
-        item.description = filter ? (filter.length === 1 ? t('1 schema') : t('{0} schemas', filter.length)) : undefined;
-        item.tooltip = t('Right-click › Choose Schemas… to pick the schemas shown');
-        item.contextValue = 'database';
-        item.id = `database:${node.source.id}:${node.source.database}`;
-        return item;
+        return { ...base, label: node.source.database, description: filter ? (filter.length === 1 ? t('1 schema') : t('{0} schemas', filter.length)) : undefined, icon: 'database', tooltip: t('Right-click › Choose Schemas… to pick the schemas shown'), section: 'database', action: 'chooseSchemas' };
       }
-      case 'schema': {
-        const item = new vscode.TreeItem(this.label(node, node.schema), collapsed);
-        item.iconPath = this.icon('dataSchema');
-        item.contextValue = 'schema';
-        item.id = `schema:${node.source.id}:${node.source.database}:${node.schema}`;
-        return item;
-      }
-      case 'folder': {
-        const item = new vscode.TreeItem(this.label(node, t(FOLDER_LABELS[node.folder])), collapsed);
-        item.iconPath = this.icon(node.folder === 'functions' ? 'function' : node.folder === 'sequences' ? 'sequence' : node.folder === 'keys' ? 'key' : node.folder === 'indexes' ? 'index' : 'dataTables');
-        item.contextValue = 'folder';
-        item.id = `folder:${node.source.id}:${node.source.database}:${node.schema}:${node.table ?? ''}:${node.folder}`;
-        return item;
-      }
-      case 'table': {
-        const item = new vscode.TreeItem(this.label(node, node.name), collapsed);
-        item.iconPath = this.icon(node.view ? 'view' : 'table');
-        item.contextValue = 'table';
-        // Double-click opens the table data (see unintellij.database.click).
-        item.command = { command: 'unintellij.database.click', title: t('Open Table Data'), arguments: [node] };
-        item.id = `table:${node.source.id}:${node.source.database}:${node.schema}:${node.name}`;
-        return item;
-      }
-      case 'leaf': {
-        const item = new vscode.TreeItem(this.label(node, node.label));
-        item.description = node.description;
-        item.iconPath = this.icon(node.icon);
-        item.tooltip = node.tooltip;
-        item.contextValue = node.icon;
-        return item;
-      }
-      case 'error': {
-        const item = new vscode.TreeItem(node.message);
-        item.iconPath = new vscode.ThemeIcon('error', new vscode.ThemeColor('errorForeground'));
-        return item;
-      }
+      case 'schema':
+        return { ...base, label: node.schema, icon: 'dataSchema', section: 'schema' };
+      case 'folder':
+        return { ...base, label: t(FOLDER_LABELS[node.folder]), icon: node.folder === 'functions' ? 'function' : node.folder === 'sequences' ? 'sequence' : node.folder === 'keys' ? 'key' : node.folder === 'indexes' ? 'index' : 'dataTables', section: 'folder' };
+      case 'table':
+        return { ...base, label: node.name, icon: node.view ? 'view' : 'table', section: 'table' };
+      case 'leaf':
+        return { ...base, label: node.label, description: node.description, icon: node.icon, tooltip: node.tooltip, section: node.icon };
+      case 'error':
+        return { ...base, label: node.message, icon: 'error', error: true };
     }
   }
 
-  async getChildren(node?: DbNode): Promise<DbNode[]> {
-    const parentKey = node ? this.keyOf(node) : '';
-    if (node) {
-      // VS Code only asks for the children of expanded nodes (also those restored at startup).
-      this.expanded.add(parentKey);
-    }
-    const cached = this.cache.get(parentKey);
-    if (cached) {
-      return cached;
-    }
-    let children: DbNode[];
-    let failed = false;
-    try {
-      children = node ? await this.children(node) : this.folderNodes([]);
-    } catch (error) {
-      children = [{ kind: 'error', message: error instanceof Error ? error.message : String(error) }];
-      failed = true;
-    }
-    for (const child of children) {
-      this.meta.set(child, { key: ownKey(child, parentKey), parent: node });
-    }
-    if (!failed) {
-      this.cache.set(parentKey, children);
-    }
-    return children;
+  private html(webview: vscode.Webview): string {
+    const nonce = randomBytes(16).toString('base64');
+    const uri = (...segments: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, ...segments));
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; font-src ${webview.cspSource}; img-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="${uri('media', 'product-icons.css')}">
+<link rel="stylesheet" href="${uri('media', 'database-tree.css')}">
+</head>
+<body data-vscode-context='{"preventDefaultContextMenuItems": true}' data-lang="${language()}" data-media="${uri('media', 'database')}" data-icons="${uri('icons', 'files')}">
+<div id="app"></div>
+<script nonce="${nonce}" src="${uri('dist', 'webview', 'database.js')}"></script>
+</body>
+</html>`;
   }
 
   private async rows(source: DataSource, sql: string, values: unknown[] = []): Promise<unknown[][]> {

@@ -132,7 +132,11 @@ table.grid {
 .grid th {
   position: sticky;
   top: 0;
-  background: var(--vscode-editor-background);
+  /* Above the cells, which are positioned in an editable table: the rows scroll under the header. */
+  z-index: 4;
+  background-color: var(--vscode-editor-background);
+  /* The collapsed borders scroll away with the rows: draw the header's own. */
+  box-shadow: inset 0 -1px 0 var(--vscode-editorIndentGuide-background, var(--vscode-widget-border));
   font-weight: 600;
 }
 
@@ -589,4 +593,59 @@ textarea.cell-editor {
 
 .grid th.speed-matched {
   color: var(--vscode-list-highlightForeground, var(--vscode-foreground));
+}
+
+/* Sort arrow at the right of a column name. */
+.grid th .sort {
+  margin-left: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  color: var(--vscode-icon-foreground);
+  border-radius: 3px;
+}
+
+.grid th:hover .sort,
+.grid th .sort.on {
+  opacity: 0.7;
+}
+
+.grid th .sort:hover {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+/* Completion under the WHERE / ORDER BY boxes. */
+.popup.completion {
+  min-width: 180px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 2px 0;
+  border-radius: 4px;
+}
+
+.completion .option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 8px;
+  font-family: var(--vscode-editor-font-family);
+  cursor: pointer;
+}
+
+.completion .option.active {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.completion .kind {
+  width: 14px;
+  text-align: center;
+  font-size: 0.8em;
+  border-radius: 3px;
+  color: var(--vscode-symbolIcon-fieldForeground, var(--vscode-foreground));
+}
+
+.completion .kind.keyword {
+  color: var(--vscode-symbolIcon-keywordForeground, var(--vscode-foreground));
 }

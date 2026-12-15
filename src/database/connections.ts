@@ -77,7 +77,14 @@ export class DataSourceStore implements vscode.Disposable {
     return this.all.find((s) => s.id === id);
   }
 
-  async save(sources: DataSource[], passwords: Record<string, string | null>): Promise<void> {
+  async save(sources: DataSource[], passwords: Record<string, string | null>, copies: Record<string, string> = {}): Promise<void> {
+    // A duplicated source takes the stored password of the original (before it is deleted, if it was).
+    for (const [id, from] of Object.entries(copies)) {
+      const password = passwords[id] === undefined && sources.some((s) => s.id === id) ? await this.secrets.get(SECRET_PREFIX + from) : undefined;
+      if (password !== undefined) {
+        await this.secrets.store(SECRET_PREFIX + id, password);
+      }
+    }
     const removed = this.all.filter((s) => !sources.some((n) => n.id === s.id));
     for (const source of removed) {
       await this.secrets.delete(SECRET_PREFIX + source.id);

@@ -107,7 +107,8 @@
 /* Pushed against VS Code's buttons on the right (they lose their own auto margin). */
 .unintellij-titlebar-widgets.right {
   margin-left: auto;
-  margin-right: 8px;
+  /* A little away from VS Code's own buttons, so the run widgets are not mistaken for them. */
+  margin-right: 22px;
 }
 
 .unintellij-titlebar-widgets.right ~ .update-toolbar-container,

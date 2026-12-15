@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AppearanceSettings,
   appearanceUpdatesFor,
+  lookToReplace,
   themeIdFromLabel,
   vsCodeUpdatesFor,
   VsCodeThemeSettings,
@@ -122,5 +123,20 @@ describe('overlayOn', () => {
       onSelection.forEach((v, i) => expect(Math.abs(v - sel[i])).toBeLessThan(40));
     }
     expect(overlayOn('#FFFFFF', '#FFFFFF')).toBe('#00000000');
+  });
+});
+
+describe('lookToReplace', () => {
+  it('keeps what the user set that is not UnIntelliJ\'s look', () => {
+    expect(lookToReplace({ colorTheme: 'Dark Modern', iconTheme: 'vs-seti', productIconTheme: 'Default' })).toEqual({
+      colorTheme: 'Dark Modern',
+      iconTheme: 'vs-seti',
+      productIconTheme: 'Default',
+    });
+  });
+
+  it('ignores what is already UnIntelliJ\'s or unset', () => {
+    expect(lookToReplace({ colorTheme: 'Islands Light', iconTheme: 'unintellij-file-icons' })).toEqual({});
+    expect(lookToReplace({})).toEqual({});
   });
 });

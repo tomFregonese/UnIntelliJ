@@ -35,9 +35,9 @@ describe('Commit tool window webview', () => {
     await deliver({ type: 'state', state });
   });
 
-  it('checks the active changelist by default, not other changelists or unversioned files', () => {
-    expect(isChecked('a.ts')).toBe(true);
-    expect(isChecked('b.ts')).toBe(true);
+  it('checks nothing by itself: added and modified files wait for the user', () => {
+    expect(isChecked('a.ts')).toBe(false);
+    expect(isChecked('b.ts')).toBe(false);
     expect(isChecked('c.ts')).toBe(false);
     expect(isChecked('new.ts')).toBe(false);
     expect(row('a.ts').querySelector('.name')!.className).toContain('status-M');
@@ -62,6 +62,7 @@ describe('Commit tool window webview', () => {
   });
 
   it('commits the checked files with the message', async () => {
+    [...document.querySelectorAll<HTMLElement>('.row.group')][0].querySelector<HTMLInputElement>('input')!.click();
     const message = document.querySelector<HTMLTextAreaElement>('#message')!;
     message.value = 'Add login';
     message.dispatchEvent(new Event('input'));
@@ -112,10 +113,15 @@ describe('Commit tool window webview', () => {
     expect(document.querySelector('.amend-target')).toBeNull();
   });
 
-  it('keeps decisions for known files when the state refreshes', async () => {
-    await deliver({ type: 'state', state: { ...state, lists: [{ ...state.lists[0], files: [file('a.ts', 'M')] }, state.lists[1]] } });
+  it('keeps decisions for known files when the state refreshes, and does not check new ones', async () => {
+    await deliver({ type: 'state', state });
+    if (!isChecked('a.ts')) {
+      [...document.querySelectorAll<HTMLElement>('.row.group')][0].querySelector<HTMLInputElement>('input')!.click();
+    }
+    await deliver({ type: 'state', state: { ...state, lists: [{ ...state.lists[0], files: [file('a.ts', 'M', 'zz'), file('fresh.ts', 'A')] }, state.lists[1]] } });
     expect(isChecked('a.ts')).toBe(true);
     expect(isChecked('c.ts')).toBe(true);
+    expect(isChecked('fresh.ts')).toBe(false);
   });
 
   it('selects all the changes of a changelist when its header is clicked, for Rollback', async () => {

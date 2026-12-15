@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.1
+
+- Activating UnIntelliJ gives the whole IntelliJ look by itself: Islands theme, New UI file and product icons. A theme or icon theme you had chosen yourself is replaced (no more question), remembered, and given back when UnIntelliJ is uninstalled.
+- Branch widget: the three Update / Push / Fetch icons are gone. Click the branch to open the popup with those actions; incoming (↙) and outgoing (↗) commit counts show right after the branch name only when there are some.
+- Islands+: the Project button is the first of the left stripe, as in IntelliJ. Without Islands+, VS Code lists an extension's buttons after its own and gives extensions no way to change that: drag Project to the top once and VS Code remembers it.
+- Islands+: the run configuration widgets in the title bar sit a little further from VS Code's own buttons.
+- Islands+ is off by default. UnIntelliJ offers it once, explaining that it modifies VS Code's `workbench.html` and that VS Code may then say once that its installation "appears to be corrupt" (it is not; a full restart clears the notice). Accept to turn it on, or turn it on later in Settings › Appearance. The same explanation is in the README and the setting's description. Installs that had it applied by the previous default have it removed.
+- Uninstalling UnIntelliJ gives back VS Code's own Source Control views (Source Control, Repositories, Graph), which it had hidden to show its Commit tool window: the Source Control side bar is no longer left empty.
+- Commit tool window: unversioned files are red (IntelliJ's color) in any theme; most VS Code themes made them green.
+- Commit tool window: files are no longer checked by themselves when they are added or modified; check what goes into the commit.
+- Database tool window: it is now a panel of its own, so IntelliJ's speed search is typed into a box at the top left that shows what you type (Backspace edits it, Esc removes it, Up / Down jump between matches). Same tree as before: data source folders and drag and drop, databases and schemas, the right-click menu, double-click or Enter to open a table. Open nodes are remembered per workspace.
+- Database tool window: nested nodes are indented and the expand arrows line up (the indent was lost). Double-click on a table opens its data; on a data source, database, schema or folder (tables, views…) it expands or collapses it; the arrow and the Left / Right keys still work.
+- Data Sources: a duplicated source keeps the stored password of the original (copied inside the keychain, never shown or written to a file). The Password field follows the dark theme.
+- Table editor: clicking a row no longer scrolls the grid back to the top, and the selected row stays selected when a sort or filter moves it (by its primary key, else by all its values).
+- Table editor: the column header has its own background, so the rows no longer show through it while scrolling.
+- Table editor: Delete and Backspace no longer empty the selected cell (they could erase a value after clearing a typed search). Edit the cell (Enter, F2, double-click) to change it; "Set NULL" is in its editor.
+- Table editor: double-click on a cell opens its editor (it did not work: the grid was redrawn between the two clicks). Ctrl+C / ⌘C copies the selected cell, or the selected rows, instead of the whole table.
+- Table editor: the WHERE and ORDER BY boxes suggest column names and keywords while you type (Ctrl+Space forces the list; Enter or Tab accepts, Esc closes). A small arrow at the right of each column name sorts by that column: click for ascending, again for descending, again to remove; Shift adds it to the sort. The ORDER BY box is filled and stays editable.
+
 ## 0.8.0
 
 - Project index, like IntelliJ's: the files of the project and the declarations they contain (classes, interfaces, enums, methods, fields, properties, constants, functions) in Java, Kotlin, TypeScript/JavaScript, C#, Go, Swift and Python. Built in the background when a workspace is first opened ("Indexing…" in the status bar), in a separate thread so typing never waits; saved in VS Code's storage for the workspace (never in the workspace), loaded at once the next time, then checked against the disk so only files changed meanwhile are read again. Created, modified, deleted and moved files and folders update it as they change, and the workspace is checked again when the window gets the focus back. Files excluded from Search Everywhere (build output, node_modules, files.exclude, search.exclude) are not indexed.

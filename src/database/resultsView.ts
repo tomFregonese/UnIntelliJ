@@ -250,6 +250,9 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
           vscode.window.setStatusBarMessage(t('{0} rows copied', state.tab.rows.length), 2000);
         }
         break;
+      case 'copyText':
+        await vscode.env.clipboard.writeText(message.text);
+        break;
       case 'rerun':
         if (state && (await this.discardPending(message.pending))) {
           await this.execute(state).catch(() => undefined);

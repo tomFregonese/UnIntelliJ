@@ -5,6 +5,7 @@
 import type { FromResultsWebview, ResultsModel, ResultTab, ToResultsWebview } from '../database/resultsProtocol';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 import { h } from './results/dom';
+import { renderTableFilters } from './results/filterBar';
 import { afterRender, grid, onKey, pendingBar, pendingCount, toolbarItems } from './results/tableEditor';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
@@ -14,6 +15,7 @@ const vscode = acquireVsCodeApi();
 
 let model: ResultsModel = { tabs: [] };
 let active: string | undefined;
+let lastShown: string | undefined;
 
 const tool = (icon: string, title: string, onClick: () => void, disabled = false): HTMLElement =>
   h('button', { className: 'tool', title, disabled, onClick }, h('span', { className: `icon icon-${icon}` }));
@@ -31,25 +33,6 @@ function status(tab: ResultTab): string {
   }
   const shown = tab.truncated ? t('first {0} rows', tab.rows.length) : t('{0} rows', tab.rows.length);
   return t('{0} retrieved in {1}', shown, time);
-}
-
-function renderTableFilters(tab: ResultTab): HTMLElement {
-  const table = tab.table!;
-  const where = h('input', { type: 'text', className: 'filter', value: table.where, placeholder: 'WHERE' });
-  const orderBy = h('input', { type: 'text', className: 'filter', value: table.orderBy, placeholder: 'ORDER BY' });
-  const apply = (page: number) => vscode.postMessage({ type: 'table', id: tab.id, where: where.value, orderBy: orderBy.value, page, pending: pendingCount(tab) });
-  for (const input of [where, orderBy]) {
-    input.addEventListener('keydown', (e) => e.key === 'Enter' && apply(0));
-  }
-  return h(
-    'div',
-    { className: 'filters' },
-    where,
-    orderBy,
-    tool('arrow-left', t('Previous Page'), () => apply(table.page - 1), table.page === 0),
-    h('span', { className: 'muted' }, t('Page {0}', table.page + 1)),
-    tool('arrow-right', t('Next Page'), () => apply(table.page + 1), !tab.truncated),
-  );
 }
 
 const post = (message: FromResultsWebview): void => vscode.postMessage(message);
@@ -91,7 +74,7 @@ function render(): void {
   );
   const body: HTMLElement[] = [];
   if (tab.table) {
-    body.push(renderTableFilters(tab));
+    body.push(renderTableFilters(tab, post, pendingCount, tool));
   }
   if (tab.error) {
     body.push(h('pre', { className: 'error' }, tab.error));
@@ -118,7 +101,17 @@ function render(): void {
   if (tab.notices.length > 0) {
     body.push(h('pre', { className: 'notices' }, tab.notices.join('\n')));
   }
+  // The same rows (not another tab, a reload or a page): the grid stays where it was scrolled.
+  const shown = `${tab.id}:${tab.edit?.version}:${tab.table?.page}:${tab.rows.length}`;
+  const scrolled = shown === lastShown ? document.querySelector('.grid-wrap') : null;
+  lastShown = shown;
+  const { scrollTop, scrollLeft } = scrolled ?? { scrollTop: 0, scrollLeft: 0 };
   app.replaceChildren(...(model.single ? [] : [tabs]), toolbar, ...body);
+  const wrap = document.querySelector('.grid-wrap');
+  if (wrap && scrolled) {
+    wrap.scrollTop = scrollTop;
+    wrap.scrollLeft = scrollLeft;
+  }
   if (tab.edit) {
     afterRender(tab, render);
   }

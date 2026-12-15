@@ -63,6 +63,33 @@
     });
   }
 
+  /**
+   * IntelliJ's Project tool window is the first button of the left stripe. VS Code always lists an
+   * extension's activity bar button after its own: give Project's the first place.
+   */
+  function projectFirst() {
+    var bar = document.querySelector('.part.activitybar');
+    var items = document.querySelectorAll('.part.activitybar .action-item');
+    // Only the vertical stripe: the buttons are stacked blocks, which a flex column can reorder.
+    if (!bar || !items.length || bar.offsetHeight <= bar.offsetWidth) {
+      return;
+    }
+    Array.prototype.forEach.call(items, function (item) {
+      var list = item.parentElement;
+      if (list && list.closest('.composite-bar') && list.style.display !== 'flex') {
+        list.style.display = 'flex';
+        list.style.flexDirection = 'column';
+      }
+      var labelled = item.matches('[aria-label]') ? item : item.querySelector('[aria-label]');
+      var label = (labelled && labelled.getAttribute('aria-label')) || '';
+      var first = /^(Project|Projet)(\s|$|\()/.test(label);
+      var order = first ? '-1' : '';
+      if (item.style.order !== order) {
+        item.style.order = order;
+      }
+    });
+  }
+
   /** IntelliJ colors the branch widget counts: blue ↙ incoming, green ↗ outgoing. */
   function colorCounts() {
     var item = findItem('unintellij.branch.name');
@@ -521,6 +548,7 @@
     place(LEFT, 'left');
     place(RIGHT, 'right');
     colorCounts();
+    projectFirst();
     watchQuickInput();
     connectBridge();
     sendTheme();

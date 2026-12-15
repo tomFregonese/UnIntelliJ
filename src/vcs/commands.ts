@@ -13,6 +13,8 @@ export interface Vcs {
   commitView: CommitView;
   gitLog: GitLogView;
   disposables: vscode.Disposable[];
+  /** Gives VS Code's Source Control views back (UnIntelliJ is being uninstalled). */
+  restoreNativeViews(): Promise<void>;
 }
 
 /** Commit tool window, branches popup, Push dialog, Update Project, VCS Operations popup. */
@@ -26,6 +28,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
     service,
     commitView,
     gitLog,
+    restoreNativeViews: () => nativeScmViews.restore(),
     disposables: [
       gitLog,
       new Conflicts(service, log),

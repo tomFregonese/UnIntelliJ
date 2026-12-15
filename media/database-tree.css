@@ -1,0 +1,162 @@
+/* IntelliJ Database tool window, colored by the active VS Code theme. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  background: transparent;
+}
+
+#app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.tree {
+  flex: 1;
+  overflow: auto;
+  outline: none;
+  padding: 2px 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding-right: 8px;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+.row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.row.selected {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  color: var(--vscode-list-inactiveSelectionForeground);
+}
+
+.tree:focus .row.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.row.drop {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.twisty {
+  width: 16px;
+  flex: none;
+  text-align: center;
+  color: var(--vscode-icon-foreground);
+}
+
+.node-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.error-mark {
+  display: inline-block;
+  width: 16px;
+  flex: none;
+  text-align: center;
+  font-weight: bold;
+  color: var(--vscode-errorForeground);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row.error .label {
+  color: var(--vscode-errorForeground);
+}
+
+.description,
+.muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--vscode-descriptionForeground);
+  margin-left: 4px;
+}
+
+.row.selected .description {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.row-action {
+  margin-left: auto;
+  flex: none;
+  padding: 2px;
+  border-radius: 4px;
+  font-size: 14px;
+  opacity: 0;
+  color: var(--vscode-icon-foreground);
+  cursor: pointer;
+}
+
+.row:hover .row-action {
+  opacity: 0.8;
+}
+
+.row-action:hover {
+  opacity: 1;
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.empty {
+  padding: 8px 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+/* IntelliJ's speed search: the typed text in a box at the top left of the window. */
+.search {
+  position: absolute;
+  z-index: 5;
+  top: 2px;
+  left: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  white-space: pre;
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+
+.search .icon {
+  font-size: 14px;
+  color: var(--vscode-icon-foreground);
+}
+
+.search.no-match {
+  color: var(--vscode-errorForeground);
+  border-color: var(--vscode-inputValidation-errorBorder, var(--vscode-errorForeground));
+}
+
+mark.speed-match {
+  color: inherit;
+  background: var(--vscode-editor-findMatchHighlightBackground, rgba(234, 92, 0, 0.33));
+  border-radius: 2px;
+}

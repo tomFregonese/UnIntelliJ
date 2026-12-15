@@ -4,11 +4,13 @@
  * added and deleted rows are highlighted — until Submit writes them in one transaction.
  */
 import { DateKind } from '../../database/dateValue';
+import { sortOf } from '../../database/filterLogic';
 import type { EditColumn, FromResultsWebview, ResultTab, RowChange } from '../../database/resultsProtocol';
 import { t } from '../../i18n/i18n';
 import { matchRanges, pickMatch, speedSearchMatch, step } from '../../search/speedSearch';
 import { mountDateEditor, MountedEditor } from './datePicker';
 import { h } from './dom';
+import { sortByColumn } from './filterBar';
 import { isolate, keepFocus, place } from './popup';
 
 type Post = (message: FromResultsWebview) => void;
@@ -79,10 +81,30 @@ function searchColumns(tab: ResultTab, query: string, direction?: 1 | -1): void 
   }
 }
 
+/** Rows of each tab as last drawn, to find the selected row again after a reload (sort, filter). */
+const drawnRows = new Map<string, (string | null)[][]>();
+
+/** After a reload the cursor stays on the same row (its key, else all its values), wherever it moved to. */
+function followCursor(tab: ResultTab): void {
+  const old = drawnRows.get(tab.id);
+  if (!cursor || cursor.tab !== tab.id || !old || cursor.row >= old.length) {
+    return;
+  }
+  const keys = tab.columns.flatMap((_, c) => (tab.edit?.columns[c]?.key ? [c] : []));
+  const columns = keys.length > 0 ? keys : tab.columns.map((_, c) => c);
+  const identity = (row: (string | null)[]) => JSON.stringify(columns.map((c) => row[c]));
+  const target = identity(old[cursor.row]);
+  const found = tab.rows.findIndex((row) => identity(row) === target);
+  cursor = { ...cursor, row: found >= 0 ? found : Math.max(0, Math.min(cursor.row, tab.rows.length - 1)) };
+}
+
 function pending(tab: ResultTab): Pending {
   const version = tab.edit?.version ?? 0;
   let p = pendings.get(tab.id);
   if (!p || p.version !== version) {
+    if (p) {
+      followCursor(tab);
+    }
     p = new Pending(version);
     pendings.set(tab.id, p);
     selectedRows = new Set();
@@ -199,9 +221,22 @@ function submit(tab: ResultTab, post: Post): void {
   }
 }
 
+/** The little arrow at the right of a column name: click sorts by the column (Shift adds it to the sort). */
+function sortButton(tab: ResultTab, column: string): HTMLElement {
+  const direction = sortOf(tab.table?.orderBy ?? '', column);
+  const label = direction === 'asc' ? t('Sorted ascending: click to sort descending') : direction === 'desc' ? t('Sorted descending: click to remove the sort') : t('Click to sort (Shift: add to the sort)');
+  return h('span', {
+    className: `sort icon icon-arrow-${direction === 'desc' ? 'down' : 'up'}${direction ? ' on' : ''}`,
+    title: label,
+    onMousedown: (e: Event) => e.stopPropagation(),
+    onClick: (e: MouseEvent) => (e.stopPropagation(), sortByColumn(column, e.shiftKey)),
+  });
+}
+
 /** The grid of a table tab: selectable cells, highlighted pending changes. */
 export function grid(tab: ResultTab, startRow: number, rerender: () => void): HTMLElement {
   const p = pending(tab);
+  drawnRows.set(tab.id, tab.rows);
   const columns = tab.columns;
   const rows: HTMLElement[] = [];
   for (let r = 0; r < rowTotal(tab); r++) {
@@ -246,6 +281,7 @@ export function grid(tab: ResultTab, startRow: number, rerender: () => void): HT
             { className: matched ? 'speed-matched' : '', title: column ? `${column.type}${column.nullable ? '' : ' NOT NULL'}${column.hasDefault ? ' DEFAULT' : ''}` : undefined },
             column?.key ? h('span', { className: 'icon icon-symbol-key key' }) : null,
             ...columnTitle(tab, name),
+            tab.table && sortButton(tab, name),
           );
         }),
       ),
@@ -279,13 +315,13 @@ export function grid(tab: ResultTab, startRow: number, rerender: () => void): HT
       }
       e.preventDefault();
       wrap.focus();
+      if (e.detail >= 2 && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+        // The second press of a double-click: the grid was redrawn by the first one, so the
+        // browser's own dblclick never reaches the new cell.
+        startEdit(tab, cursor.row, cursor.col, rerender);
+        return;
+      }
       rerender();
-    }
-  });
-  wrap.addEventListener('dblclick', (e) => {
-    const target = (e.target as HTMLElement).closest('td');
-    if (target?.dataset.r !== undefined) {
-      startEdit(tab, Number(target.dataset.r), Number(target.dataset.c), rerender);
     }
   });
   return wrap;
@@ -312,6 +348,17 @@ function targetRows(tab: ResultTab): number[] {
     return [...selectedRows].filter((r) => r < rowTotal(tab)).sort((a, b) => a - b);
   }
   return cursor?.tab === tab.id && cursor.row < rowTotal(tab) ? [cursor.row] : [];
+}
+
+/** Ctrl+C: the selected rows (tab-separated), else the selected cell only. */
+function copySelection(tab: ResultTab, post: Post): void {
+  const text = (row: number, col: number): string => display(columnOf(tab, col), cell(tab, row, col).value ?? null);
+  const rows = selectedRows.size > 0 ? targetRows(tab) : undefined;
+  if (rows) {
+    post({ type: 'copyText', text: rows.map((r) => tab.columns.map((_, c) => text(r, c)).join('\t')).join('\n') });
+  } else if (cursor?.tab === tab.id && cursor.row < rowTotal(tab)) {
+    post({ type: 'copyText', text: text(cursor.row, cursor.col) });
+  }
 }
 
 function addRow(tab: ResultTab, rerender: () => void): void {
@@ -623,6 +670,10 @@ export function onKey(e: KeyboardEvent, tab: ResultTab, post: Post, rerender: ()
     }
     return false;
   }
+  if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'c') {
+    copySelection(tab, post);
+    return true;
+  }
   const move = (row: number, col: number) => {
     cursor = { tab: tab.id, row: Math.max(0, Math.min(rowTotal(tab) - 1, row)), col: Math.max(0, Math.min(tab.columns.length - 1, col)) };
     selectedRows = new Set();
@@ -691,14 +742,10 @@ export function onKey(e: KeyboardEvent, tab: ResultTab, post: Post, rerender: ()
       rerender();
       return true;
     case 'Delete':
-    case 'Backspace': {
-      const column = columnOf(tab, col);
-      if (column?.nullable && !column.readOnly && editable(tab) && !pending(tab).deletes.has(row)) {
-        setCell(tab, row, col, null);
-        rerender();
-      }
+    case 'Backspace':
+      // Never empties the cell: a key pressed once too many after typing in the search would erase a value.
+      // To change a value, edit the cell (Enter, F2 or a double-click).
       return true;
-    }
   }
   // Typing searches the columns by name (IntelliJ's speed search); Enter, F2 or a double-click edit.
   if (e.key.length === 1 && e.key !== ' ' && plain) {
