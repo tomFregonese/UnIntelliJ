@@ -308,6 +308,19 @@ function renderPlugins(): HTMLElement {
   return h(
     'div',
     { className: 'custom plugins' },
+    h('h3', {}, t('Extension Packs')),
+    h('p', { className: 'help' }, t('A pack is offered when the project has files it is for, and installs all its extensions at once. Nothing is installed without your click.')),
+    ...model!.packs.map((pack) =>
+      h(
+        'div',
+        { className: 'plugin' },
+        h('div', { className: 'plugin-name' }, pack.name, h('span', { className: `badge ${pack.state === 'installed' ? 'active' : pack.state === 'partial' ? 'installed' : 'missing'}` }, pack.state === 'installed' ? t('Installed') : pack.state === 'partial' ? t('Partly installed') : t('Not installed'))),
+        h('div', { className: 'muted' }, pack.extensions.map((e) => `${e.installed ? '✓' : '·'} ${e.label}`).join('   ')),
+        h('div', {}, pack.description),
+        pack.state !== 'installed' && h('button', { className: 'secondary', onClick: () => vscode.postMessage({ type: 'installPack', id: pack.id }) }, t('Install Pack')),
+      ),
+    ),
+    h('h3', {}, t('Extensions UnIntelliJ can use')),
     h('p', { className: 'help' }, t('UnIntelliJ works without any of these; each one enables more IntelliJ features when installed.')),
     ...model!.integrations.map((i) =>
       h(

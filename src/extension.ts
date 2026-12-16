@@ -23,7 +23,7 @@ import { JavaServer } from './settings/javaServer';
 import type { TabId } from './search/searchEverywhere';
 import { registerSettingsCommands } from './settings/commands';
 import { SetupPrompt } from './settings/setupPrompt';
-import { JavaExtensions, setExtensionsFolder } from './settings/javaExtensions';
+import { ExtensionPacks, setExtensionsFolder } from './settings/packInstaller';
 import { MavenView } from './maven/mavenView';
 import { revertPreset } from './settings/preset';
 import { applyChanges } from './settings/settingsPanel';
@@ -126,13 +126,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     log.warn(`Cannot watch the extensions folder: ${String(error)}`);
   }
   const setup = new SetupPrompt(context, log);
-  const java = new JavaExtensions(context.globalState);
+  const packs = new ExtensionPacks();
   context.subscriptions.push(
     javaServer,
     ...navigation.disposables,
     ...registerEditorCommands(),
     ...registerTodoHighlight(),
-    ...registerSettingsCommands(context, log, setup, java),
+    ...registerSettingsCommands(context, log, setup, packs),
     ...vcs.disposables,
     syncDisabledActions(),
     userKeybindings,
@@ -163,7 +163,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   // Not awaited: the notification stays until the user answers. Skipped in extension tests.
   if (context.extensionMode !== vscode.ExtensionMode.Test) {
     void setup.onStartup();
-    void java.onStartup();
+    void packs.onStartup();
     javaServer.onStartup();
     void offerIntelliJDialogs(context.globalState);
   }

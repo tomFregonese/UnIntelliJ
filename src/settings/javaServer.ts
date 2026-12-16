@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { INTEGRATIONS } from '../integrations';
-import { extensionState, isJavaProject, showDisabled } from './javaExtensions';
+import { extensionState, isJavaProject, showDisabled } from './packInstaller';
 
 /**
  * State of the Java language server (Red Hat). Searching classes and methods and Ctrl+click to

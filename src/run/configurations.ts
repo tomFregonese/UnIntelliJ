@@ -219,7 +219,7 @@ async function startEclipse(configuration: Extract<RunConfiguration, { kind: 'ec
       if (!vscode.extensions.getExtension(INTEGRATIONS.javaDebug.extensionId)) {
         const install = t('Install Java Extensions…');
         if ((await vscode.window.showWarningMessage(t('Running {0} needs the official Java extensions (Red Hat Java and Debugger for Java).', launch.name), install)) === install) {
-          await vscode.commands.executeCommand('unintellij.installJavaExtensions');
+          await vscode.commands.executeCommand('unintellij.installExtensionPack', 'java');
         }
         return undefined;
       }
@@ -285,7 +285,7 @@ async function startBuiltIn(
     const install = t('Install Debugger for Java…');
     void vscode.window
       .showInformationMessage(t('Debugger for Java is not installed: {0} starts with the debug port {1} open, without breakpoints in VS Code. Attach a debugger to localhost:{1}, or install Debugger for Java.', launch.name, DEBUG_PORT), install)
-      .then((answer) => (answer === install ? vscode.commands.executeCommand('unintellij.installJavaExtensions') : undefined));
+      .then((answer) => (answer === install ? vscode.commands.executeCommand('unintellij.installExtensionPack', 'java') : undefined));
   }
   return startJavaApp({
     name: launch.name,

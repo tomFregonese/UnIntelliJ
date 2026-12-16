@@ -23,7 +23,7 @@ const model: SettingsModel = {
     { id: 'SearchEverywhere', name: 'Search Everywhere', category: 'Navigation', windows: 'Double Shift', macos: '⇧⇧' },
     { id: 'ReformatCode', name: 'Reformat Code', category: 'Editing', windows: 'Ctrl+Alt+L', macos: '⌘⌥L' },
   ],
-  integrations: [{ name: 'Language Support for Java by Red Hat', extensionId: 'redhat.java', purpose: 'Java', installed: false, active: false }],
+  packs: [], integrations: [{ name: 'Language Support for Java by Red Hat', extensionId: 'redhat.java', purpose: 'Java', installed: false, active: false }],
   preset: { applied: false, entries: [{ key: 'editor.minimap.enabled', value: false, reason: 'No minimap' }] },
   initialPage: 'appearance',
 };

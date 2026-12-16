@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { language, t } from '../i18n/i18n';
 import { detectIntegrations, IntegrationId } from '../integrations';
+import { PACKS, packStatus } from './extensionPacks';
+import { extensionState } from './packInstaller';
 import { formatKey, KEYMAP } from '../keymap/keymap';
 import { fieldKeys, PAGES } from './pages';
 import { presetApplied, presetState, revertPreset, useIntelliJValue } from './preset';
@@ -56,6 +58,13 @@ export function buildModel(state: vscode.Memento, initialPage = 'appearance'): S
       installed: i.installed,
       active: i.active,
       version: i.version,
+    })),
+    packs: PACKS.map((pack) => ({
+      id: pack.id,
+      name: t(pack.name),
+      description: t(pack.description),
+      state: packStatus(pack, extensionState).state,
+      extensions: pack.extensions.map((e) => ({ label: e.label, installed: extensionState(e.id) !== 'missing' })),
     })),
     preset: { applied: presetApplied(state), entries: presetState() },
     initialPage,
@@ -130,6 +139,10 @@ export class SettingsPanel implements vscode.Disposable {
           break;
         case 'showExtension':
           await vscode.commands.executeCommand('extension.open', message.id);
+          break;
+        case 'installPack':
+          await vscode.commands.executeCommand('unintellij.installExtensionPack', message.id);
+          refresh();
           break;
       }
     } catch (error) {

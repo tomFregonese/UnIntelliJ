@@ -54,6 +54,10 @@ for (const file of ['src/settings/preset.ts', 'src/settings/settingsPanel.ts', '
     if (/[A-Z][a-z]/.test(match[1])) {keys.add(match[1].replace(/\\'/g, "'"));}
   }
 }
+// Pack descriptions are data: texts of the extension packs.
+for (const match of readFileSync(join(root, 'src/settings/extensionPacks.ts'), 'utf8').matchAll(/\b(?:name|description):\s*'((?:[^'\\]|\\.)*)'/g)) {
+  keys.add(match[1]);
+}
 const missing = [...keys].filter((k) => /[A-Za-z]{2}/.test(k) && !(k in FR)).sort();
 if (process.argv.includes('--check')) {
   if (missing.length > 0) {

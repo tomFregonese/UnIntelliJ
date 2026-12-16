@@ -404,13 +404,13 @@
         "category": "%command.category%"
       },
       {
-        "command": "unintellij.installJavaExtensions",
-        "title": "%command.unintellij.installJavaExtensions%",
+        "command": "unintellij.extensionPacks",
+        "title": "%command.unintellij.extensionPacks%",
         "category": "%command.category%"
       },
       {
-        "command": "unintellij.installRecommendedExtensions",
-        "title": "%command.unintellij.installRecommendedExtensions%",
+        "command": "unintellij.installExtensionPack",
+        "title": "%command.unintellij.installExtensionPack%",
         "category": "%command.category%"
       },
       {
@@ -949,6 +949,10 @@
         },
         {
           "command": "unintellij.pdf.find",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.installExtensionPack",
           "when": "false"
         },
         {

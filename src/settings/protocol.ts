@@ -19,6 +19,14 @@ export interface IntegrationRow {
   version?: string;
 }
 
+export interface PackRow {
+  id: string;
+  name: string;
+  description: string;
+  state: 'installed' | 'partial' | 'missing';
+  extensions: { label: string; installed: boolean }[];
+}
+
 export interface SettingsModel {
   pages: Page[];
   /** Current value of every field key, plus `unintellij.keymap.disabledActions`. */
@@ -29,6 +37,7 @@ export interface SettingsModel {
   platform: 'windows' | 'macos';
   keymap: KeymapRow[];
   integrations: IntegrationRow[];
+  packs: PackRow[];
   preset: { applied: boolean; entries: { key: string; value: unknown; reason: string; userValue?: unknown }[] };
   /** Page shown when the window opens (later models keep the current page). */
   initialPage: string;
@@ -40,6 +49,7 @@ export type FromWebview =
   | { type: 'cancel' }
   | { type: 'useIntelliJValue'; key: string }
   | { type: 'revertPreset' }
-  | { type: 'showExtension'; id: string };
+  | { type: 'showExtension'; id: string }
+  | { type: 'installPack'; id: string };
 
 export type ToWebview = { type: 'model'; model: SettingsModel } | { type: 'navigate'; page: string } | { type: 'applied' };
