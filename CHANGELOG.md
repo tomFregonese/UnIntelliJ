@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
+- UnIntelliJ is published on the Visual Studio Marketplace: every release is published there by the Release workflow, and VS Code updates it by itself.
 - Extension packs: the recommended extensions are grouped in packs, Java, Web and C# / .NET. When the project has files a pack is for, UnIntelliJ offers to install the whole pack with one click (the checkbox list and "Don't Ask Again" are gone: *Not Now* asks again at the next start, and a project without Java files never offers the Java pack). *UnIntelliJ: Extension Packs…* and Settings › Plugins list every pack and install it on demand. The C# pack uses the open-source C# extension, not C# Dev Kit (sign-in and Visual Studio license). EditorConfig joins every pack.
 - PDF viewer: `.pdf` files open in the editor in UnIntelliJ's own viewer, entirely local (pdf.js is bundled, the page cannot reach the network). No toolbar: two-finger scroll, trackpad pinch or Ctrl + wheel zoom around the pointer, `Ctrl`/`⌘` `+` `-` `0`, search with `Ctrl+F` / `⌘F` (match count, highlights, next / previous), links, text selection and copy, password-protected files, and the file is reloaded at the same place when it changes on disk. It takes over from VS Code's own PDF preview through `workbench.editorAssociations` (*Reopen Editor With…* gives it back).
 
