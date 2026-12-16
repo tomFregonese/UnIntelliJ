@@ -8,13 +8,16 @@ import { t } from '../i18n/i18n';
 
 /**
  * IntelliJ's branch widget, in the status bar (bottom left): the branch name, then ↙ incoming and ↗ outgoing
- * commit counts, shown only when there are some. Like IntelliJ, the whole block is a single button that
- * opens the Git popup (update, commit, push, fetch, branches). Islands+ moves it to the title bar and
- * colors the counts (blue incoming, green outgoing).
+ * commit counts, shown only when there are some. Each count is its own status bar entry, colored blue
+ * (incoming) / green (outgoing) even without Islands+ (a status bar entry has a single color). Like
+ * IntelliJ, the three entries stay one block, each opening the Git popup (update, commit, push, fetch,
+ * branches). Islands+ moves them together to the title bar.
  * Also runs the periodic background fetch that keeps the incoming count up to date.
  */
 export class BranchWidget implements vscode.Disposable {
-  private readonly item: vscode.StatusBarItem;
+  private readonly branch: vscode.StatusBarItem;
+  private readonly incoming: vscode.StatusBarItem;
+  private readonly outgoing: vscode.StatusBarItem;
   private readonly disposables: vscode.Disposable[] = [];
   private timer: NodeJS.Timeout | undefined;
 
@@ -23,11 +26,23 @@ export class BranchWidget implements vscode.Disposable {
     private readonly branches: Branches,
     private readonly log: vscode.LogOutputChannel,
   ) {
-    this.item = vscode.window.createStatusBarItem('unintellij.branch.name', vscode.StatusBarAlignment.Left, 104.9);
-    this.item.name = t('Git Branch');
-    this.item.command = 'unintellij.branches';
+    // Three adjacent entries (priorities 104.9 / 104.8 / 104.7) so each count has its own color:
+    // the branch name first, incoming then outgoing, as in the previous single text.
+    this.branch = vscode.window.createStatusBarItem('unintellij.branch.name', vscode.StatusBarAlignment.Left, 104.9);
+    this.incoming = vscode.window.createStatusBarItem('unintellij.branch.incoming', vscode.StatusBarAlignment.Left, 104.8);
+    this.outgoing = vscode.window.createStatusBarItem('unintellij.branch.outgoing', vscode.StatusBarAlignment.Left, 104.7);
+    this.branch.name = t('Git Branch');
+    this.incoming.name = t('Git Incoming Commits');
+    this.outgoing.name = t('Git Outgoing Commits');
+    this.branch.command = 'unintellij.branches';
+    this.incoming.command = 'unintellij.branches';
+    this.outgoing.command = 'unintellij.branches';
+    this.incoming.color = new vscode.ThemeColor('unintellij.incomingCommits');
+    this.outgoing.color = new vscode.ThemeColor('unintellij.outgoingCommits');
     this.disposables.push(
-      this.item,
+      this.branch,
+      this.incoming,
+      this.outgoing,
       vcs.onDidChange(() => this.update()),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.update()),
       // Safety net: the Commit and Git Log views read the repository state when shown; the widget
@@ -50,11 +65,14 @@ export class BranchWidget implements vscode.Disposable {
   private lastLogged: string | undefined;
 
   private update(): void {
+    // The counts have their own entries: hide them first, then show only what the branch state asks for.
+    this.incoming.hide();
+    this.outgoing.hide();
     const head = this.vcs.repository?.state.HEAD;
     if (!head) {
       // IntelliJ shows "Version control" when the project has no repository: the widget stays findable.
       if (!vscode.workspace.workspaceFolders?.length) {
-        this.item.hide();
+        this.branch.hide();
         return;
       }
       const state = this.vcs.describe();
@@ -62,17 +80,15 @@ export class BranchWidget implements vscode.Disposable {
         this.lastLogged = state;
         this.log.info(`Branch widget: no branch to show. ${state}`);
       }
-      this.item.text = `$(git-branch) ${t('Version Control')}`;
-      this.item.tooltip = this.vcs.available ? t('No Git repository found in this project. Click to open or create one.') : t('Git is not available (Git extension disabled or Git not installed).');
-      this.item.command = 'unintellij.vcs.noRepository';
-      this.item.show();
+      this.branch.text = `$(git-branch) ${t('Version Control')}`;
+      this.branch.tooltip = this.vcs.available ? t('No Git repository found in this project. Click to open or create one.') : t('Git is not available (Git extension disabled or Git not installed).');
+      this.branch.command = 'unintellij.vcs.noRepository';
+      this.branch.show();
       return;
     }
-    this.item.command = 'unintellij.branches';
+    this.branch.command = 'unintellij.branches';
     const name = head.name ?? head.commit?.slice(0, 8) ?? '';
     const upstream = head.upstream ? `${head.upstream.remote}/${head.upstream.name}` : undefined;
-    const counts = [head.behind ? `↙${head.behind}` : '', head.ahead ? `↗${head.ahead}` : ''].filter(Boolean).join(' ');
-    this.item.text = `$(git-branch) ${widgetBranchName(name)}${counts ? ` ${counts}` : ''}`;
     const shortcut = (command: string) => {
       const keys = shortcutFor(command);
       return keys ? ` (${keys})` : '';
@@ -84,8 +100,20 @@ export class BranchWidget implements vscode.Disposable {
       '',
       t('Click for Update Project{0}, Commit{1}, Push{2}, Fetch and branches{3}', shortcut('unintellij.updateProject'), shortcut('unintellij.commit'), shortcut('unintellij.push'), shortcut('unintellij.branches')),
     ];
-    this.item.tooltip = lines.filter((line, index) => line || index === 3).join('\n');
-    this.item.show();
+    const tooltip = lines.filter((line, index) => line || index === 3).join('\n');
+    this.branch.text = `$(git-branch) ${widgetBranchName(name)}`;
+    this.branch.tooltip = tooltip;
+    this.branch.show();
+    if (head.behind) {
+      this.incoming.text = `↙${head.behind}`;
+      this.incoming.tooltip = tooltip;
+      this.incoming.show();
+    }
+    if (head.ahead) {
+      this.outgoing.text = `↗${head.ahead}`;
+      this.outgoing.tooltip = tooltip;
+      this.outgoing.show();
+    }
   }
 
   /** Popup of the widget when the project has no repository (or Git is not available). */

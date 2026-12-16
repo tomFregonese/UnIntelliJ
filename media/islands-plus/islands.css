@@ -169,14 +169,6 @@
   display: none !important;
 }
 
-/* Branch widget counts (colored by islands.js). */
-.unintellij-count.incoming {
-  color: var(--vscode-unintellij-incomingCommits);
-}
-.unintellij-count.outgoing {
-  color: var(--vscode-unintellij-outgoingCommits);
-}
-
 /* Project and branch popups opened under their widget, like IntelliJ (see islands.js). */
 .monaco-workbench .quick-input-widget.unintellij-anchored {
   top: var(--unintellij-anchor-top) !important;
