@@ -19,7 +19,7 @@ export interface ExtensionPack {
 }
 
 const XML: PackExtension = { id: 'redhat.vscode-xml', label: 'XML (Red Hat)' };
-/** Indentation and line endings from `.editorconfig`; does nothing without such a file. */
+/** Indentation and line endings from `.editorconfig`; does nothing without such a file. Only the C# pack uses it. */
 const EDITORCONFIG: PackExtension = { id: 'editorconfig.editorconfig', label: 'EditorConfig' };
 
 /**
@@ -39,7 +39,6 @@ export const PACKS: readonly ExtensionPack[] = [
       { id: 'vscjava.vscode-java-debug', label: 'Debugger for Java (Microsoft)' },
       { id: 'vscjava.vscode-java-test', label: 'Test Runner for Java (Microsoft)' },
       XML,
-      EDITORCONFIG,
     ],
   },
   {
@@ -51,7 +50,6 @@ export const PACKS: readonly ExtensionPack[] = [
       { id: 'Angular.ng-template', label: 'Angular Language Service' },
       { id: 'pucelle.vscode-css-navigation', label: 'CSS Navigation' },
       { id: 'ecmel.vscode-html-css', label: 'HTML CSS Support' },
-      EDITORCONFIG,
     ],
   },
   {

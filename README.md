@@ -75,8 +75,8 @@ It replaces VS Code's own PDF preview for `.pdf` (a default of `workbench.editor
 
 ### Extension packs
 
-The extensions that give Ctrl+click and completion are grouped in packs: **Java** (Red Hat Java, Debugger, Test Runner, XML, EditorConfig),
-**Web** (Angular Language Service, CSS Navigation, HTML CSS Support, EditorConfig) and **C# / .NET** (C#, XML, EditorConfig; not C# Dev Kit, which needs a sign-in and a Visual Studio license).
+The extensions that give Ctrl+click and completion are grouped in packs: **Java** (Red Hat Java, Debugger, Test Runner, XML),
+**Web** (Angular Language Service, CSS Navigation, HTML CSS Support) and **C# / .NET** (C#, XML, EditorConfig; not C# Dev Kit, which needs a sign-in and a Visual Studio license).
 When the project has files a pack is for (`.java`, `pom.xml`, `.html`, `.cs`…), UnIntelliJ offers to install the whole pack; nothing is installed without your click and *Not Now* asks again at the next start.
 *UnIntelliJ: Extension Packs…* (Command Palette) and Settings › Plugins list every pack, with what is installed, and install a pack on demand.
 

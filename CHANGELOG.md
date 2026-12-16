@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Extension packs: EditorConfig is no longer in the Java and Web packs (it does nothing without a `.editorconfig` file); the C# / .NET pack keeps it.
+
 ## 0.9.1
 
 - Branch widget: the ↙ incoming (blue) and ↗ outgoing (green) counts are their own colored status bar entries, in the normal status bar too (before, only Islands+ colored them in the title bar).
