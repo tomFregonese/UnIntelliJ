@@ -141,7 +141,7 @@ to keep only UnIntelliJ's branch widget (Islands+ hides it automatically).
 | `npm run gen` | Regenerate package.json contributions, `docs/KEYMAP.md`, `themes/` and `media/product-icons.css` from their TypeScript sources (`check:generated` verifies, CI fails if stale) |
 | `npm run package` | Build the `.vsix` |
 
-Releases: push a `v*` tag; the Release workflow builds the `.vsix` and attaches it to a GitHub release.
+Releases: push a `v*` tag; the Release workflow builds the `.vsix`, attaches it to a GitHub release and, once enabled, publishes it to the Visual Studio Marketplace ([docs/PUBLICATION.md](docs/PUBLICATION.md)).
 
 ### Architecture
 

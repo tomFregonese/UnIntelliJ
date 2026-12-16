@@ -34,3 +34,32 @@ jobs:
         run: |
           awk "/^## ${GITHUB_REF_NAME#v}\$/{flag=1; next} /^## /{flag=0} flag" CHANGELOG.md > notes.md
           gh release create "$GITHUB_REF_NAME" ./*.vsix --title "UnIntelliJ ${GITHUB_REF_NAME#v}" --notes-file notes.md
+      - name: Keep the .vsix for the Marketplace job
+        uses: actions/upload-artifact@v4
+        with:
+          name: unintellij-vsix
+          path: ./*.vsix
+          if-no-files-found: error
+
+  publish-marketplace:
+    # Publishes to the Visual Studio Marketplace the exact .vsix built and released above (no rebuild),
+    # with Trusted Publishing (OIDC): no token or secret is stored anywhere.
+    # Runs for every release tag. If the publisher or its Trusted Publishing policy does not exist yet, only this
+    # job fails: the GitHub release above is already published (see docs/PUBLICATION.md).
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: unintellij-vsix
+      - name: Publish to the Visual Studio Marketplace
+        run: npx vsce publish --oidc --packagePath ./*.vsix --no-dependencies
