@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+
+- Branch widget: the ↙ incoming (blue) and ↗ outgoing (green) counts are their own colored status bar entries, in the normal status bar too (before, only Islands+ colored them in the title bar).
+
 ## 0.9.0
 
 - UnIntelliJ is published on the Visual Studio Marketplace: every release is published there by the Release workflow, and VS Code updates it by itself.
