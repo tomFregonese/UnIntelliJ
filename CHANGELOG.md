@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.2
 
 - Extension packs: EditorConfig is no longer in the Java and Web packs (it does nothing without a `.editorconfig` file); the C# / .NET pack keeps it.
 
