@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -22,6 +22,7 @@ import {
 } from './changesLogic';
 import { getGitApi, GitApi, Repository } from './gitApi';
 import { runGit } from './gitCli';
+import { acceptAction, detectOperation, gitSide, OPERATION_MARKERS, OperationAction, OperationKind, operationArgs, rebasedBranch, Side } from './operationLogic';
 import { pickRepository } from './repositoryLogic';
 import { t } from '../i18n/i18n';
 
@@ -49,6 +50,11 @@ export class VcsService implements vscode.Disposable {
   /** Root of the repository shown last, kept while the active file is outside the workspace. */
   private shownRoot: string | undefined;
   readonly ready: Promise<void>;
+  /** The merge, rebase, cherry-pick or revert under way (kept up to date by {@link refreshOperation}). */
+  private currentOperation: OperationKind | undefined;
+  /** The branch a rebase is replaying (HEAD is detached meanwhile). */
+  private currentRebasedBranch: string | undefined;
+  private readonly gitDirs = new Map<string, string>();
 
   constructor(private readonly state: vscode.Memento) {
     this.changelists = state.get<ChangelistState>(CHANGELISTS_KEY) ?? initialChangelists();
@@ -145,6 +151,96 @@ export class VcsService implements vscode.Disposable {
       .map((c) => c.path);
     void this.saveChangelists(syncAssignments(this.changelists, tracked), false);
     this.changed.fire();
+    void this.refreshOperation();
+  }
+
+  /** The operation stopped on conflicts or waiting for `--continue`, if any. */
+  get operation(): OperationKind | undefined {
+    return this.currentOperation;
+  }
+
+  /** The branch being rebased while a rebase is under way. */
+  get rebasedBranch(): string | undefined {
+    return this.currentRebasedBranch;
+  }
+
+  /** Files in conflict, with git's own status of each (what each side did). */
+  conflicts(): { path: string; status: number }[] {
+    return (this.repository?.state.mergeChanges ?? []).map((c) => ({ path: c.uri.fsPath, status: c.status }));
+  }
+
+  /** Reads the git directory (never cached: a rebase starts and ends there without notice). */
+  async refreshOperation(): Promise<OperationKind | undefined> {
+    const root = this.repository?.rootUri.fsPath;
+    let operation: OperationKind | undefined;
+    let branch: string | undefined;
+    if (root && this.api) {
+      try {
+        let gitDir = this.gitDirs.get(root);
+        if (!gitDir) {
+          gitDir = (await runGit(this.api.git.path, root, ['rev-parse', '--absolute-git-dir'])).stdout.trim();
+          this.gitDirs.set(root, gitDir);
+        }
+        const present = new Set((await readdir(gitDir)).filter((name) => (OPERATION_MARKERS as readonly string[]).includes(name)));
+        operation = detectOperation(present);
+        if (operation === 'rebase') {
+          const dir = present.has('rebase-merge') ? 'rebase-merge' : 'rebase-apply';
+          branch = rebasedBranch(await readFile(path.join(gitDir, dir, 'head-name'), 'utf8').catch(() => ''));
+        }
+      } catch {
+        operation = undefined;
+      }
+    }
+    if (operation !== this.currentOperation || branch !== this.currentRebasedBranch) {
+      this.currentOperation = operation;
+      this.currentRebasedBranch = branch;
+      this.changed.fire();
+    }
+    return operation;
+  }
+
+  /** Takes one side of each conflicted file (the file is removed when that side has none), then stages it. */
+  async acceptSide(side: Side, paths: readonly string[]): Promise<void> {
+    const wanted = new Set(paths);
+    const files = this.conflicts().filter((c) => wanted.has(c.path));
+    const remove = files.filter((c) => acceptAction(c.status, side) === 'remove').map((c) => c.path);
+    const checkout = files.filter((c) => acceptAction(c.status, side) === 'checkout').map((c) => c.path);
+    try {
+      if (checkout.length > 0) {
+        await this.git(['checkout', gitSide(side), '--', ...checkout], false);
+        await this.git(['add', '--', ...checkout], false);
+      }
+      if (remove.length > 0) {
+        await this.git(['rm', '--force', '--quiet', '--', ...remove], false);
+      }
+    } finally {
+      await this.repository?.status();
+      await this.refreshOperation();
+    }
+  }
+
+  /** Whether a failed git command left an operation stopped on conflicts: not an error to report, files to resolve. */
+  async stoppedOnConflicts(): Promise<boolean> {
+    await this.repository?.status();
+    return (await this.refreshOperation()) !== undefined && this.conflicts().length > 0;
+  }
+
+  /**
+   * Continues, skips or aborts the operation under way. Git's editor is replaced by a no-op so that the
+   * commit message already prepared is kept instead of opening an editor nobody can see.
+   */
+  async runOperation(action: OperationAction): Promise<void> {
+    const operation = await this.refreshOperation();
+    if (!operation) {
+      return;
+    }
+    const repository = this.requireRepository();
+    try {
+      await runGit(this.api!.git.path, repository.rootUri.fsPath, operationArgs(operation, action), 120_000, { GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true' });
+    } finally {
+      await repository.status();
+      await this.refreshOperation();
+    }
   }
 
   private async saveChangelists(next: ChangelistState, notify = true): Promise<void> {

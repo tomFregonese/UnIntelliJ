@@ -33,6 +33,7 @@
     "test/unit/pdfWebview.test.ts",
     "test/unit/databaseWebview.test.ts",
     "test/unit/dataSourcesWebview.test.ts",
-    "test/unit/gitLogWebview.test.ts"
+    "test/unit/gitLogWebview.test.ts",
+    "test/unit/conflictsWebview.test.ts"
   ]
 }

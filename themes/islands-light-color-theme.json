@@ -341,7 +341,9 @@
     "unintellij.incomingCommits": "#3871E1",
     "unintellij.todoForeground": "#008DDE",
     "unintellij.todoStripe": "#54AAE3",
-    "unintellij.outgoingCommits": "#338555"
+    "unintellij.outgoingCommits": "#338555",
+    "unintellij.operationContinue": "#338555",
+    "unintellij.operationAbort": "#C54E58"
   },
   "tokenColors": [
     {

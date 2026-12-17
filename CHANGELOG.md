@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Branch widget: back to a single block (branch name, ↙ incoming and ↗ outgoing counts together), as before 0.9.1. A status bar entry has one color, so the counts are colored (blue incoming, green outgoing) with Islands+ only.
+- Git conflicts, like IntelliJ: a merge, rebase, cherry-pick or revert that stops on conflicts is detected, with a warning (Resolve… / Abort). The branch widget turns into "Cherry-picking in <branch>" (or Merging, Rebasing, Reverting) with a green Continue and a red Abort next to it, in the status bar and in the title bar with Islands+. The Commit tool window lists the files in conflict apart under "Merge Conflicts", with a Resolve link. The Conflicts dialog shows what each side did to each file, with Accept Yours, Accept Theirs and Merge… (VS Code's merge editor); a file deleted on one side is removed or kept as chosen. Continue, Skip and Abort are also in the VCS Operations popup and the Command Palette.
+- Git log: IntelliJ's Branches panel on the left (HEAD, local and remote branches in folders), with a search box (type to filter by name, Enter shows the first match), a click on a branch to show its commits, a width you can drag and a button to hide it. It replaces the Branch drop-down.
 - Islands+: a selected file keeps its Git color in the Project view (untracked in red, added in green…). VS Code turned every selected name to the selection color; without Islands+ it can't be changed.
 
 ## 0.9.2

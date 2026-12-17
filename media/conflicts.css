@@ -1,0 +1,133 @@
+/* IntelliJ Conflicts dialog, colored by the active VS Code theme. */
+body {
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  padding: 16px 20px;
+}
+
+.heading {
+  margin: 0 0 12px;
+}
+
+.hint,
+.empty {
+  color: var(--vscode-descriptionForeground);
+}
+
+.hint {
+  margin: 12px 0 0;
+}
+
+.body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 900px;
+}
+
+.files {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+  overflow: auto;
+  max-height: 60vh;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  user-select: none;
+}
+
+th {
+  position: sticky;
+  top: 0;
+  text-align: left;
+  font-weight: normal;
+  color: var(--vscode-descriptionForeground);
+  background: var(--vscode-editor-background);
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+th,
+td {
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+tbody tr {
+  cursor: default;
+}
+
+tbody tr:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+tbody tr.selected {
+  background: var(--vscode-list-inactiveSelectionBackground);
+}
+
+tbody tr.selected:hover,
+body:focus-within tbody tr.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+td.name {
+  width: 100%;
+}
+
+.file {
+  color: var(--vscode-gitDecoration-conflictingResourceForeground);
+}
+
+.dir {
+  margin-left: 8px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.file-icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  vertical-align: -3px;
+}
+
+.light {
+  display: none;
+}
+
+body.vscode-light .dark {
+  display: none;
+}
+
+body.vscode-light .light {
+  display: inline;
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+button {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 4px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

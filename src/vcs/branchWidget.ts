@@ -2,22 +2,24 @@ import * as vscode from 'vscode';
 import { getSetting, onSettingsChanged } from '../config/settings';
 import { shortcutFor } from '../search/actions';
 import type { Branches } from './branches';
+import { operationLabel } from './conflicts';
 import { widgetBranchName } from './branchesLogic';
 import { VcsService } from './vcsService';
 import { t } from '../i18n/i18n';
 
 /**
  * IntelliJ's branch widget, in the status bar (bottom left): the branch name, then ↙ incoming and ↗ outgoing
- * commit counts, shown only when there are some. Each count is its own status bar entry, colored blue
- * (incoming) / green (outgoing) even without Islands+ (a status bar entry has a single color). Like
- * IntelliJ, the three entries stay one block, each opening the Git popup (update, commit, push, fetch,
- * branches). Islands+ moves them together to the title bar.
+ * commit counts, shown only when there are some. Like IntelliJ, the whole block is a single button that
+ * opens the Git popup (update, commit, push, fetch, branches). A status bar entry has a single color, so
+ * the counts are one color there; Islands+ moves the block to the title bar and colors them (blue incoming,
+ * green outgoing).
  * Also runs the periodic background fetch that keeps the incoming count up to date.
  */
 export class BranchWidget implements vscode.Disposable {
   private readonly branch: vscode.StatusBarItem;
-  private readonly incoming: vscode.StatusBarItem;
-  private readonly outgoing: vscode.StatusBarItem;
+  /** Continue (green) and Abort (red) of a merge, rebase, cherry-pick or revert under way, like IntelliJ's. */
+  private readonly continue: vscode.StatusBarItem;
+  private readonly abort: vscode.StatusBarItem;
   private readonly disposables: vscode.Disposable[] = [];
   private timer: NodeJS.Timeout | undefined;
 
@@ -26,23 +28,21 @@ export class BranchWidget implements vscode.Disposable {
     private readonly branches: Branches,
     private readonly log: vscode.LogOutputChannel,
   ) {
-    // Three adjacent entries (priorities 104.9 / 104.8 / 104.7) so each count has its own color:
-    // the branch name first, incoming then outgoing, as in the previous single text.
     this.branch = vscode.window.createStatusBarItem('unintellij.branch.name', vscode.StatusBarAlignment.Left, 104.9);
-    this.incoming = vscode.window.createStatusBarItem('unintellij.branch.incoming', vscode.StatusBarAlignment.Left, 104.8);
-    this.outgoing = vscode.window.createStatusBarItem('unintellij.branch.outgoing', vscode.StatusBarAlignment.Left, 104.7);
     this.branch.name = t('Git Branch');
-    this.incoming.name = t('Git Incoming Commits');
-    this.outgoing.name = t('Git Outgoing Commits');
     this.branch.command = 'unintellij.branches';
-    this.incoming.command = 'unintellij.branches';
-    this.outgoing.command = 'unintellij.branches';
-    this.incoming.color = new vscode.ThemeColor('unintellij.incomingCommits');
-    this.outgoing.color = new vscode.ThemeColor('unintellij.outgoingCommits');
+    this.continue = vscode.window.createStatusBarItem('unintellij.branch.continue', vscode.StatusBarAlignment.Left, 104.6);
+    this.continue.name = t('Git Continue');
+    this.continue.color = new vscode.ThemeColor('unintellij.operationContinue');
+    this.continue.command = 'unintellij.git.continueOperation';
+    this.abort = vscode.window.createStatusBarItem('unintellij.branch.abort', vscode.StatusBarAlignment.Left, 104.5);
+    this.abort.name = t('Git Abort');
+    this.abort.color = new vscode.ThemeColor('unintellij.operationAbort');
+    this.abort.command = 'unintellij.git.abortOperation';
     this.disposables.push(
       this.branch,
-      this.incoming,
-      this.outgoing,
+      this.continue,
+      this.abort,
       vcs.onDidChange(() => this.update()),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.update()),
       // Safety net: the Commit and Git Log views read the repository state when shown; the widget
@@ -65,9 +65,8 @@ export class BranchWidget implements vscode.Disposable {
   private lastLogged: string | undefined;
 
   private update(): void {
-    // The counts have their own entries: hide them first, then show only what the branch state asks for.
-    this.incoming.hide();
-    this.outgoing.hide();
+    this.continue.hide();
+    this.abort.hide();
     const head = this.vcs.repository?.state.HEAD;
     if (!head) {
       // IntelliJ shows "Version control" when the project has no repository: the widget stays findable.
@@ -100,20 +99,37 @@ export class BranchWidget implements vscode.Disposable {
       '',
       t('Click for Update Project{0}, Commit{1}, Push{2}, Fetch and branches{3}', shortcut('unintellij.updateProject'), shortcut('unintellij.commit'), shortcut('unintellij.push'), shortcut('unintellij.branches')),
     ];
-    const tooltip = lines.filter((line, index) => line || index === 3).join('\n');
-    this.branch.text = `$(git-branch) ${widgetBranchName(name)}`;
-    this.branch.tooltip = tooltip;
+    const counts = [head.behind ? `↙${head.behind}` : '', head.ahead ? `↗${head.ahead}` : ''].filter(Boolean).join(' ');
+    this.branch.text = `$(git-branch) ${widgetBranchName(name)}${counts ? ` ${counts}` : ''}`;
+    this.branch.tooltip = lines.filter((line, index) => line || index === 3).join('\n');
     this.branch.show();
-    if (head.behind) {
-      this.incoming.text = `↙${head.behind}`;
-      this.incoming.tooltip = tooltip;
-      this.incoming.show();
+    this.showOperation(name);
+  }
+
+  /**
+   * IntelliJ's widget while a merge, rebase, cherry-pick or revert is under way: "Cherry-picking in <branch>"
+   * with a green Continue and a red Abort next to it (Skip stays in the VCS Operations popup).
+   */
+  private showOperation(name: string): void {
+    const kind = this.vcs.operation;
+    if (!kind) {
+      return;
     }
-    if (head.ahead) {
-      this.outgoing.text = `↗${head.ahead}`;
-      this.outgoing.tooltip = tooltip;
-      this.outgoing.show();
-    }
+    const branch = widgetBranchName(this.vcs.rebasedBranch ?? name);
+    const label = {
+      merge: t('Merging in {0}', branch),
+      rebase: t('Rebasing in {0}', branch),
+      'cherry-pick': t('Cherry-picking in {0}', branch),
+      revert: t('Reverting in {0}', branch),
+    }[kind];
+    this.branch.text = `$(warning) ${label}`;
+    const operation = operationLabel(kind).toLowerCase();
+    this.continue.text = '»';
+    this.continue.tooltip = t('Continue the {0}', operation);
+    this.abort.text = '$(close)';
+    this.abort.tooltip = t('Abort the {0}', operation);
+    this.continue.show();
+    this.abort.show();
   }
 
   /** Popup of the widget when the project has no repository (or Git is not available). */

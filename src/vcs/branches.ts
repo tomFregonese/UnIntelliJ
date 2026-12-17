@@ -89,7 +89,10 @@ export class Branches implements vscode.Disposable {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, run);
       return true;
     } catch (error) {
-      void showGitError(error, this.log, title);
+      // Stopped on conflicts: the conflicts warning and the Commit tool window take it from here.
+      if (!(await this.vcs.stoppedOnConflicts())) {
+        void showGitError(error, this.log, title);
+      }
       return false;
     }
   }
@@ -340,6 +343,13 @@ export class Branches implements vscode.Disposable {
       { label: withShortcut('$(repo-pull) Update Project…', 'unintellij.updateProject'), run: () => this.updateProject() },
       { label: t('$(repo-fetch) Fetch'), run: () => vscode.commands.executeCommand('git.fetch') },
       { label: t('$(warning) Resolve Conflicts…'), run: () => vscode.commands.executeCommand('unintellij.git.resolveConflicts') },
+      ...(this.vcs.operation
+        ? [
+            { label: t('$(debug-continue) Continue'), description: this.vcs.operation, run: () => vscode.commands.executeCommand('unintellij.git.continueOperation') },
+            ...(this.vcs.operation === 'merge' ? [] : [{ label: t('$(debug-step-over) Skip'), description: this.vcs.operation, run: () => vscode.commands.executeCommand('unintellij.git.skipOperation') }]),
+            { label: t('$(debug-stop) Abort'), description: this.vcs.operation, run: () => vscode.commands.executeCommand('unintellij.git.abortOperation') },
+          ]
+        : []),
       { label: t('$(history) Show Git Log'), run: () => vscode.commands.executeCommand('unintellij.git.showLog') },
       separator(''),
       file && { label: t('$(discard) Rollback File…'), run: () => vscode.commands.executeCommand('unintellij.commit.rollback', { webviewSection: 'file', paths: [file.fsPath], preventDefaultContextMenuItems: true }) },

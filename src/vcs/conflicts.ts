@@ -1,80 +1,147 @@
-import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { ConflictsPanel } from './conflictsPanel';
 import { showGitError } from './gitErrors';
+import { canSkip, OperationAction, OperationKind, Side } from './operationLogic';
 import { VcsService } from './vcsService';
 import { t } from '../i18n/i18n';
 
-type Item = vscode.QuickPickItem & { run?: () => Thenable<unknown> };
+export function operationLabel(kind: OperationKind): string {
+  switch (kind) {
+    case 'merge':
+      return t('Merge');
+    case 'rebase':
+      return t('Rebase');
+    case 'cherry-pick':
+      return t('Cherry-pick');
+    case 'revert':
+      return t('Revert');
+  }
+}
 
 /**
- * IntelliJ's Conflicts dialog: notifies when a merge/rebase produces conflicts and lets you accept
- * yours, accept theirs, or merge each file in VS Code's 3-way merge editor.
+ * IntelliJ's conflict handling: the Conflicts dialog (Accept Yours, Accept Theirs, Merge…) and the
+ * Continue / Skip / Abort of a merge, rebase, cherry-pick or revert that stopped on conflicts.
  */
 export class Conflicts implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
+  private readonly panel: ConflictsPanel;
   private lastCount = 0;
+  private lastOperation: OperationKind | undefined;
 
   constructor(
     private readonly vcs: VcsService,
     private readonly log: vscode.LogOutputChannel,
+    extensionUri: vscode.Uri,
   ) {
+    this.panel = new ConflictsPanel(extensionUri, vcs, {
+      accept: (side, paths) => this.accept(side, paths),
+      merge: (path) => this.merge(path),
+    });
     this.disposables.push(
+      this.panel,
       vcs.onDidChange(() => this.onChange()),
-      vscode.commands.registerCommand('unintellij.git.resolveConflicts', () => this.show()),
+      vscode.commands.registerCommand('unintellij.git.resolveConflicts', (path?: unknown) => this.show(typeof path === 'string' ? path : undefined)),
+      vscode.commands.registerCommand('unintellij.git.continueOperation', () => this.run('continue')),
+      vscode.commands.registerCommand('unintellij.git.abortOperation', () => this.run('abort')),
+      vscode.commands.registerCommand('unintellij.git.skipOperation', () => this.run('skip')),
     );
   }
 
-  private conflicts(): string[] {
-    return this.vcs.changes().filter((c) => c.status === 'C').map((c) => c.path);
-  }
-
   private onChange(): void {
-    const count = this.conflicts().length;
+    const count = this.vcs.conflicts().length;
+    const operation = this.vcs.operation;
     void vscode.commands.executeCommand('setContext', 'unintellij.hasConflicts', count > 0);
-    if (count > 0 && this.lastCount === 0) {
-      void vscode.window.showWarningMessage(t('Merge conflicts in {0} file{1}', count, count === 1 ? '' : 's'), 'Resolve…').then((answer) => answer && this.show());
+    void vscode.commands.executeCommand('setContext', 'unintellij.gitOperation', operation ?? '');
+    // The operation is known a moment after the conflicts: the warning waits for it.
+    if (count > 0 && (this.lastCount === 0 || (operation && !this.lastOperation))) {
+      this.warn(count, operation);
     }
     this.lastCount = count;
+    this.lastOperation = operation;
   }
 
-  private async accept(paths: string[], side: 'ours' | 'theirs'): Promise<void> {
-    await this.vcs.git(['checkout', `--${side}`, '--', ...paths], false);
-    await this.vcs.git(['add', '--', ...paths]);
+  private warn(count: number, operation: OperationKind | undefined): void {
+    const resolve = t('Resolve…');
+    const abort = operation ? t('Abort {0}', operationLabel(operation)) : undefined;
+    const message = operation ? t('{0} stopped on conflicts in {1} file{2}', operationLabel(operation), count, count === 1 ? '' : 's') : t('Merge conflicts in {0} file{1}', count, count === 1 ? '' : 's');
+    void vscode.window.showWarningMessage(message, ...(abort ? [resolve, abort] : [resolve])).then((answer) => {
+      if (answer === resolve) {
+        void this.show();
+      } else if (answer && answer === abort) {
+        void this.run('abort');
+      }
+    });
   }
 
-  async show(): Promise<void> {
-    const files = this.conflicts();
-    if (files.length === 0) {
+  async show(path?: string): Promise<void> {
+    if (this.vcs.conflicts().length === 0) {
       void vscode.window.showInformationMessage(t('No merge conflicts.'));
       return;
     }
-    const root = this.vcs.repository!.rootUri.fsPath;
-    const relative = (p: string) => path.relative(root, p).split(path.sep).join('/');
-    const items: Item[] = [
-      { label: t('$(arrow-left) Accept Yours for All'), run: () => this.accept(files, 'ours') },
-      { label: t('$(arrow-right) Accept Theirs for All'), run: () => this.accept(files, 'theirs') },
-      { label: t('Conflicts'), kind: vscode.QuickPickItemKind.Separator },
-      ...files.map((file) => ({ label: `$(warning) ${path.basename(file)}`, description: relative(file), run: () => this.fileActions(file) })),
-    ];
-    const picked = await vscode.window.showQuickPick(items, {
-      title: t('Conflicts ({0})', files.length),
-      placeHolder: t('During a rebase, "Yours" is the branch being rebased onto and "Theirs" your commits'),
-    });
-    try {
-      await picked?.run?.();
-    } catch (error) {
-      void showGitError(error, this.log);
+    await this.panel.show();
+    if (path) {
+      await this.merge(path);
     }
   }
 
-  private async fileActions(file: string): Promise<void> {
-    const items: Item[] = [
-      { label: t('$(git-merge) Merge…'), description: t('3-way merge editor'), run: () => vscode.commands.executeCommand('git.openMergeEditor', vscode.Uri.file(file)) },
-      { label: t('$(arrow-left) Accept Yours'), run: () => this.accept([file], 'ours') },
-      { label: t('$(arrow-right) Accept Theirs'), run: () => this.accept([file], 'theirs') },
-    ];
-    const picked = await vscode.window.showQuickPick(items, { title: path.basename(file) });
-    await picked?.run?.();
+  private async merge(path: string): Promise<void> {
+    await vscode.commands.executeCommand('git.openMergeEditor', vscode.Uri.file(path));
+  }
+
+  private async accept(side: Side, paths: string[]): Promise<void> {
+    try {
+      await this.vcs.acceptSide(side, paths);
+    } catch (error) {
+      void showGitError(error, this.log);
+      return;
+    }
+    if (this.vcs.conflicts().length === 0) {
+      await this.resolved();
+    }
+  }
+
+  /** Last conflict resolved: IntelliJ goes on with the operation. */
+  private async resolved(): Promise<void> {
+    this.panel.close();
+    const operation = this.vcs.operation;
+    if (!operation) {
+      return;
+    }
+    const proceed = t('Continue {0}', operationLabel(operation));
+    if ((await vscode.window.showInformationMessage(t('All conflicts are resolved.'), proceed)) === proceed) {
+      await this.run('continue');
+    }
+  }
+
+  private async run(action: OperationAction): Promise<void> {
+    const operation = await this.vcs.refreshOperation();
+    if (!operation) {
+      void vscode.window.showInformationMessage(t('No merge, rebase, cherry-pick or revert is under way.'));
+      return;
+    }
+    if (action === 'skip' && !canSkip(operation)) {
+      return;
+    }
+    if (action === 'continue' && this.vcs.conflicts().length > 0) {
+      void vscode.window.showWarningMessage(t('Resolve the conflicts first.'));
+      await this.show();
+      return;
+    }
+    if (action === 'abort') {
+      const abort = t('Abort');
+      if ((await vscode.window.showWarningMessage(t('Abort the {0}? Its changes so far are discarded.', operationLabel(operation).toLowerCase()), { modal: true }, abort)) !== abort) {
+        return;
+      }
+    }
+    const title = { continue: t('Continuing {0}', operationLabel(operation)), skip: t('Skipping a commit of the {0}', operationLabel(operation).toLowerCase()), abort: t('Aborting {0}', operationLabel(operation)) }[action];
+    try {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.vcs.runOperation(action));
+    } catch (error) {
+      // A rebase or cherry-pick that stops again on the next commit is not a failure.
+      if (!(await this.vcs.stoppedOnConflicts())) {
+        void showGitError(error, this.log, title);
+      }
+    }
   }
 
   dispose(): void {

@@ -16,6 +16,7 @@ const state: CommitViewState = {
     { id: 'feature', name: 'Feature', active: false, files: [file('c.ts', 'M')] },
   ],
   unversioned: [file('new.ts', 'U')],
+  conflicts: [],
   commitShortcut: 'Ctrl+K',
 };
 
@@ -155,5 +156,37 @@ describe('Commit tool window webview', () => {
     expect(document.querySelector<HTMLElement>('.changes')!.scrollTop).toBe(120);
     await deliver({ type: 'state', state });
     expect(document.querySelector<HTMLElement>('.changes')!.scrollTop).toBe(120);
+  });
+
+  describe('files in conflict', () => {
+    const conflicted = { ...state, conflicts: [{ ...file('Clash.ts', 'M' as const), status: 'C' as const }] };
+
+    it('lists them apart, without a checkbox, and opens one to resolve it', async () => {
+      await deliver({ type: 'state', state: conflicted });
+      const group = [...document.querySelectorAll<HTMLElement>('.row.group')][0];
+      expect(group.textContent).toContain('Merge Conflicts');
+      expect(group.querySelector('input')).toBeNull();
+      expect(row('Clash.ts').querySelector('input')).toBeNull();
+      expect(row('Clash.ts').querySelector('.name')!.className).toContain('status-C');
+      row('Clash.ts').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      expect(sent.at(-1)).toEqual({ type: 'resolve', path: '/repo/src/Clash.ts' });
+      group.querySelector<HTMLElement>('.link')!.click();
+      expect(sent.at(-1)).toEqual({ type: 'resolve' });
+    });
+
+    it('never commits a file in conflict', async () => {
+      await deliver({ type: 'state', state: conflicted });
+      document.querySelector<HTMLTextAreaElement>('#message')!.value = 'x';
+      document.querySelector<HTMLTextAreaElement>('#message')!.dispatchEvent(new Event('input'));
+      row('Clash.ts').click();
+      document.querySelector<HTMLElement>('.changes')!.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      button('Commit').click();
+      expect((sent.at(-1) as { paths: string[] }).paths).not.toContain('/repo/src/Clash.ts');
+    });
+
+    it('shows nothing of it when there is no conflict', async () => {
+      await deliver({ type: 'state', state });
+      expect(document.body.textContent).not.toContain('Merge Conflicts');
+    });
   });
 });

@@ -38,6 +38,7 @@ let lead: string | undefined;
 let revealLead = false;
 
 const UNVERSIONED = '__unversioned__';
+const CONFLICTS = '__conflicts__';
 const STATUS_TITLES: Record<string, string> = { M: t('Modified'), A: t('Added'), D: t('Deleted'), R: t('Renamed'), U: t('Unversioned'), C: t('Merge conflict') };
 
 function persist(): void {
@@ -92,12 +93,12 @@ function groups(): Group[] {
 
 /** Visible file paths in display order (for keyboard and shift-selection). */
 function visibleFiles(): FileItem[] {
-  return groups().flatMap((g) => (collapsed.has(g.id) ? [] : g.files));
+  return [...(collapsed.has(CONFLICTS) ? [] : (state?.conflicts ?? [])), ...groups().flatMap((g) => (collapsed.has(g.id) ? [] : g.files))];
 }
 
 function applyNewState(next: CommitViewState): void {
   state = next;
-  const all = new Set<string>();
+  const all = new Set<string>(state.conflicts.map((f) => f.path));
   for (const group of groups()) {
     for (const file of group.files) {
       all.add(file.path);
@@ -158,7 +159,8 @@ function icon(name: string): HTMLElement {
 }
 
 function renderFile(file: FileItem, section: RowContext['webviewSection']): HTMLElement {
-  const box = h('input', { type: 'checkbox', checked: checked.has(file.path), tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), toggle(selection.has(file.path) ? [...selection] : [file.path], (e.target as HTMLInputElement).checked)) });
+  const conflict = file.status === 'C';
+  const box = conflict ? undefined : h('input', { type: 'checkbox', checked: checked.has(file.path), tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), toggle(selection.has(file.path) ? [...selection] : [file.path], (e.target as HTMLInputElement).checked)) });
   return h(
     'div',
     {
@@ -177,9 +179,10 @@ function renderFile(file: FileItem, section: RowContext['webviewSection']): HTML
           preview(file.path);
         }
       },
-      onDblclick: () => (clearTimeout(previewTimer), vscode.postMessage({ type: 'diff', path: file.path })),
+      // A conflicted file opens in the merge editor: the diff of a half-merged file means nothing.
+      onDblclick: () => (clearTimeout(previewTimer), vscode.postMessage(conflict ? { type: 'resolve', path: file.path } : { type: 'diff', path: file.path })),
     },
-    box,
+    box ?? h('span', { className: 'no-box' }),
     file.icon && h('img', { className: 'file-icon dark', src: file.icon.dark, alt: '' }),
     file.icon && h('img', { className: 'file-icon light', src: file.icon.light, alt: '' }),
     h('span', { className: `name status-${file.status}` }, file.name),
@@ -237,6 +240,31 @@ function renderGroup(group: Group): HTMLElement[] {
   return [header, ...(isCollapsed ? [] : group.files.map((f) => renderFile(f, section === 'unversioned' ? 'unversioned' : 'file')))];
 }
 
+/** IntelliJ's "Merge Conflicts" node: the files to resolve, with its Resolve link. */
+function renderConflicts(files: FileItem[]): HTMLElement[] {
+  const isCollapsed = collapsed.has(CONFLICTS);
+  const toggleCollapsed = (): void => {
+    if (isCollapsed) {
+      collapsed.delete(CONFLICTS);
+    } else {
+      collapsed.add(CONFLICTS);
+    }
+    persist();
+    render();
+  };
+  const chevron = icon(isCollapsed ? 'chevron-right' : 'chevron-down');
+  chevron.addEventListener('click', (e) => (e.stopPropagation(), toggleCollapsed()));
+  const header = h(
+    'div',
+    { className: 'row group conflicts', onDblclick: toggleCollapsed },
+    chevron,
+    h('span', { className: 'group-name' }, t('Merge Conflicts')),
+    h('a', { className: 'link', role: 'button', tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), vscode.postMessage({ type: 'resolve' })) }, t('Resolve')),
+    h('span', { className: 'count' }, files.length === 1 ? t('1 file') : t('{0} files', files.length)),
+  );
+  return [header, ...(isCollapsed ? [] : files.map((f) => renderFile(f, 'file')))];
+}
+
 function commit(push: boolean): void {
   if (busy) {
     return;
@@ -287,8 +315,8 @@ function render(): void {
     h('span', { className: 'branch', title: `${state.repository} · ${state.branch ?? ''}` }, icon('git-branch'), ` ${state.branch ?? ''}`),
   );
 
-  const list = h('div', { className: 'changes', tabindex: 0, onKeydown: onListKey }, ...groups().flatMap(renderGroup));
-  if (groups().every((g) => g.files.length === 0)) {
+  const list = h('div', { className: 'changes', tabindex: 0, onKeydown: onListKey }, ...(state.conflicts.length > 0 ? renderConflicts(state.conflicts) : []), ...groups().flatMap(renderGroup));
+  if (state.conflicts.length === 0 && groups().every((g) => g.files.length === 0)) {
     list.append(h('div', { className: 'empty' }, t('No changes')));
   }
 
@@ -399,7 +427,7 @@ function onListKey(e: KeyboardEvent): void {
     toggle([...selection]);
   } else if (e.key === 'Enter' && lead) {
     e.preventDefault();
-    vscode.postMessage({ type: 'diff', path: lead });
+    vscode.postMessage(files.find((f) => f.path === lead)?.status === 'C' ? { type: 'resolve', path: lead } : { type: 'diff', path: lead });
   } else if (e.key === 'a' && (e.ctrlKey || e.metaKey)) {
     e.preventDefault();
     selection = new Set(files.map((f) => f.path));

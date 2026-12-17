@@ -814,6 +814,21 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.continueOperation",
+        "title": "%command.unintellij.git.continueOperation%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.skipOperation",
+        "title": "%command.unintellij.git.skipOperation%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.abortOperation",
+        "title": "%command.unintellij.git.abortOperation%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.showNativeScmViews",
         "title": "%command.unintellij.git.showNativeScmViews%",
         "category": "%command.category%"
@@ -3241,6 +3256,26 @@
           "light": "#338555",
           "highContrast": "#6DB083",
           "highContrastLight": "#338555"
+        }
+      },
+      {
+        "id": "unintellij.operationContinue",
+        "description": "%color.unintellij.operationContinue%",
+        "defaults": {
+          "dark": "#6DB083",
+          "light": "#338555",
+          "highContrast": "#6DB083",
+          "highContrastLight": "#338555"
+        }
+      },
+      {
+        "id": "unintellij.operationAbort",
+        "description": "%color.unintellij.operationAbort%",
+        "defaults": {
+          "dark": "#F57E84",
+          "light": "#C54E58",
+          "highContrast": "#F57E84",
+          "highContrastLight": "#C54E58"
         }
       }
     ],

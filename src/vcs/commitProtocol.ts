@@ -40,6 +40,8 @@ export interface CommitViewState {
   changelistsEnabled: boolean;
   lists: ChangelistItem[];
   unversioned: FileItem[];
+  /** Files in conflict (IntelliJ's "Merge Conflicts" node): resolved before they can be committed. */
+  conflicts: FileItem[];
   /** Commit shortcut of the active keymap, shown on the button. */
   commitShortcut?: string;
 }
@@ -54,7 +56,9 @@ export type FromCommitView =
   | { type: 'preview'; path: string }
   | { type: 'refresh' }
   | { type: 'rollback'; paths: string[] }
-  | { type: 'newChangelist' };
+  | { type: 'newChangelist' }
+  /** Opens the Conflicts dialog, on `path` when given (its merge editor). */
+  | { type: 'resolve'; path?: string };
 
 export type ToCommitView =
   | { type: 'state'; state: CommitViewState }

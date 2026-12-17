@@ -233,3 +233,23 @@ body.vscode-high-contrast-light .file-icon.dark,
 body:not(.vscode-light):not(.vscode-high-contrast-light) .file-icon.light {
   display: none;
 }
+
+/* Merge Conflicts node of the changes list. */
+.link {
+  margin-left: 8px;
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.no-box {
+  flex: none;
+  width: 22px;
+}
+
+.row.conflicts .group-name {
+  color: var(--vscode-gitDecoration-conflictingResourceForeground);
+}

@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { UnIntelliJApi } from '../../src/extension';
@@ -135,5 +135,149 @@ suite('Version control', function () {
     await api.vcs.service.git(['checkout', '-b', 'feature/login']);
     await eventually('branch switched', () => api.vcs.service.repository?.state.HEAD?.name === 'feature/login');
     assert.strictEqual(state().branch, 'feature/login');
+  });
+
+  suite('conflicts', () => {
+    const service = () => api.vcs.service;
+    /** Runs a git command that is expected to stop on conflicts. */
+    const stopping = (...args: string[]) => {
+      try {
+        git(...args);
+      } catch {
+        // exit code 1: the operation stopped on conflicts
+      }
+    };
+    const commitFile = (name: string, content: string, message: string) => {
+      writeFileSync(file(name), content);
+      git('add', name);
+      git('commit', '-m', message);
+    };
+    const conflictNames = () => service().conflicts().map((c) => c.path.split(/[\\/]/).pop()).sort();
+    const stoppedOn = (kind: string | undefined, names: string[]) =>
+      eventually(`${kind ?? 'no operation'} with conflicts in ${names.join(', ') || 'nothing'}`, async () => {
+        await service().repository!.status();
+        await service().refreshOperation();
+        return service().operation === kind && conflictNames().join() === names.join();
+      });
+
+    suiteSetup(() => {
+      git('checkout', '-f', 'main');
+      git('branch', '-f', 'base');
+    });
+
+    teardown(() => {
+      for (const abort of [['cherry-pick', '--abort'], ['rebase', '--abort'], ['merge', '--abort'], ['revert', '--abort']]) {
+        try {
+          git(...abort);
+        } catch {
+          // none under way
+        }
+      }
+      git('checkout', '-f', 'main');
+      git('reset', '--hard', 'base');
+    });
+
+    test('a cherry-pick that conflicts is detected, resolved with a side and continued', async () => {
+      git('checkout', '-b', 'pick', 'base');
+      commitFile('a.txt', 'from pick\n', 'Change a on pick');
+      git('checkout', 'main');
+      commitFile('a.txt', 'from main\n', 'Change a on main');
+      stopping('cherry-pick', 'pick');
+      await stoppedOn('cherry-pick', ['a.txt']);
+
+      const shown = state();
+      assert.strictEqual(service().operation, 'cherry-pick');
+      assert.deepStrictEqual(names(shown.conflicts), ['a.txt']);
+      assert.ok(shown.lists.every((l) => l.files.every((f) => f.name !== 'a.txt')), 'a conflicted file is not in a changelist');
+
+      await service().acceptSide('theirs', [file('a.txt')]);
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'from pick\n');
+      assert.deepStrictEqual(conflictNames(), []);
+      assert.strictEqual(service().operation, 'cherry-pick', 'still to be continued');
+
+      await service().runOperation('continue');
+      assert.strictEqual(service().operation, undefined);
+      assert.strictEqual(git('log', '-1', '--format=%s').trim(), 'Change a on pick');
+      assert.strictEqual(git('status', '--porcelain').trim(), '');
+    });
+
+    test('a rebase stopping on each commit is continued step by step', async () => {
+      git('checkout', '-b', 'topic', 'base');
+      commitFile('a.txt', 'topic a\n', 'Topic a');
+      commitFile('b.txt', 'topic b\n', 'Topic b');
+      git('checkout', 'main');
+      commitFile('a.txt', 'main a\n', 'Main a');
+      commitFile('b.txt', 'main b\n', 'Main b');
+      git('checkout', 'topic');
+      stopping('rebase', 'main');
+      await stoppedOn('rebase', ['a.txt']);
+
+      // During a rebase "theirs" is the commit being replayed: taking it keeps the topic's work.
+      await service().acceptSide('theirs', [file('a.txt')]);
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'topic a\n');
+      await assert.rejects(service().runOperation('continue'), Error);
+      await stoppedOn('rebase', ['b.txt']);
+
+      await service().acceptSide('theirs', [file('b.txt')]);
+      await service().runOperation('continue');
+      assert.strictEqual(service().operation, undefined);
+      assert.strictEqual(git('log', '-1', '--format=%s').trim(), 'Topic b');
+    });
+
+    test('aborting a rebase gives the branch back as it was', async () => {
+      git('checkout', '-b', 'abort-me', 'base');
+      commitFile('a.txt', 'mine\n', 'Mine');
+      const before = git('rev-parse', 'HEAD').trim();
+      git('checkout', 'main');
+      commitFile('a.txt', 'theirs\n', 'Theirs');
+      git('checkout', 'abort-me');
+      stopping('rebase', 'main');
+      await stoppedOn('rebase', ['a.txt']);
+      assert.strictEqual(service().rebasedBranch, 'abort-me', 'HEAD is detached meanwhile: the widget names the branch');
+      await service().runOperation('abort');
+      assert.strictEqual(service().operation, undefined);
+      assert.strictEqual(git('rev-parse', 'HEAD').trim(), before);
+      assert.deepStrictEqual(conflictNames(), []);
+    });
+
+    test('a merge with a file deleted on one side: taking the deletion removes the file', async () => {
+      git('checkout', '-b', 'deleter', 'base');
+      git('rm', 'b.txt');
+      git('commit', '-m', 'Delete b');
+      git('checkout', 'main');
+      commitFile('b.txt', 'b edited on main\n', 'Edit b');
+      stopping('merge', 'deleter');
+      await stoppedOn('merge', ['b.txt']);
+      assert.deepStrictEqual(
+        service().conflicts().map((c) => c.status),
+        [15], // deleted by them
+      );
+
+      await service().acceptSide('theirs', [file('b.txt')]);
+      assert.deepStrictEqual(conflictNames(), []);
+      assert.ok(!existsSync(file('b.txt')));
+      await service().runOperation('continue');
+      assert.strictEqual(service().operation, undefined);
+      assert.strictEqual(git('rev-list', '--parents', '-1', 'HEAD').trim().split(' ').length, 3, 'a merge commit');
+    });
+
+    test('a merge conflict taking "yours" keeps the current content', async () => {
+      git('checkout', '-b', 'other', 'base');
+      commitFile('a.txt', 'other\n', 'Other');
+      git('checkout', 'main');
+      commitFile('a.txt', 'main\n', 'Main');
+      stopping('merge', 'other');
+      await stoppedOn('merge', ['a.txt']);
+      await service().acceptSide('yours', [file('a.txt')]);
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'main\n');
+      await service().runOperation('continue');
+      assert.strictEqual(service().operation, undefined);
+    });
+
+    test('nothing is reported when no operation is under way', async () => {
+      await stoppedOn(undefined, []);
+      assert.strictEqual(service().operation, undefined);
+      assert.deepStrictEqual(state().conflicts, []);
+    });
   });
 });

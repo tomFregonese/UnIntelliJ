@@ -4,7 +4,7 @@ import type { FromGitLog, ToGitLog } from '../../src/vcs/gitLogProtocol';
 import { layoutGraph } from '../../src/vcs/logLogic';
 
 const sent: FromGitLog[] = [];
-(globalThis as unknown as { acquireVsCodeApi: unknown }).acquireVsCodeApi = () => ({ postMessage: (m: FromGitLog) => sent.push(m) });
+(globalThis as unknown as { acquireVsCodeApi: unknown }).acquireVsCodeApi = () => ({ postMessage: (m: FromGitLog) => sent.push(m), getState: () => undefined, setState: () => undefined });
 
 const commits = [
   { hash: 'm'.repeat(40), subject: 'Merge feature', author: 'Tom', date: 'Today 10:00', refs: [{ name: 'main', kind: 'head' as const }] },
@@ -16,7 +16,7 @@ const graph = layoutGraph([
   { hash: commits[1].hash, parents: [commits[2].hash], author: '', email: '', date: 0, refs: [], subject: '' },
   { hash: commits[2].hash, parents: [], author: '', email: '', date: 0, refs: [], subject: '' },
 ]);
-const log: ToGitLog = { type: 'log', commits, graph, branches: ['main'], remoteBranches: ['origin/main'], authors: ['Ann', 'Tom'], filters: { text: '', branch: 'all', author: 'all', since: 'all', path: '' }, hasMore: true };
+const log: ToGitLog = { type: 'log', commits, graph, branches: ['main', 'feature/MCE-1-login', 'feature/MCE-2-pay', 'bugfix/typo'], remoteBranches: ['origin/main', 'origin/feature/MCE-1-login'], current: 'main', authors: ['Ann', 'Tom'], filters: { text: '', branch: 'all', author: 'all', since: 'all', path: '' }, hasMore: true };
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const deliver = async (data: unknown) => {
@@ -65,5 +65,78 @@ describe('Git log webview', () => {
   it('loads more commits on demand', () => {
     document.querySelector<HTMLButtonElement>('button.more')!.click();
     expect(sent.at(-1)).toEqual({ type: 'loadMore' });
+  });
+
+  describe('Branches panel', () => {
+    const names = () => [...document.querySelectorAll('.branch-row .branch-name')].map((n) => n.textContent);
+    const typeInSearch = async (value: string) => {
+      const box = document.querySelector<HTMLInputElement>('.branch-search')!;
+      box.value = value;
+      box.dispatchEvent(new Event('input'));
+      await flush();
+    };
+
+    it('lists HEAD, then local and remote branches in folders', () => {
+      expect(names()).toEqual(['HEAD (Current Branch)', 'Local', 'bugfix', 'typo', 'feature', 'MCE-1-login', 'MCE-2-pay', 'main', 'Remote', 'origin', 'feature', 'MCE-1-login', 'main']);
+    });
+
+    it('marks the checked-out branch', async () => {
+      expect(document.querySelector('.branch-row.current')!.textContent).toBe('main');
+    });
+
+    it('collapses and expands a folder with a click', async () => {
+      const folder = () => [...document.querySelectorAll<HTMLElement>('.branch-row.folder')].find((r) => r.textContent === 'bugfix')!;
+      folder().click();
+      await flush();
+      expect(names()).not.toContain('typo');
+      folder().click();
+      await flush();
+      expect(names()).toContain('typo');
+    });
+
+    it('filters the log by the clicked branch, and by all branches when it is clicked again', async () => {
+      [...document.querySelectorAll<HTMLElement>('.branch-row.branch')].find((r) => r.textContent === 'MCE-1-login')!.click();
+      expect(sent.at(-1)).toMatchObject({ type: 'filter', filters: { branch: 'feature/MCE-1-login' } });
+      await deliver({ ...log, filters: { ...log.filters, branch: 'feature/MCE-1-login' } });
+      expect(document.querySelector('.branch-row.selected')!.textContent).toBe('MCE-1-login');
+      expect(document.querySelector('.path-filter')!.textContent).toContain('feature/MCE-1-login');
+      [...document.querySelectorAll<HTMLElement>('.branch-row.branch')].find((r) => r.textContent === 'MCE-1-login')!.click();
+      expect(sent.at(-1)).toMatchObject({ type: 'filter', filters: { branch: 'all' } });
+      await deliver(log);
+    });
+
+    it('filters the log by HEAD', () => {
+      document.querySelector<HTMLElement>('.branch-row.head')!.click();
+      expect(sent.at(-1)).toMatchObject({ type: 'filter', filters: { branch: 'HEAD' } });
+    });
+
+    it('searches branches by name, whatever the folder, and highlights the match', async () => {
+      await typeInSearch('mce');
+      expect(names()).toEqual(['Local', 'feature', 'MCE-1-login', 'MCE-2-pay', 'Remote', 'origin', 'feature', 'MCE-1-login']);
+      expect(document.querySelector('.branch-row.branch mark')!.textContent).toBe('MCE');
+      await typeInSearch('typo');
+      expect(names()).toEqual(['Local', 'bugfix', 'typo']);
+    });
+
+    it('says when nothing matches', async () => {
+      await typeInSearch('zzz');
+      expect(document.querySelector('.branch-tree .empty')!.textContent).toBe('No branches match');
+    });
+
+    it('filters the log by the first match on Enter, and clears the search on Escape', async () => {
+      await typeInSearch('pay');
+      document.querySelector('.branch-search')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      expect(sent.at(-1)).toMatchObject({ type: 'filter', filters: { branch: 'feature/MCE-2-pay' } });
+      document.querySelector('.branch-search')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await flush();
+      expect(document.querySelector<HTMLInputElement>('.branch-search')!.value).toBe('');
+    });
+
+    it('hides and shows with its toolbar button', async () => {
+      document.querySelector<HTMLButtonElement>('.toolbar .tool')!.click();
+      expect(document.querySelector('.branches')).toBeNull();
+      document.querySelector<HTMLButtonElement>('.toolbar .tool')!.click();
+      expect(document.querySelector('.branches')).not.toBeNull();
+    });
   });
 });

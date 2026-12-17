@@ -135,6 +135,30 @@
   text-decoration: none !important;
 }
 
+/* Continue and Abort of a merge or rebase under way: IntelliJ's green and red squares. */
+.unintellij-titlebar-widgets .statusbar-item[id$='unintellij.branch.continue'],
+.unintellij-titlebar-widgets .statusbar-item[id$='unintellij.branch.abort'] {
+  justify-content: center;
+  min-width: 28px;
+  padding: 0 4px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.unintellij-titlebar-widgets .statusbar-item[id$='unintellij.branch.continue'] {
+  background-color: var(--vscode-unintellij-operationContinue) !important;
+}
+
+.unintellij-titlebar-widgets .statusbar-item[id$='unintellij.branch.abort'] {
+  background-color: var(--vscode-unintellij-operationAbort) !important;
+}
+
+.unintellij-titlebar-widgets .statusbar-item[id$='unintellij.branch.continue'] a,
+.unintellij-titlebar-widgets .statusbar-item[id$='unintellij.branch.abort'] a {
+  color: #fff !important;
+}
+
 /* VS Code's own branch entry duplicates UnIntelliJ's branch widget. */
 .monaco-workbench .part.statusbar .statusbar-item[id^='status.scm.'] {
   display: none !important;
@@ -167,6 +191,14 @@
 /* Marker entry shown by UnIntelliJ while it runs (see islands.js): never visible. */
 .statusbar-item[id$="unintellij.alive"] {
   display: none !important;
+}
+
+/* Branch widget counts (colored by islands.js). */
+.unintellij-count.incoming {
+  color: var(--vscode-unintellij-incomingCommits);
+}
+.unintellij-count.outgoing {
+  color: var(--vscode-unintellij-outgoingCommits);
 }
 
 /* Project and branch popups opened under their widget, like IntelliJ (see islands.js). */

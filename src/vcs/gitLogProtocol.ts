@@ -41,7 +41,7 @@ export interface CommitDetails {
 }
 
 export type ToGitLog =
-  | { type: 'log'; commits: CommitRow[]; graph: GraphRow[]; branches: string[]; remoteBranches: string[]; authors: string[]; filters: LogFilters; hasMore: boolean }
+  | { type: 'log'; commits: CommitRow[]; graph: GraphRow[]; branches: string[]; remoteBranches: string[]; /** The checked-out branch (none when HEAD is detached). */ current?: string; authors: string[]; filters: LogFilters; hasMore: boolean }
   | { type: 'details'; details: CommitDetails }
   | { type: 'unavailable'; reason: string };
 

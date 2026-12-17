@@ -11,9 +11,9 @@
 (function () {
   'use strict';
 
-  // The branch counts have their own status bar entries (colored by the extension itself): they are
-  // moved with the branch name so the title bar block still reads as one widget.
-  var LEFT = ['unintellij.project', 'unintellij.branch.name', 'unintellij.branch.incoming', 'unintellij.branch.outgoing'];
+  // The Continue / Abort buttons of a merge or rebase under way have their own status bar entries (colored by
+  // the extension itself): they are moved with the branch name so the title bar block still reads as one widget.
+  var LEFT = ['unintellij.project', 'unintellij.branch.name', 'unintellij.branch.continue', 'unintellij.branch.abort'];
   var RIGHT = ['unintellij.run.selector', 'unintellij.run.run', 'unintellij.run.debug', 'unintellij.run.stop'];
 
   function findItem(id) {
@@ -89,6 +89,39 @@
       if (item.style.order !== order) {
         item.style.order = order;
       }
+    });
+  }
+
+  /** IntelliJ colors the branch widget counts: blue ↙ incoming, green ↗ outgoing. */
+  function colorCounts() {
+    var item = findItem('unintellij.branch.name');
+    if (!item) {
+      return;
+    }
+    var walker = document.createTreeWalker(item, window.NodeFilter.SHOW_TEXT);
+    var nodes = [];
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (/[↙↗]\d/.test(node.nodeValue) && !(node.parentElement && node.parentElement.classList.contains('unintellij-count'))) {
+        nodes.push(node);
+      }
+    }
+    nodes.forEach(function (textNode) {
+      var parts = textNode.nodeValue.split(/([↙↗]\d+)/);
+      var fragment = document.createDocumentFragment();
+      parts.forEach(function (part) {
+        if (!part) {
+          return;
+        }
+        if (/^[↙↗]\d+$/.test(part)) {
+          var span = document.createElement('span');
+          span.className = 'unintellij-count ' + (part[0] === '↙' ? 'incoming' : 'outgoing');
+          span.textContent = part;
+          fragment.appendChild(span);
+        } else {
+          fragment.appendChild(document.createTextNode(part));
+        }
+      });
+      textNode.parentNode.replaceChild(fragment, textNode);
     });
   }
 
@@ -558,6 +591,7 @@
     }
     place(LEFT, 'left');
     place(RIGHT, 'right');
+    colorCounts();
     projectFirst();
     keepDecorationColors();
     watchQuickInput();

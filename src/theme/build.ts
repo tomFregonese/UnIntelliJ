@@ -490,6 +490,8 @@ export const EXTENSION_COLORS: { id: string; description: string; value: (p: The
   { id: 'unintellij.todoForeground', description: 'TODO and FIXME comments, like IntelliJ.', value: (p) => p.editor.todo },
   { id: 'unintellij.todoStripe', description: 'Scrollbar mark of TODO and FIXME comments.', value: (p) => p.editor.todoStripe },
   { id: 'unintellij.outgoingCommits', description: 'Outgoing commits count of the branch widget.', value: (p) => p.ui.success },
+  { id: 'unintellij.operationContinue', description: 'Continue button of the branch widget (merge, rebase, cherry-pick or revert under way).', value: (p) => p.ui.success },
+  { id: 'unintellij.operationAbort', description: 'Abort button of the branch widget (merge, rebase, cherry-pick or revert under way).', value: (p) => p.ui.error },
 ];
 
 export function buildExtensionColors(p: ThemePalette): Record<string, string> {

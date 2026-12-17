@@ -31,7 +31,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
     restoreNativeViews: () => nativeScmViews.restore(),
     disposables: [
       gitLog,
-      new Conflicts(service, log),
+      new Conflicts(service, log, context.extensionUri),
       service,
       commitView,
       branches,

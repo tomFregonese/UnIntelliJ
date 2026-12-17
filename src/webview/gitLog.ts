@@ -1,12 +1,22 @@
 /** Git tool window (log) UI: filters, commit graph, details. Runs in the webview. */
 import type { CommitDetails, CommitContext, CommitRow, FromGitLog, LogFilters, ToGitLog } from '../vcs/gitLogProtocol';
+import { buildBranchTree, filterBranchTree, firstBranch, matchRange, type BranchNode } from '../vcs/branchTreeLogic';
 import type { GraphRow } from '../vcs/logLogic';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
 
-declare function acquireVsCodeApi(): { postMessage(message: FromGitLog): void };
+interface Persisted {
+  branchesOpen?: boolean;
+  /** Width of the Branches panel, in pixels. */
+  branchesWidth?: number;
+  /** Folders and sections of the Branches panel that are collapsed. */
+  collapsed?: string[];
+}
+
+declare function acquireVsCodeApi(): { postMessage(message: FromGitLog): void; getState(): Persisted | undefined; setState(state: Persisted): void };
 const vscode = acquireVsCodeApi();
+const saved = vscode.getState();
 
 const LANE = 12;
 const ROW = 22;
@@ -18,6 +28,7 @@ let commits: CommitRow[] = [];
 let graph: GraphRow[] = [];
 let branches: string[] = [];
 let remoteBranches: string[] = [];
+let current: string | undefined;
 let authors: string[] = [];
 let filters: LogFilters | undefined;
 let hasMore = false;
@@ -25,6 +36,15 @@ let selected: string | undefined;
 let details: CommitDetails | undefined;
 let unavailable: string | undefined;
 let textTimer: ReturnType<typeof setTimeout> | undefined;
+/** The Branches panel (IntelliJ's): open by default, except in the narrow side bar where it would crowd the log. */
+let branchesOpen = saved?.branchesOpen ?? !window.matchMedia?.('(max-width: 700px)').matches;
+let branchesWidth = saved?.branchesWidth ?? 220;
+const collapsed = new Set(saved?.collapsed ?? []);
+let branchQuery = '';
+
+function persist(): void {
+  vscode.setState({ branchesOpen, branchesWidth, collapsed: [...collapsed] });
+}
 
 type Child = Node | string | false | null | undefined;
 /** The New UI file icon, one image per theme kind (CSS shows the right one). */
@@ -103,23 +123,126 @@ function dropdown(label: string, value: string, options: [string, string][], onC
   return el;
 }
 
-/** IntelliJ's Branch filter: All, the current branch, then local and remote branches in groups. */
-function branchDropdown(value: string): HTMLElement {
-  const label = t('Branch');
-  const option = (v: string, text: string) => h('option', { value: v, selected: v === value }, `${label}: ${text}`);
-  const group = (name: string, names: string[]) => {
-    const el = h('optgroup', { label: name });
-    el.append(...names.map((b) => option(b, b)));
-    return names.length > 0 && el;
+const LOCAL = '__local__';
+const REMOTE = '__remote__';
+
+function icon(name: string): HTMLElement {
+  return h('span', { className: `icon icon-${name}`, 'aria-hidden': 'true' });
+}
+
+/** The name with the searched text highlighted. */
+function highlighted(name: string): Child[] {
+  const range = matchRange(name, branchQuery);
+  return range ? [name.slice(0, range[0]), h('mark', {}, name.slice(range[0], range[1])), name.slice(range[1])] : [name];
+}
+
+/** Clicking the branch shown in the log goes back to all branches, like IntelliJ's tree. */
+function pickBranch(ref: string): void {
+  setFilter({ branch: filters?.branch === ref ? 'all' : ref });
+}
+
+function branchRows(nodes: BranchNode[], depth: number, local: boolean): HTMLElement[] {
+  const searching = branchQuery.trim() !== '';
+  return nodes.flatMap((node) => {
+    const indent = `${8 + depth * 14}px`;
+    if (node.ref === undefined) {
+      const open = searching || !collapsed.has(node.key);
+      const toggle = (): void => {
+        if (!collapsed.delete(node.key)) {
+          collapsed.add(node.key);
+        }
+        persist();
+        render();
+      };
+      const row = h('div', { className: 'branch-row folder', style: `padding-left:${indent}`, title: node.key, onClick: toggle }, icon(open ? 'chevron-down' : 'chevron-right'), icon('symbol-folder'), h('span', { className: 'branch-name' }, ...highlighted(node.name)));
+      return [row, ...(open ? branchRows(node.children, depth + 1, local) : [])];
+    }
+    const isCurrent = local && node.ref === current;
+    const row = h(
+      'div',
+      { className: `branch-row branch${node.ref === filters?.branch ? ' selected' : ''}${isCurrent ? ' current' : ''}`, style: `padding-left:${indent}`, title: isCurrent ? t('{0} (current branch)', node.ref) : node.ref, onClick: () => pickBranch(node.ref!) },
+      h('span', { className: 'chevron-space' }),
+      icon('git-branch'),
+      h('span', { className: 'branch-name' }, ...highlighted(node.name)),
+    );
+    return [row];
+  });
+}
+
+function branchSection(id: string, title: string, nodes: BranchNode[], local: boolean): HTMLElement[] {
+  if (nodes.length === 0) {
+    return [];
+  }
+  const searching = branchQuery.trim() !== '';
+  const open = searching || !collapsed.has(id);
+  const toggle = (): void => {
+    if (!collapsed.delete(id)) {
+      collapsed.add(id);
+    }
+    persist();
+    render();
   };
-  return h(
-    'select',
-    { title: label, onChange: (e: Event) => setFilter({ branch: (e.target as HTMLSelectElement).value }) },
-    option('all', t('All')),
-    option('HEAD', t('HEAD (Current Branch)')),
-    group(t('Local'), branches),
-    group(t('Remote'), remoteBranches),
-  );
+  return [h('div', { className: 'branch-row section', onClick: toggle }, icon(open ? 'chevron-down' : 'chevron-right'), h('span', { className: 'branch-name' }, title)), ...(open ? branchRows(nodes, 1, local) : [])];
+}
+
+/** IntelliJ's Branches panel: search by name, HEAD, then the local and remote branches in folders. */
+function renderBranches(): HTMLElement {
+  const search = h('input', {
+    type: 'text',
+    className: 'branch-search',
+    placeholder: t('Search branches'),
+    value: branchQuery,
+    spellcheck: 'false',
+    onInput: (e: Event) => {
+      branchQuery = (e.target as HTMLInputElement).value;
+      render();
+    },
+    onKeydown: (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && branchQuery) {
+        e.preventDefault();
+        branchQuery = '';
+        render();
+      } else if (e.key === 'Enter') {
+        const first = firstBranch([...filterBranchTree(buildBranchTree(branches), branchQuery), ...filterBranchTree(buildBranchTree(remoteBranches), branchQuery)]);
+        if (first) {
+          setFilter({ branch: first });
+        }
+      }
+    },
+  });
+  const searching = branchQuery.trim() !== '';
+  const local = filterBranchTree(buildBranchTree(branches), branchQuery);
+  const remote = filterBranchTree(buildBranchTree(remoteBranches), branchQuery);
+  const rows: HTMLElement[] = [
+    ...(searching ? [] : [h('div', { className: `branch-row head${filters?.branch === 'HEAD' ? ' selected' : ''}`, title: t('The commits of the checked-out branch'), onClick: () => pickBranch('HEAD') }, h('span', { className: 'chevron-space' }), icon('git-commit'), h('span', { className: 'branch-name' }, t('HEAD (Current Branch)')))]),
+    ...branchSection(LOCAL, t('Local'), local, true),
+    ...branchSection(REMOTE, t('Remote'), remote, false),
+  ];
+  if (searching && local.length === 0 && remote.length === 0) {
+    rows.push(h('div', { className: 'empty' }, t('No branches match')));
+  } else if (branches.length === 0 && remoteBranches.length === 0) {
+    rows.push(h('div', { className: 'empty' }, t('No branches')));
+  }
+  const resizer = h('div', {
+    className: 'resizer',
+    onMousedown: (down: MouseEvent) => {
+      down.preventDefault();
+      const split = document.querySelector<HTMLElement>('.split')!;
+      const start = { x: down.clientX, width: branchesWidth };
+      const move = (e: MouseEvent): void => {
+        branchesWidth = Math.max(140, Math.min(500, start.width + e.clientX - start.x));
+        split.style.setProperty('--branches-width', `${branchesWidth}px`);
+      };
+      const up = (): void => {
+        window.removeEventListener('mousemove', move);
+        window.removeEventListener('mouseup', up);
+        persist();
+      };
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+    },
+  });
+  return h('div', { className: 'branches' }, h('div', { className: 'branch-search-box' }, icon('search'), search), h('div', { className: 'branch-tree' }, ...rows), resizer);
 }
 
 function renderToolbar(): HTMLElement {
@@ -137,10 +260,23 @@ function renderToolbar(): HTMLElement {
   return h(
     'div',
     { className: 'toolbar' },
+    h(
+      'button',
+      {
+        className: `tool${branchesOpen ? ' on' : ''}`,
+        title: branchesOpen ? t('Hide Branches') : t('Show Branches'),
+        onClick: () => {
+          branchesOpen = !branchesOpen;
+          persist();
+          render();
+        },
+      },
+      icon('git-branch'),
+    ),
     text,
-    branchDropdown(f.branch),
     dropdown(t('User'), f.author, [['all', t('All')], ...authors.map((a): [string, string] => [a, a])], (v) => setFilter({ author: v })),
     dropdown(t('Date'), f.since, [['all', t('All')], ['1', t('Last 24 hours')], ['7', t('Last 7 days')], ['30', t('Last 30 days')]], (v) => setFilter({ since: v })),
+    f.branch !== 'all' && f.branch !== 'HEAD' && h('span', { className: 'path-filter', title: t('Showing the commits of this branch') }, `${t('Branch')}: ${f.branch}`, h('button', { className: 'tool', title: t('Clear'), onClick: () => setFilter({ branch: 'all' }) }, h('span', { className: 'icon icon-close' }))),
     f.path && h('span', { className: 'path-filter', title: t('Showing history of this path') }, `Path: ${f.path}`, h('button', { className: 'tool', title: t('Clear'), onClick: () => setFilter({ path: '' }) }, h('span', { className: 'icon icon-close' }))),
     h('button', { className: 'tool', title: t('Refresh'), onClick: () => vscode.postMessage({ type: 'refresh' }) }, h('span', { className: 'icon icon-refresh' })),
   );
@@ -231,7 +367,19 @@ function render(): void {
   const scroll = document.querySelector('.log')?.scrollTop ?? 0;
   const focused = document.activeElement?.classList.contains('log');
   const searchFocused = document.activeElement?.getAttribute('type') === 'search';
-  app.replaceChildren(renderToolbar(), h('div', { className: 'split' }, renderTable(), renderDetails()));
+  const branchSearchFocused = document.activeElement?.classList.contains('branch-search');
+  const treeScroll = document.querySelector('.branch-tree')?.scrollTop ?? 0;
+  const split = h('div', { className: `split${branchesOpen ? ' with-branches' : ''}`, style: `--branches-width:${branchesWidth}px` }, ...(branchesOpen ? [renderBranches()] : []), renderTable(), renderDetails());
+  app.replaceChildren(renderToolbar(), split);
+  const tree = document.querySelector<HTMLElement>('.branch-tree');
+  if (tree) {
+    tree.scrollTop = treeScroll;
+  }
+  if (branchSearchFocused) {
+    const box = document.querySelector<HTMLInputElement>('.branch-search')!;
+    box.focus();
+    box.setSelectionRange(box.value.length, box.value.length);
+  }
   const log = document.querySelector<HTMLElement>('.log')!;
   log.scrollTop = scroll;
   if (focused) {
@@ -247,7 +395,7 @@ window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
   const data = event.data;
   if (data.type === 'log') {
     unavailable = undefined;
-    ({ commits, graph, branches, remoteBranches, authors, filters, hasMore } = data);
+    ({ commits, graph, branches, remoteBranches, current, authors, filters, hasMore } = data);
     if (selected && !commits.some((c) => c.hash === selected)) {
       selected = undefined;
       details = undefined;

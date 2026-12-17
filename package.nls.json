@@ -105,6 +105,9 @@
   "command.unintellij.git.showLog": "Show Git Log",
   "command.unintellij.git.showFileHistory": "Show History for Current File",
   "command.unintellij.git.resolveConflicts": "Resolve Conflicts…",
+  "command.unintellij.git.continueOperation": "Continue Merge, Rebase, Cherry-pick or Revert",
+  "command.unintellij.git.skipOperation": "Skip Commit in Rebase, Cherry-pick or Revert",
+  "command.unintellij.git.abortOperation": "Abort Merge, Rebase, Cherry-pick or Revert",
   "command.unintellij.git.showNativeScmViews": "Show VS Code's Source Control Views Again",
   "command.unintellij.git.copyRevision": "Copy Revision Number",
   "command.unintellij.git.checkoutRevision": "Checkout Revision",
@@ -175,5 +178,7 @@
   "color.unintellij.incomingCommits": "Incoming commits count of the branch widget.",
   "color.unintellij.todoForeground": "TODO and FIXME comments, like IntelliJ.",
   "color.unintellij.todoStripe": "Scrollbar mark of TODO and FIXME comments.",
-  "color.unintellij.outgoingCommits": "Outgoing commits count of the branch widget."
+  "color.unintellij.outgoingCommits": "Outgoing commits count of the branch widget.",
+  "color.unintellij.operationContinue": "Continue button of the branch widget (merge, rebase, cherry-pick or revert under way).",
+  "color.unintellij.operationAbort": "Abort button of the branch widget (merge, rebase, cherry-pick or revert under way)."
 }

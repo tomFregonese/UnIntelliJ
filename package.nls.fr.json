@@ -105,6 +105,9 @@
   "command.unintellij.git.showLog": "Afficher le log Git",
   "command.unintellij.git.showFileHistory": "Afficher l'historique du fichier courant",
   "command.unintellij.git.resolveConflicts": "Résoudre les conflits…",
+  "command.unintellij.git.continueOperation": "Continuer la fusion, le rebase, le cherry-pick ou le revert",
+  "command.unintellij.git.skipOperation": "Ignorer le commit en cours du rebase, cherry-pick ou revert",
+  "command.unintellij.git.abortOperation": "Abandonner la fusion, le rebase, le cherry-pick ou le revert",
   "command.unintellij.git.showNativeScmViews": "Réafficher les vues Source Control de VS Code",
   "command.unintellij.git.copyRevision": "Copier le numéro de révision",
   "command.unintellij.git.checkoutRevision": "Extraire la révision",
@@ -175,5 +178,7 @@
   "color.unintellij.incomingCommits": "Nombre de commits entrants du widget de branche.",
   "color.unintellij.todoForeground": "Commentaires TODO et FIXME, comme IntelliJ.",
   "color.unintellij.todoStripe": "Marque des commentaires TODO et FIXME dans la barre de défilement.",
-  "color.unintellij.outgoingCommits": "Nombre de commits sortants du widget de branche."
+  "color.unintellij.outgoingCommits": "Nombre de commits sortants du widget de branche.",
+  "color.unintellij.operationContinue": "Bouton Continuer du widget de branche (fusion, rebase, cherry-pick ou revert en cours).",
+  "color.unintellij.operationAbort": "Bouton Abandonner du widget de branche (fusion, rebase, cherry-pick ou revert en cours)."
 }

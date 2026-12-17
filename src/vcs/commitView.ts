@@ -77,11 +77,11 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
 
   state(): CommitViewState {
     if (!this.vcs.available) {
-      return { available: false, reason: t('The built-in Git extension is disabled.'), changelistsEnabled: false, lists: [], unversioned: [] };
+      return { available: false, reason: t('The built-in Git extension is disabled.'), changelistsEnabled: false, lists: [], unversioned: [], conflicts: [] };
     }
     const repository = this.vcs.repository;
     if (!repository) {
-      return { available: false, reason: t('No Git repository in this workspace.'), changelistsEnabled: false, lists: [], unversioned: [] };
+      return { available: false, reason: t('No Git repository in this workspace.'), changelistsEnabled: false, lists: [], unversioned: [], conflicts: [] };
     }
     const root = repository.rootUri.fsPath;
     const webview = this.view?.webview;
@@ -100,13 +100,17 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       icon: icon(path.basename(c.path)),
     });
     const { lists, unversioned } = this.vcs.groupedChanges();
+    // Conflicted files leave the changelists: they cannot be committed before they are resolved.
+    const conflicted = (c: FileChange): boolean => c.status === 'C';
+    const conflicts = lists.flatMap((l) => l.files.filter(conflicted));
     return {
       available: true,
       repository: path.basename(root),
       branch: repository.state.HEAD?.name ?? repository.state.HEAD?.commit?.slice(0, 8),
       changelistsEnabled: getSetting('vcs.changelists.enabled'),
-      lists: lists.map((l) => ({ id: l.id, name: l.name, active: l.active, files: l.files.map(item) })),
+      lists: lists.map((l) => ({ id: l.id, name: l.name, active: l.active, files: l.files.filter((c) => !conflicted(c)).map(item) })),
       unversioned: unversioned.map(item),
+      conflicts: conflicts.map(item),
       commitShortcut: shortcutFor('unintellij.commit'),
     };
   }
@@ -152,6 +156,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           break;
         case 'newChangelist':
           await this.newChangelist();
+          break;
+        case 'resolve':
+          await vscode.commands.executeCommand('unintellij.git.resolveConflicts', message.path);
           break;
         case 'commit':
           await this.commit(message.paths, message.message, message.amend, message.push, message.amendTarget);

@@ -136,6 +136,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       branches: branches.split('\n').filter(Boolean),
       // origin/HEAD is shown as "origin" by refname:short: an alias, not a branch.
       remoteBranches: remoteBranches.split('\n').filter((b) => b && b.includes('/') && !b.endsWith('/HEAD')),
+      current: repository.state.HEAD?.name,
       authors: [...new Set(authors.split('\n').filter(Boolean))].sort((a, b) => a.localeCompare(b)),
       filters,
       hasMore,
@@ -215,7 +216,10 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     try {
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.vcs.git(args));
     } catch (error) {
-      void showGitError(error, this.log, title);
+      // Stopped on conflicts: the conflicts warning and the Commit tool window take it from here.
+      if (!(await this.vcs.stoppedOnConflicts())) {
+        void showGitError(error, this.log, title);
+      }
     }
     await this.refresh();
   }
