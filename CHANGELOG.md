@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Islands+: a selected file keeps its Git color in the Project view (untracked in red, added in green…). VS Code turned every selected name to the selection color; without Islands+ it can't be changed.
+
 ## 0.9.2
 
 - Extension packs: EditorConfig is no longer in the Java and Web packs (it does nothing without a `.editorconfig` file); the C# / .NET pack keeps it.

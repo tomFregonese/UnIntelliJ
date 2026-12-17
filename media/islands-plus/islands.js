@@ -488,6 +488,45 @@
     closeUsages(false);
   });
 
+  /*
+   * VS Code colors file names by Git status (untracked in red, added in green...) through one generated
+   * class per color, but its own rule `.monaco-list:focus .selected .monaco-icon-label { color: inherit !important }`
+   * turns the name to the selection color as soon as the row is selected. IntelliJ keeps the status
+   * color on a selected row: this copies each generated rule under a selector that beats VS Code's.
+   */
+  var DECORATION_RULE = /^\.monaco-decoration-itemColor--([\w-]+)$/;
+  var decorationStyle;
+  var decorationSignature = '';
+
+  function keepDecorationColors() {
+    var signature = '';
+    var rules = [];
+    document.querySelectorAll('style').forEach(function (style) {
+      var list = style !== decorationStyle && style.sheet && style.sheet.cssRules;
+      if (!list) {
+        return;
+      }
+      signature += list.length + ',';
+      for (var i = 0; i < list.length; i++) {
+        var rule = list[i];
+        var match = rule.selectorText && DECORATION_RULE.exec(rule.selectorText);
+        if (match && rule.style.color) {
+          rules.push('.monaco-list:focus .monaco-list-row.selected .monaco-icon-label.' + rule.selectorText.slice(1) + '{color:' + rule.style.color + ' !important}');
+        }
+      }
+    });
+    if (signature === decorationSignature) {
+      return;
+    }
+    decorationSignature = signature;
+    if (!decorationStyle) {
+      decorationStyle = document.createElement('style');
+      decorationStyle.id = 'unintellij-decoration-colors';
+      document.head.appendChild(decorationStyle);
+    }
+    decorationStyle.textContent = rules.join('\n');
+  }
+
   /** Time UnIntelliJ gets to start before Islands+ is switched off (extensions start after the window). */
   var GRACE_MS = 30000;
   var started = Date.now();
@@ -501,6 +540,9 @@
     var sheet = document.querySelector('link[href$="unintellij-islands.css"]');
     if (sheet && sheet.disabled === active) {
       sheet.disabled = !active;
+    }
+    if (decorationStyle) {
+      decorationStyle.disabled = !active;
     }
     document.querySelectorAll('.unintellij-titlebar-widgets').forEach(function (element) {
       element.style.display = active ? '' : 'none';
@@ -517,6 +559,7 @@
     place(LEFT, 'left');
     place(RIGHT, 'right');
     projectFirst();
+    keepDecorationColors();
     watchQuickInput();
     connectBridge();
     sendTheme();
