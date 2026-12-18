@@ -170,6 +170,8 @@ function searchMove(direction?: 1 | -1): void {
 }
 
 function onKey(e: KeyboardEvent): void {
+  // The pointer stays where it was: its hover highlight would show a second row while the keyboard moves the selection.
+  document.body.classList.add('keyboard');
   const index = rows.findIndex((r) => r.key === selected);
   const row = rows[index];
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
@@ -253,6 +255,8 @@ function onKey(e: KeyboardEvent): void {
   }
   e.preventDefault();
 }
+
+window.addEventListener('mousemove', () => document.body.classList.remove('keyboard'));
 
 window.addEventListener('message', (event: MessageEvent<ToDatabaseView>) => {
   if (event.data.type === 'rows') {

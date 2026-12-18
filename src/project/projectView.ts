@@ -66,6 +66,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly vcs: VcsService,
+    private readonly log: vscode.LogOutputChannel,
   ) {
     this.mode = context.workspaceState.get<ProjectMode>(MODE_KEY, 'project');
     this.showHidden = context.workspaceState.get<boolean>(SHOW_HIDDEN_KEY, false);
@@ -147,6 +148,9 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   private async onMessage(message: FromProjectView): Promise<void> {
     switch (message.type) {
+      case 'error':
+        this.log.error(`Project view page: ${message.message}`);
+        break;
       case 'ready':
         await this.postSnapshot();
         this.gitSoon(0);
@@ -252,6 +256,9 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
             this.post({ type: 'snapshot', snapshot, iconBase: view.webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'icons')).toString() });
           }
         } while (this.again);
+      } catch (error) {
+        this.log.error(`Project view: cannot read the tree: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+        this.post({ type: 'failed', message: t('The project could not be read. See the UnIntelliJ output.') });
       } finally {
         this.posting = undefined;
       }

@@ -369,6 +369,7 @@ export const FR: Record<string, string> = {
   "No": "Non",
   "No Git repository in this workspace.": "Aucun dépôt Git dans cet espace de travail.",
   "No Java packages in this project": "Aucun package Java dans ce projet",
+  "The project could not be read. See the UnIntelliJ output.": "Le projet n'a pas pu être lu. Voir la sortie UnIntelliJ.",
   "No PostgreSQL data source yet.": "Aucune source de données PostgreSQL pour l'instant.",
   "No Problems Found": "Aucun problème détecté",
   "No bracket pair guides": "Pas de guides de paires de crochets",

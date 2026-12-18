@@ -11,17 +11,24 @@ export type IconSection = {
 };
 export const iconTheme = fileIconTheme as unknown as IconSection & { iconDefinitions: Record<string, { iconPath: string }>; light: IconSection };
 
+/** The value for a key of one of the theme's maps, not what every object has (`constructor`, `toString`: names of real files). */
+function own(map: Record<string, string>, key: string): string | undefined {
+  return Object.hasOwn(map, key) ? map[key] : undefined;
+}
+
 /** Icon id for a file name, resolved like VS Code does: full name, then longest extension, then default. */
 export function fileIconId(fileName: string, section: IconSection = iconTheme): string {
   const lower = fileName.toLowerCase();
-  if (section.fileNames[lower]) {
-    return section.fileNames[lower];
+  const named = own(section.fileNames, lower);
+  if (named) {
+    return named;
   }
   const parts = lower.split('.');
   for (let i = 1; i < parts.length; i++) {
     const ext = parts.slice(i).join('.');
-    if (section.fileExtensions[ext]) {
-      return section.fileExtensions[ext];
+    const byExtension = own(section.fileExtensions, ext);
+    if (byExtension) {
+      return byExtension;
     }
   }
   return section.file;
@@ -29,7 +36,7 @@ export function fileIconId(fileName: string, section: IconSection = iconTheme): 
 
 /** Icon id for a folder name: special names (test, node_modules…), else the plain or root folder. */
 export function folderIconId(name: string, root: boolean, section: IconSection = iconTheme): string {
-  return section.folderNames[name.toLowerCase()] ?? (root ? section.rootFolder : section.folder);
+  return own(section.folderNames, name.toLowerCase()) ?? (root ? section.rootFolder : section.folder);
 }
 
 /** Path of an icon, relative to the extension's `icons` folder (`files/java.svg`). */

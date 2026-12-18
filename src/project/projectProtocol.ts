@@ -41,10 +41,14 @@ export type ToProjectView =
   | { type: 'children'; children: Record<string, ProjectNode[]> }
   | { type: 'git'; git: GitDecorations }
   /** Select (and scroll to) these rows once the snapshot is shown; the first one gets the focus. */
-  | { type: 'select'; ids: string[] };
+  | { type: 'select'; ids: string[] }
+  /** The tree could not be read: shown in place of the list, so that the view is never silently empty. */
+  | { type: 'failed'; message: string };
 
 export type FromProjectView =
   | { type: 'ready' }
+  /** The page itself failed (an uncaught error): written to the UnIntelliJ output. */
+  | { type: 'error'; message: string }
   | { type: 'open'; id: string }
   | { type: 'expand'; id: string; open: boolean }
   | { type: 'select'; ids: string[] }

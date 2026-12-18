@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.5
+
+- Project view: when the tree cannot be read, the view says so instead of staying empty, and the error is written to the UnIntelliJ output (errors of the page itself too).
+- Project view: the list could stay empty when a file or folder had a name that every JavaScript object already has (`constructor`, `valueOf`, `toString`…). Such names now get their icon like any other.
+- Project and Database views: moving the selection with the arrow keys no longer leaves the previous row highlighted. The mouse pointer stayed on it and its hover highlight showed next to the selected row; the hover is hidden while you use the keyboard and comes back when the mouse moves.
+
 ## 0.9.4
 
 - Project view: UnIntelliJ now draws the tree itself instead of using VS Code's tree view, so a selected file keeps its Git color (untracked in red, added in green…) with or without Islands+. Folders that hold changes take the color of the most important one, files and folders Git ignores are dimmed, and long names scroll sideways with the selection spanning the whole width. Modes, menu, shortcuts, clipboard (also to Finder / File Explorer), drag and drop to move files, Expand / Collapse All and Select Opened File work as before; names no longer carry the small status letter VS Code added at the right.

@@ -236,6 +236,8 @@ tree.addEventListener('click', (event) => {
 });
 
 tree.addEventListener('keydown', (event) => {
+  // The pointer stays where it was: its hover highlight would show a second row while the keyboard moves the selection.
+  document.body.classList.add('keyboard');
   const mods = modifiers(event);
   const page = Math.max(1, Math.floor(tree.clientHeight / ROW_HEIGHT) - 1);
   const outcome = onKey(rows, state, event.key, mods, page);
@@ -273,6 +275,7 @@ function typeName(event: KeyboardEvent): void {
   }
 }
 
+window.addEventListener('mousemove', () => document.body.classList.remove('keyboard'));
 tree.addEventListener('scroll', renderSoon, { passive: true });
 new ResizeObserver(renderSoon).observe(tree);
 // The view was focused from outside (Alt+1, the Project button): the keyboard goes to the list.
@@ -412,6 +415,12 @@ window.addEventListener('message', (event: MessageEvent<ToProjectView>) => {
     case 'git':
       applyGit(message.git);
       break;
+    case 'failed':
+      roots = [{ id: 'message:failed', name: message.message, kind: 'message', dir: false }];
+      children = {};
+      loaded = true;
+      setRows();
+      break;
     case 'select': {
       const ids = message.ids.filter((id) => rows.some((r) => r.node.id === id));
       if (ids.length > 0) {
@@ -424,6 +433,9 @@ window.addEventListener('message', (event: MessageEvent<ToProjectView>) => {
     }
   }
 });
+
+window.addEventListener('error', (event) => post({ type: 'error', message: `${event.message} (${event.filename}:${event.lineno})` }));
+window.addEventListener('unhandledrejection', (event) => post({ type: 'error', message: String(event.reason) }));
 
 if (!loaded) {
   post({ type: 'ready' });
