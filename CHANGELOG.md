@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.4
 
 - Project view: UnIntelliJ now draws the tree itself instead of using VS Code's tree view, so a selected file keeps its Git color (untracked in red, added in green…) with or without Islands+. Folders that hold changes take the color of the most important one, files and folders Git ignores are dimmed, and long names scroll sideways with the selection spanning the whole width. Modes, menu, shortcuts, clipboard (also to Finder / File Explorer), drag and drop to move files, Expand / Collapse All and Select Opened File work as before; names no longer carry the small status letter VS Code added at the right.
 - SQL files: the data source button at the top right is gone. The data source (with its database and schema) now shows at the top of the file, on a line you click to change it; it replaces the status bar item.
