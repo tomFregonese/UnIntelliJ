@@ -310,7 +310,6 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   { key: 'debug.toolBarLocation', value: 'docked', reason: 'Debug toolbar in the Debug tool window' },
   { key: 'workbench.tree.indent', value: 12, reason: 'Project tree indentation' },
   { key: 'workbench.tree.renderIndentGuides', value: 'none', reason: 'No guides in the Project tree' },
-  { key: 'window.menuBarVisibility', value: 'compact', reason: 'Main menu behind a button, like the New UI (Windows, Linux)' },
   { key: 'window.commandCenter', value: false, reason: 'IntelliJ has no command center: Search Everywhere is Double Shift' },
   // IntelliJ change markers are solid bars, VS Code's are hatched for added/modified lines.
   { key: 'scm.diffDecorationsGutterPattern', value: { added: false, modified: false }, reason: 'Solid change markers in the gutter' },

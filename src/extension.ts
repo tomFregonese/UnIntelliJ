@@ -45,6 +45,8 @@ export interface UnIntelliJApi {
   search(tab: TabId, query: string): Promise<vscode.QuickPickItem[]>;
   /** Version control service and Commit tool window (used by tests). */
   vcs: { service: VcsService; commitState(): CommitViewState; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
+  /** Project tool window (used by tests). */
+  project: ProjectView;
   /** User keybindings written for reassigned shortcuts (used by tests). */
   keymap: { file: string; sync(): Promise<void> };
   /** Settings window operations (used by tests). */
@@ -125,6 +127,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   } catch (error) {
     log.warn(`Cannot watch the extensions folder: ${String(error)}`);
   }
+  const project = new ProjectView(context, vcs.service);
   const setup = new SetupPrompt(context, log);
   const packs = new ExtensionPacks();
   context.subscriptions.push(
@@ -142,7 +145,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     new StatusDetails(),
     ...registerDatabase(context),
     new PdfEditorProvider(context.extensionUri),
-    new ProjectView(context, vcs.service),
+    project,
     new ProjectWidget(),
     new MavenView(context.workspaceState),
     new SpringProperties(log),
@@ -173,6 +176,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     appearanceIdle: () => themeSync.idle(),
     search: (tab, query) => navigation.searchEverywhere.search(tab, query),
     vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
+    project,
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
     settings: {
       applyChanges,

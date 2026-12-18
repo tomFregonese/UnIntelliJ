@@ -1,48 +1,61 @@
+import { randomBytes } from 'node:crypto';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { writeFilesToClipboard } from './fileClipboard';
 import { VcsService } from '../vcs/vcsService';
 import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
+import { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode, ProjectSnapshot, ToProjectView } from './projectProtocol';
+import { fileIcons, folderIcons, IconPair } from '../search/fileIconTheme';
 import { t } from '../i18n/i18n';
 
+export const PROJECT_VIEW = 'unintellij.project';
 const MODE_KEY = 'project.mode';
 const SHOW_HIDDEN_KEY = 'project.showHidden';
+/** The open folders of a mode, by URI: VS Code's own tree remembered them too. */
+const OPEN_KEY = 'project.open.';
 /** Expand All stops there: a whole dependency tree would take minutes and be unreadable. */
 const EXPAND_LIMIT = 2000;
 /** Dependencies and build output: Expand All shows them but does not open them. */
 const NOT_EXPANDED = new Set(['node_modules', '.git', 'target', 'build', 'dist', 'out', '.angular', '.gradle', 'bin']);
-const TREE_MIME = 'application/vnd.code.tree.unintellij.project';
 
-type Node =
-  | { type: 'fs'; uri: vscode.Uri; directory: boolean; module: boolean; kind: RootKind; parent?: Node; workspaceRoot?: boolean }
-  | { type: 'package'; name: string; files: vscode.Uri[] }
-  | { type: 'message'; label: string };
+/** A file or folder of the tree, as the host knows it (the webview only gets {@link ProjectNode}s). */
+interface Entry {
+  id: string;
+  uri: vscode.Uri;
+  directory: boolean;
+  module: boolean;
+  kind: RootKind;
+  parent?: string;
+  workspaceRoot?: boolean;
+}
 
 /**
  * IntelliJ's Project tool window: the "Project ▾" selector switches between Project (modules and
  * source roots), Packages, Project Files, Open Files and Changed Files. File operations (new,
  * rename with reference updates, delete to trash, drag and drop, copy path) work in every mode.
+ *
+ * It is a webview, not a tree view: VS Code gives every name the selection color when a row of a tree
+ * is selected, so a file that Git shows in red or green turned black. The webview draws the rows itself
+ * (see `webview/project.ts`) and keeps the Git colors; this class reads the disk and the Git state and
+ * does the file operations.
  */
-export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<Node>, vscode.TreeDragAndDropController<Node> {
-  readonly dropMimeTypes = [TREE_MIME, 'text/uri-list'];
-  readonly dragMimeTypes = ['text/uri-list'];
-  private readonly changed = new vscode.EventEmitter<Node | undefined>();
-  readonly onDidChangeTreeData = this.changed.event;
-  private readonly view: vscode.TreeView<Node>;
+export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposable {
+  private view: vscode.WebviewView | undefined;
   private readonly disposables: vscode.Disposable[] = [];
-  private readonly nodes = new Map<string, Node>();
+  private known = new Map<string, Entry>();
+  private readonly packages = new Map<string, vscode.Uri[]>();
   private refreshTimer: NodeJS.Timeout | undefined;
+  private posting: Promise<void> | undefined;
+  private again = false;
+  private gitTimer: NodeJS.Timeout | undefined;
   private mode: ProjectMode;
+  /** Open folders of the current mode (their children are sent with every snapshot). */
+  private open = new Set<string>();
   /** IntelliJ's eye: files and folders hidden by `files.exclude` shown too. */
   private showHidden: boolean;
-  /**
-   * Folders collapsed with Collapse All, by URI, with a number that changes at each collapse: VS Code
-   * cannot collapse a given node, so the ids of the folder and of everything in it change, and VS
-   * Code shows them as new, collapsed items.
-   */
-  private readonly collapsed = new Map<string, number>();
-  private collapses = 0;
+  /** The rows selected in the webview: what the commands act on when they are not given the rows. */
+  private selection: string[] = [];
   /**
    * Files copied (Ctrl+C) or cut (Ctrl+X) in the view, for Ctrl+V. Their paths also go to the system
    * clipboard as text (pasted in an editor, like IntelliJ): once something else is copied, Ctrl+V in
@@ -56,31 +69,35 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
   ) {
     this.mode = context.workspaceState.get<ProjectMode>(MODE_KEY, 'project');
     this.showHidden = context.workspaceState.get<boolean>(SHOW_HIDDEN_KEY, false);
+    this.loadOpen();
     void vscode.commands.executeCommand('setContext', 'unintellij.project.showHidden', this.showHidden);
-    this.view = vscode.window.createTreeView('unintellij.project', { treeDataProvider: this, dragAndDropController: this, canSelectMany: true });
     const watcher = vscode.workspace.createFileSystemWatcher('**/*');
     this.disposables.push(
-      this.view,
-      this.changed,
+      vscode.window.registerWebviewViewProvider(PROJECT_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
       watcher,
       watcher.onDidCreate(() => this.refreshSoon()),
       watcher.onDidDelete(() => this.refreshSoon()),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.refreshSoon()),
       vscode.window.tabGroups.onDidChangeTabs(() => this.mode === 'openFiles' && this.refreshSoon()),
-      vcs.onDidChange(() => this.mode === 'changedFiles' && this.refreshSoon()),
+      vcs.onDidChange(() => {
+        this.gitSoon();
+        if (this.mode === 'changedFiles') {
+          this.refreshSoon();
+        }
+      }),
       vscode.commands.registerCommand('unintellij.project.selectMode', () => this.selectMode()),
       vscode.commands.registerCommand('unintellij.project.selectOpenedFile', () => this.selectOpenedFile()),
-      vscode.commands.registerCommand('unintellij.project.newFile', (node?: Node) => this.create(node, false)),
-      vscode.commands.registerCommand('unintellij.project.newFolder', (node?: Node) => this.create(node, true)),
-      vscode.commands.registerCommand('unintellij.project.rename', (node?: Node) => this.rename(node)),
-      vscode.commands.registerCommand('unintellij.project.delete', (node?: Node, nodes?: Node[]) => this.delete(node, nodes)),
-      vscode.commands.registerCommand('unintellij.project.copy', (node?: Node, nodes?: Node[]) => this.toClipboard(node, nodes, false)),
-      vscode.commands.registerCommand('unintellij.project.cut', (node?: Node, nodes?: Node[]) => this.toClipboard(node, nodes, true)),
-      vscode.commands.registerCommand('unintellij.project.paste', (node?: Node) => this.paste(node)),
-      vscode.commands.registerCommand('unintellij.project.copyPath', (node?: Node, nodes?: Node[]) => this.copyPaths(node, nodes, false)),
-      vscode.commands.registerCommand('unintellij.project.copyRelativePath', (node?: Node, nodes?: Node[]) => this.copyPaths(node, nodes, true)),
-      vscode.commands.registerCommand('unintellij.project.revealInOs', (node?: Node) => this.withUri(node, (uri) => vscode.commands.executeCommand('revealFileInOS', uri))),
-      vscode.commands.registerCommand('unintellij.project.openInTerminal', (node?: Node) => this.withUri(node, (uri, dir) => vscode.window.createTerminal({ cwd: dir ? uri : vscode.Uri.joinPath(uri, '..') }).show())),
+      vscode.commands.registerCommand('unintellij.project.newFile', (ctx?: ProjectContext) => this.create(ctx, false)),
+      vscode.commands.registerCommand('unintellij.project.newFolder', (ctx?: ProjectContext) => this.create(ctx, true)),
+      vscode.commands.registerCommand('unintellij.project.rename', (ctx?: ProjectContext) => this.rename(ctx)),
+      vscode.commands.registerCommand('unintellij.project.delete', (ctx?: ProjectContext) => this.delete(ctx)),
+      vscode.commands.registerCommand('unintellij.project.copy', (ctx?: ProjectContext) => this.toClipboard(ctx, false)),
+      vscode.commands.registerCommand('unintellij.project.cut', (ctx?: ProjectContext) => this.toClipboard(ctx, true)),
+      vscode.commands.registerCommand('unintellij.project.paste', (ctx?: ProjectContext) => this.paste(ctx)),
+      vscode.commands.registerCommand('unintellij.project.copyPath', (ctx?: ProjectContext) => this.copyPaths(ctx, false)),
+      vscode.commands.registerCommand('unintellij.project.copyRelativePath', (ctx?: ProjectContext) => this.copyPaths(ctx, true)),
+      vscode.commands.registerCommand('unintellij.project.revealInOs', (ctx?: ProjectContext) => this.withUri(ctx, (uri) => vscode.commands.executeCommand('revealFileInOS', uri))),
+      vscode.commands.registerCommand('unintellij.project.openInTerminal', (ctx?: ProjectContext) => this.withUri(ctx, (uri, dir) => vscode.window.createTerminal({ cwd: dir ? uri : vscode.Uri.joinPath(uri, '..') }).show())),
       vscode.commands.registerCommand('unintellij.project.refresh', () => this.refresh()),
       vscode.commands.registerCommand('unintellij.project.collapseAll', () => this.collapseAll()),
       vscode.commands.registerCommand('unintellij.project.expandAll', () => this.expandAll()),
@@ -88,64 +105,179 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       vscode.commands.registerCommand('unintellij.project.hideHiddenFiles', () => this.setShowHidden(false)),
       vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('files.exclude') && this.refreshSoon()),
     );
+  }
+
+  resolveWebviewView(view: vscode.WebviewView): void {
+    this.view = view;
+    const dist = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview');
+    const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
+    const icons = vscode.Uri.joinPath(this.context.extensionUri, 'icons');
+    view.webview.options = { enableScripts: true, localResourceRoots: [dist, media, icons] };
+    view.webview.html = this.html(view.webview);
+    view.webview.onDidReceiveMessage((message: FromProjectView) => void this.onMessage(message));
+    view.onDidDispose(() => {
+      this.view = undefined;
+      void vscode.commands.executeCommand('setContext', 'unintellij.project.focused', false);
+    });
     this.updateTitle();
   }
 
-  // --- Tree data -----------------------------------------------------------------------------------
+  private html(webview: vscode.Webview): string {
+    const nonce = randomBytes(16).toString('base64');
+    const uri = (...parts: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, ...parts));
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; font-src ${webview.cspSource}; img-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="${uri('media', 'product-icons.css')}">
+<link rel="stylesheet" href="${uri('media', 'project.css')}">
+</head>
+<body data-vscode-context='{"preventDefaultContextMenuItems": true}'>
+<div id="app"></div>
+<script nonce="${nonce}" src="${uri('dist', 'webview', 'project.js')}"></script>
+</body>
+</html>`;
+  }
+
+  private post(message: ToProjectView): void {
+    void this.view?.webview.postMessage(message);
+  }
+
+  private async onMessage(message: FromProjectView): Promise<void> {
+    switch (message.type) {
+      case 'ready':
+        await this.postSnapshot();
+        this.gitSoon(0);
+        break;
+      case 'open': {
+        const entry = this.known.get(message.id);
+        if (entry && !entry.directory) {
+          await vscode.commands.executeCommand('vscode.open', entry.uri);
+        }
+        break;
+      }
+      case 'expand':
+        await this.setOpen(message.id, message.open);
+        break;
+      case 'select':
+        this.selection = message.ids;
+        break;
+      case 'move':
+        await this.move(message.ids, message.target);
+        break;
+      case 'focus':
+        await vscode.commands.executeCommand('setContext', 'unintellij.project.focused', message.focused);
+        break;
+    }
+  }
+
+  // --- Snapshot -------------------------------------------------------------------------------------
 
   private refreshSoon(): void {
     clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => this.refresh(), 300);
   }
 
-  private async setShowHidden(show: boolean): Promise<void> {
-    this.showHidden = show;
-    await this.context.workspaceState.update(SHOW_HIDDEN_KEY, show);
-    await vscode.commands.executeCommand('setContext', 'unintellij.project.showHidden', show);
-    this.refresh();
-  }
-
   private refresh(): void {
-    this.nodes.clear();
-    this.changed.fire(undefined);
+    clearTimeout(this.refreshTimer);
+    void this.postSnapshot();
   }
 
   private updateTitle(): void {
-    this.view.title = PROJECT_MODES.find((m) => m.id === this.mode)!.label;
+    if (this.view) {
+      this.view.title = PROJECT_MODES.find((m) => m.id === this.mode)!.label;
+    }
   }
 
-  private remember(node: Node): Node {
-    if (node.type === 'fs') {
-      this.nodes.set(node.uri.toString(), node);
-    }
-    return node;
+  private loadOpen(): void {
+    const stored = this.context.workspaceState.get<string[]>(OPEN_KEY + this.mode);
+    const roots = this.mode === 'project' || this.mode === 'files' ? (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.toString()) : [];
+    this.open = new Set(stored ?? roots);
   }
 
-  getParent(node: Node): Node | undefined {
-    return node.type === 'fs' ? node.parent : undefined;
+  private saveOpen(): void {
+    void this.context.workspaceState.update(OPEN_KEY + this.mode, [...this.open]);
   }
 
-  async getChildren(node?: Node): Promise<Node[]> {
-    if (!node) {
-      return this.roots();
+  private async setOpen(id: string, open: boolean): Promise<void> {
+    if (open) {
+      this.open.add(id);
+      const children: Record<string, ProjectNode[]> = {};
+      await this.loadChildren([id], children);
+      this.post({ type: 'children', children });
+    } else {
+      this.open.delete(id);
     }
-    if (node.type === 'package') {
-      return node.files.map((uri) => this.remember({ type: 'fs', uri, directory: false, module: false, kind: undefined }));
-    }
-    if (node.type === 'fs' && node.directory) {
-      return this.readDirectory(node);
-    }
-    return [];
+    this.saveOpen();
   }
 
-  private async roots(): Promise<Node[]> {
+  /** Children of these folders and, down the tree, of the folders that were left open inside them. */
+  private async loadChildren(ids: string[], out: Record<string, ProjectNode[]>): Promise<void> {
+    let level = ids;
+    while (level.length > 0) {
+      const lists = await Promise.all(level.map(async (id) => [id, await this.childrenOf(id)] as const));
+      level = [];
+      for (const [id, nodes] of lists) {
+        out[id] = nodes;
+        level.push(...nodes.filter((n) => n.dir && this.open.has(n.id)).map((n) => n.id));
+      }
+    }
+  }
+
+  /** What the tree shows now: the rows of the current mode, with the children of every open folder. */
+  async snapshot(): Promise<ProjectSnapshot> {
+    this.known = new Map();
+    this.packages.clear();
+    const roots = await this.roots();
+    const children: Record<string, ProjectNode[]> = {};
+    await this.loadChildren(roots.filter((n) => n.dir && this.open.has(n.id)).map((n) => n.id), children);
+    return { mode: this.mode, roots, children, open: [...this.open] };
+  }
+
+  /** Sends the tree. Requests that come while one is being read share the next one, so the view never gets an older tree last. */
+  private postSnapshot(): Promise<void> {
+    if (this.posting) {
+      this.again = true;
+      return this.posting;
+    }
+    this.posting = (async () => {
+      try {
+        do {
+          this.again = false;
+          const view = this.view;
+          if (view) {
+            const snapshot = await this.snapshot();
+            this.post({ type: 'snapshot', snapshot, iconBase: view.webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'icons')).toString() });
+          }
+        } while (this.again);
+      } finally {
+        this.posting = undefined;
+      }
+    })();
+    return this.posting;
+  }
+
+  // --- Tree data -----------------------------------------------------------------------------------
+
+  private remember(entry: Entry): Entry {
+    this.known.set(entry.id, entry);
+    return entry;
+  }
+
+  private fsEntry(uri: vscode.Uri, directory: boolean, extra: Partial<Entry> = {}): Entry {
+    return this.remember({ id: uri.toString(), uri, directory, module: false, kind: undefined, ...extra });
+  }
+
+  private async roots(): Promise<ProjectNode[]> {
     const folders = vscode.workspace.workspaceFolders ?? [];
     switch (this.mode) {
       case 'project':
       case 'files':
-        return Promise.all(folders.map(async (f) => this.remember({ type: 'fs', uri: f.uri, directory: true, module: this.mode === 'project' && (await this.isModule(f.uri)), kind: undefined, workspaceRoot: true })));
+        return Promise.all(folders.map(async (f) => this.node(this.fsEntry(f.uri, true, { module: this.mode === 'project' && (await this.isModule(f.uri)), workspaceRoot: true }))));
       case 'packages':
-        return this.packages();
+        return this.packageNodes();
       case 'openFiles': {
         const uris = new Map<string, vscode.Uri>();
         for (const tab of vscode.window.tabGroups.all.flatMap((g) => g.tabs)) {
@@ -156,27 +288,26 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
         return this.flatFiles([...uris.values()], t('No open files'));
       }
       case 'changedFiles': {
-        const state = this.vcs.repository?.state;
-        const changes = [...(state?.indexChanges ?? []), ...(state?.workingTreeChanges ?? []), ...((state as { untrackedChanges?: { uri: vscode.Uri }[] } | undefined)?.untrackedChanges ?? [])];
-        const uris = new Map(changes.map((c) => [c.uri.toString(), c.uri]));
-        return this.flatFiles([...uris.values()], t('No local changes'));
+        const uris = this.vcs.changes().filter((c) => c.status !== 'D').map((c) => vscode.Uri.file(c.path));
+        return this.flatFiles(uris, t('No local changes'));
       }
     }
   }
 
-  private flatFiles(uris: vscode.Uri[], empty: string): Node[] {
+  private flatFiles(uris: vscode.Uri[], empty: string): ProjectNode[] {
     if (uris.length === 0) {
-      return [{ type: 'message', label: empty }];
+      return [{ id: `message:${empty}`, name: empty, kind: 'message', dir: false }];
     }
     return uris
       .sort((a, b) => path.basename(a.fsPath).localeCompare(path.basename(b.fsPath)))
-      .map((uri) => this.remember({ type: 'fs', uri, directory: false, module: false, kind: undefined }));
+      .map((uri) => this.node(this.fsEntry(uri, false)));
   }
 
-  private async packages(): Promise<Node[]> {
+  private async packageNodes(): Promise<ProjectNode[]> {
     const files = await vscode.workspace.findFiles('**/src/{main,test}/{java,kotlin}/**/*.{java,kt}', '**/{node_modules,target,build}/**', 20000);
     if (files.length === 0) {
-      return [{ type: 'message', label: t('No Java packages in this project') }];
+      const empty = t('No Java packages in this project');
+      return [{ id: `message:${empty}`, name: empty, kind: 'message', dir: false }];
     }
     const relative = new Map<string, vscode.Uri>();
     for (const uri of files) {
@@ -191,11 +322,11 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       const rel = key.split('\u0000')[0];
       byPath.set(rel, [...(byPath.get(rel) ?? []), uri]);
     }
-    return [...grouped.entries()].map(([name, rels]) => ({
-      type: 'package' as const,
-      name: name || '<default package>',
-      files: [...new Set(rels)].flatMap((r) => byPath.get(r) ?? []).sort((a, b) => path.basename(a.path).localeCompare(path.basename(b.path))),
-    }));
+    return [...grouped.entries()].map(([name, rels]) => {
+      const id = `package:${name}`;
+      this.packages.set(id, [...new Set(rels)].flatMap((r) => byPath.get(r) ?? []).sort((a, b) => path.basename(a.path).localeCompare(path.basename(b.path))));
+      return { id, name: name || '<default package>', kind: 'package' as const, dir: true, icon: { dark: 'symbols/package.svg', light: 'symbols/package_light.svg' } };
+    });
   }
 
   private async isModule(uri: vscode.Uri): Promise<boolean> {
@@ -210,16 +341,25 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
     return false;
   }
 
-  private moduleOf(node: Node | undefined): vscode.Uri | undefined {
-    for (let n = node; n; n = n.type === 'fs' ? n.parent : undefined) {
-      if (n.type === 'fs' && n.module) {
-        return n.uri;
+  private moduleOf(entry: Entry | undefined): vscode.Uri | undefined {
+    for (let e = entry; e; e = e.parent ? this.known.get(e.parent) : undefined) {
+      if (e.module) {
+        return e.uri;
       }
     }
     return undefined;
   }
 
-  private async readDirectory(parent: Extract<Node, { type: 'fs' }>): Promise<Node[]> {
+  private async childrenOf(id: string): Promise<ProjectNode[]> {
+    const files = this.packages.get(id);
+    if (files) {
+      return files.map((uri) => this.node(this.fsEntry(uri, false)));
+    }
+    const entry = this.known.get(id);
+    return entry?.directory ? (await this.readDirectory(entry)).map((e) => this.node(e)) : [];
+  }
+
+  private async readDirectory(parent: Entry): Promise<Entry[]> {
     let entries: [string, vscode.FileType][];
     try {
       entries = await vscode.workspace.fs.readDirectory(parent.uri);
@@ -239,46 +379,64 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
         const uri = vscode.Uri.joinPath(parent.uri, name);
         const relative = module ? path.posix.relative(module.path, uri.path) : name;
         const isModule = this.mode === 'project' && directory && (await this.isModule(uri));
-        return this.remember({ type: 'fs', uri, directory, module: isModule, kind: this.mode === 'project' && directory ? rootKind(relative, name) : undefined, parent });
+        return this.fsEntry(uri, directory, { module: isModule, kind: this.mode === 'project' && directory ? rootKind(relative, name) : undefined, parent: parent.id });
       }),
     );
   }
 
-  getTreeItem(node: Node): vscode.TreeItem {
-    if (node.type === 'message') {
-      return new vscode.TreeItem(node.label);
-    }
-    if (node.type === 'package') {
-      const item = new vscode.TreeItem(node.name, vscode.TreeItemCollapsibleState.Collapsed);
-      item.iconPath = new vscode.ThemeIcon('symbol-package');
-      item.contextValue = 'package';
-      return item;
-    }
-    const item = new vscode.TreeItem(node.uri, node.directory ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None);
-    item.id = `${this.mode}:${this.collapseKey(node.uri)}${node.uri.toString()}`;
-    item.contextValue = node.directory ? 'folder' : 'file';
-    if (node.workspaceRoot) {
-      item.label = path.basename(node.uri.fsPath);
-      item.description = displayPath(node.uri.fsPath, os.homedir());
-      item.collapsibleState = this.collapsed.has(node.uri.toString()) ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded;
-    } else if (node.module && this.mode === 'project') {
-      item.description = vscode.workspace.asRelativePath(node.uri, false);
+  /** The row of the webview for a file or folder. */
+  private node(entry: Entry): ProjectNode {
+    const name = path.basename(entry.uri.fsPath);
+    let description: string | undefined;
+    if (entry.workspaceRoot) {
+      description = displayPath(entry.uri.fsPath, os.homedir());
+    } else if (entry.module && this.mode === 'project') {
+      description = vscode.workspace.asRelativePath(entry.uri, false);
     }
     if (this.mode === 'openFiles' || this.mode === 'changedFiles') {
-      item.description = vscode.workspace.asRelativePath(vscode.Uri.joinPath(node.uri, '..'), false);
+      description = vscode.workspace.asRelativePath(vscode.Uri.joinPath(entry.uri, '..'), false);
     }
-    const icon = node.directory && this.mode === 'project' ? folderIcon(node.kind, node.module) : undefined;
-    if (icon) {
-      const file = (suffix: string) => vscode.Uri.joinPath(this.context.extensionUri, 'icons', 'files', `${icon}${suffix}.svg`);
-      item.iconPath = { light: file('_light'), dark: file('') };
+    let icon: IconPair;
+    if (entry.directory) {
+      const special = this.mode === 'project' ? folderIcon(entry.kind, entry.module) : undefined;
+      icon = special ? { dark: `files/${special}.svg`, light: `files/${special}_light.svg` } : folderIcons(name, entry.workspaceRoot === true);
+    } else {
+      icon = fileIcons(name);
     }
-    if (!node.directory) {
-      item.command = { command: 'vscode.open', title: t('Open'), arguments: [node.uri] };
+    return { id: entry.id, name, kind: entry.directory ? 'folder' : 'file', dir: entry.directory, description, icon, root: entry.workspaceRoot };
+  }
+
+  // --- Git colors -----------------------------------------------------------------------------------
+
+  private gitSoon(delay = 300): void {
+    clearTimeout(this.gitTimer);
+    this.gitTimer = setTimeout(() => void this.postGit(), delay);
+  }
+
+  /** The changed and ignored files, by URI, for the colors of the rows. */
+  async gitDecorations(): Promise<GitDecorations> {
+    const statuses: Record<string, GitStatus> = {};
+    for (const change of this.vcs.changes()) {
+      statuses[vscode.Uri.file(change.path).toString()] = change.status;
     }
-    return item;
+    const ignored = (await this.vcs.ignoredPaths()).map((p) => vscode.Uri.file(p).toString());
+    return { statuses, ignored };
+  }
+
+  private async postGit(): Promise<void> {
+    this.post({ type: 'git', git: await this.gitDecorations() });
   }
 
   // --- Mode selector and navigation ----------------------------------------------------------------
+
+  async setMode(mode: ProjectMode): Promise<void> {
+    this.mode = mode;
+    this.selection = [];
+    await this.context.workspaceState.update(MODE_KEY, mode);
+    this.loadOpen();
+    this.updateTitle();
+    await this.postSnapshot();
+  }
 
   private async selectMode(): Promise<void> {
     const picked = await vscode.window.showQuickPick(
@@ -286,11 +444,15 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       { title: t('Project View'), placeHolder: t('Show the project as…') },
     );
     if (picked) {
-      this.mode = picked.id;
-      await this.context.workspaceState.update(MODE_KEY, this.mode);
-      this.updateTitle();
-      this.refresh();
+      await this.setMode(picked.id);
     }
+  }
+
+  private async setShowHidden(show: boolean): Promise<void> {
+    this.showHidden = show;
+    await this.context.workspaceState.update(SHOW_HIDDEN_KEY, show);
+    await vscode.commands.executeCommand('setContext', 'unintellij.project.showHidden', show);
+    this.refresh();
   }
 
   /** IntelliJ's "Select Opened File" (Alt+F1 › Project View). */
@@ -300,33 +462,36 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       return;
     }
     if (this.mode !== 'project' && this.mode !== 'files') {
-      this.mode = 'project';
-      this.updateTitle();
-      this.refresh();
+      await this.setMode('project');
     }
-    // Load the ancestors so that reveal() can find the node.
+    await vscode.commands.executeCommand(`${PROJECT_VIEW}.focus`);
+    // Load the ancestors so that the row can be shown.
     const ignoreCase = process.platform === 'win32';
-    const roots = (await this.getChildren()).filter((c): c is Extract<Node, { type: 'fs' }> => c.type === 'fs');
+    const roots = await Promise.all((vscode.workspace.workspaceFolders ?? []).map(async (f) => this.fsEntry(f.uri, true, { workspaceRoot: true, module: this.mode === 'project' && (await this.isModule(f.uri)) })));
     for (const root of roots) {
       const segments = pathSegments(root.uri.fsPath, uri.fsPath, ignoreCase);
       if (!segments) {
         continue;
       }
-      let node: Node | undefined = root;
+      const chain: Entry[] = [root];
       for (const segment of segments) {
-        const children: Node[] = await this.getChildren(node);
-        node = children.find((c) => c.type === 'fs' && sameName(path.posix.basename(c.uri.path), segment, ignoreCase));
-        if (!node) {
+        const children = await this.readDirectory(chain[chain.length - 1]);
+        const next = children.find((c) => sameName(path.posix.basename(c.uri.path), segment, ignoreCase));
+        if (!next) {
           break;
         }
+        chain.push(next);
       }
-      if (node) {
-        await this.view.reveal(node, { select: true, focus: true, expand: false });
+      if (chain.length === segments.length + 1) {
+        chain.slice(0, -1).forEach((e) => this.open.add(e.id));
+        this.saveOpen();
+        await this.postSnapshot();
+        this.post({ type: 'select', ids: [chain[chain.length - 1].id] });
         return;
       }
     }
     // Hidden by files.exclude: IntelliJ's eye shows it.
-    const isHidden = (root: Extract<Node, { type: 'fs' }>) => {
+    const isHidden = (root: Entry) => {
       const segments = pathSegments(root.uri.fsPath, uri.fsPath, ignoreCase) ?? [];
       return segments.some((_, i) => isHiddenPath(segments.slice(0, i + 1).join('/'), hiddenPatterns(root.uri)));
     };
@@ -341,30 +506,35 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
 
   // --- Collapse / Expand All -----------------------------------------------------------------------
 
-  /** The collapse numbers of the folder and its ancestors: part of the tree item ids. */
-  private collapseKey(uri: vscode.Uri): string {
-    const own = uri.toString();
-    const keys = [...this.collapsed].filter(([folder]) => own === folder || own.startsWith(`${folder}/`)).map(([, n]) => n);
-    return keys.length ? `${keys.join('.')}:` : '';
-  }
-
   /** The folders the buttons act on: the selected ones (a file's folder), else the whole tree. */
-  private async scope(): Promise<Extract<Node, { type: 'fs' }>[]> {
-    const selected = this.view.selection.filter((n): n is Extract<Node, { type: 'fs' }> => n.type === 'fs').map((n) => (n.directory ? n : n.parent));
-    const folders = selected.filter((n): n is Extract<Node, { type: 'fs' }> => n?.type === 'fs');
-    return folders.length ? folders : (await this.getChildren()).filter((n): n is Extract<Node, { type: 'fs' }> => n.type === 'fs' && n.directory);
+  private scope(): Entry[] {
+    const folders = this.selection
+      .map((id) => this.known.get(id))
+      .map((e) => (e?.directory ? e : e?.parent ? this.known.get(e.parent) : undefined))
+      .filter((e): e is Entry => e !== undefined);
+    if (folders.length > 0) {
+      return folders;
+    }
+    return [...this.known.values()].filter((e) => e.workspaceRoot);
   }
 
   /** IntelliJ's Collapse All: the selected folder and everything in it, else the whole tree. */
   private async collapseAll(): Promise<void> {
-    const folders = await this.scope();
+    const folders = this.scope();
+    const hadSelection = this.selection.length > 0;
     for (const folder of folders) {
-      this.collapsed.set(folder.uri.toString(), ++this.collapses);
+      for (const id of [...this.open]) {
+        if (id === folder.id || id.startsWith(`${folder.id}/`)) {
+          this.open.delete(id);
+        }
+      }
     }
-    this.refresh();
-    if (this.view.selection.length && folders.length && !folders[0].workspaceRoot) {
+    this.saveOpen();
+    await this.postSnapshot();
+    if (hadSelection && folders.length > 0 && !folders[0].workspaceRoot) {
       // Kept selected once collapsed.
-      await this.view.reveal(folders[0], { select: true, focus: true, expand: false }).then(undefined, () => undefined);
+      this.selection = [folders[0].id];
+      this.post({ type: 'select', ids: this.selection });
     }
   }
 
@@ -373,37 +543,44 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
    * dependencies and build output (node_modules, target…), and at most {@link EXPAND_LIMIT} folders.
    */
   private async expandAll(): Promise<void> {
-    const queue = await this.scope();
+    const queue = this.scope();
     let expanded = 0;
-    await vscode.window.withProgress({ location: { viewId: 'unintellij.project' } }, async () => {
+    await vscode.window.withProgress({ location: { viewId: PROJECT_VIEW } }, async () => {
       while (queue.length > 0 && expanded < EXPAND_LIMIT) {
         const folder = queue.shift()!;
-        await this.view.reveal(folder, { select: false, focus: false, expand: true }).then(undefined, () => undefined);
+        this.open.add(folder.id);
         expanded++;
         if (!NOT_EXPANDED.has(path.posix.basename(folder.uri.path))) {
-          const children = await this.getChildren(folder);
-          queue.push(...children.filter((c): c is Extract<Node, { type: 'fs' }> => c.type === 'fs' && c.directory && !NOT_EXPANDED.has(path.posix.basename(c.uri.path))));
+          const children = await this.readDirectory(folder);
+          queue.push(...children.filter((c) => c.directory && !NOT_EXPANDED.has(path.posix.basename(c.uri.path))));
         }
       }
+      this.saveOpen();
+      await this.postSnapshot();
     });
   }
 
   // --- File operations -----------------------------------------------------------------------------
 
-  private target(node?: Node): Extract<Node, { type: 'fs' }> | undefined {
-    const n = node ?? this.view.selection[0];
-    return n?.type === 'fs' ? n : undefined;
+  /** The files and folders a command acts on: the rows of the menu, else the selection. */
+  private entries(ctx?: ProjectContext): Entry[] {
+    const ids = ctx?.ids?.length ? ctx.ids : this.selection;
+    return ids.map((id) => this.known.get(id)).filter((e): e is Entry => e !== undefined);
   }
 
-  private async withUri(node: Node | undefined, run: (uri: vscode.Uri, directory: boolean) => unknown): Promise<void> {
-    const target = this.target(node);
+  private target(ctx?: ProjectContext): Entry | undefined {
+    return this.entries(ctx)[0];
+  }
+
+  private async withUri(ctx: ProjectContext | undefined, run: (uri: vscode.Uri, directory: boolean) => unknown): Promise<void> {
+    const target = this.target(ctx);
     if (target) {
       await run(target.uri, target.directory);
     }
   }
 
-  private async create(node: Node | undefined, directory: boolean): Promise<void> {
-    const target = this.target(node);
+  private async create(ctx: ProjectContext | undefined, directory: boolean): Promise<void> {
+    const target = this.target(ctx);
     const dir = target ? (target.directory ? target.uri : vscode.Uri.joinPath(target.uri, '..')) : vscode.workspace.workspaceFolders?.[0]?.uri;
     if (!dir) {
       return;
@@ -424,8 +601,8 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
     this.refresh();
   }
 
-  private async rename(node?: Node): Promise<void> {
-    const target = this.target(node);
+  private async rename(ctx?: ProjectContext): Promise<void> {
+    const target = this.target(ctx);
     if (!target) {
       return;
     }
@@ -466,13 +643,13 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
     }
   }
 
-  private selected(node?: Node, nodes?: Node[]): Extract<Node, { type: 'fs' }>[] {
-    const list = nodes && nodes.length > 0 ? nodes : node ? [node] : [...this.view.selection];
-    return list.filter((n): n is Extract<Node, { type: 'fs' }> => n.type === 'fs' && !n.workspaceRoot);
+  /** The rows a command acts on, without the workspace folders (which cannot be deleted, cut or moved). */
+  private selected(ctx?: ProjectContext): Entry[] {
+    return this.entries(ctx).filter((e) => !e.workspaceRoot);
   }
 
-  private async delete(node?: Node, nodes?: Node[]): Promise<void> {
-    const targets = this.selected(node, nodes);
+  private async delete(ctx?: ProjectContext): Promise<void> {
+    const targets = this.selected(ctx);
     if (targets.length === 0) {
       return;
     }
@@ -481,14 +658,14 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
       return;
     }
     const edit = new vscode.WorkspaceEdit();
-    targets.forEach((t) => edit.deleteFile(t.uri, { recursive: true, ignoreIfNotExists: true }));
+    targets.forEach((x) => edit.deleteFile(x.uri, { recursive: true, ignoreIfNotExists: true }));
     await vscode.workspace.applyEdit(edit);
     this.refresh();
   }
 
-  private async copyPaths(node: Node | undefined, nodes: Node[] | undefined, relative: boolean): Promise<void> {
-    const targets = this.selected(node, nodes);
-    const text = targets.map((t) => (relative ? vscode.workspace.asRelativePath(t.uri, false) : t.uri.fsPath)).join('\n');
+  private async copyPaths(ctx: ProjectContext | undefined, relative: boolean): Promise<void> {
+    const targets = this.selected(ctx);
+    const text = targets.map((x) => (relative ? vscode.workspace.asRelativePath(x.uri, false) : x.uri.fsPath)).join('\n');
     if (text) {
       await vscode.env.clipboard.writeText(text);
     }
@@ -496,8 +673,8 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
 
   // --- Copy, cut and paste -------------------------------------------------------------------------
 
-  private async toClipboard(node: Node | undefined, nodes: Node[] | undefined, cut: boolean): Promise<void> {
-    const targets = this.selected(node, nodes);
+  private async toClipboard(ctx: ProjectContext | undefined, cut: boolean): Promise<void> {
+    const targets = this.selected(ctx);
     if (targets.length === 0) {
       return;
     }
@@ -516,13 +693,13 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
    * is one file, like IntelliJ's Copy dialog, so that pasting next to the original duplicates it;
    * cut files are moved with reference updates.
    */
-  private async paste(node?: Node): Promise<void> {
+  private async paste(ctx?: ProjectContext): Promise<void> {
     const clip = this.clipboard;
     const current = (await vscode.env.clipboard.readText()).replace(/\r\n/g, '\n');
     if (!clip || current !== clip.text) {
       return;
     }
-    const target = this.target(node);
+    const target = this.target(ctx);
     const dest = target ? (target.directory ? target.uri : vscode.Uri.joinPath(target.uri, '..')) : vscode.workspace.workspaceFolders?.[0]?.uri;
     if (!dest) {
       return;
@@ -587,19 +764,16 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
 
   // --- Drag and drop -------------------------------------------------------------------------------
 
-  handleDrag(source: readonly Node[], data: vscode.DataTransfer): void {
-    const uris = source.filter((n): n is Extract<Node, { type: 'fs' }> => n.type === 'fs').map((n) => n.uri.toString());
-    data.set(TREE_MIME, new vscode.DataTransferItem(source));
-    data.set('text/uri-list', new vscode.DataTransferItem(uris.join('\r\n')));
-  }
-
-  async handleDrop(target: Node | undefined, data: vscode.DataTransfer): Promise<void> {
-    const dest = target?.type === 'fs' ? (target.directory ? target.uri : vscode.Uri.joinPath(target.uri, '..')) : undefined;
-    const dragged = data.get(TREE_MIME)?.value as Node[] | undefined;
-    if (!dest || !dragged) {
+  /** Rows dragged onto a folder (or onto a file: its folder) of the view. */
+  private async move(ids: string[], targetId: string): Promise<void> {
+    const target = this.known.get(targetId);
+    const dest = target ? (target.directory ? target.uri : vscode.Uri.joinPath(target.uri, '..')) : undefined;
+    if (!dest) {
       return;
     }
-    const moves = dragged.filter((n): n is Extract<Node, { type: 'fs' }> => n.type === 'fs' && !n.workspaceRoot && !dest.path.startsWith(`${n.uri.path}/`) && vscode.Uri.joinPath(n.uri, '..').toString() !== dest.toString());
+    const moves = ids
+      .map((id) => this.known.get(id))
+      .filter((e): e is Entry => e !== undefined && !e.workspaceRoot && !dest.path.startsWith(`${e.uri.path}/`) && dest.toString() !== e.uri.toString() && vscode.Uri.joinPath(e.uri, '..').toString() !== dest.toString());
     if (moves.length === 0) {
       return;
     }
@@ -616,6 +790,7 @@ export class ProjectView implements vscode.Disposable, vscode.TreeDataProvider<N
 
   dispose(): void {
     clearTimeout(this.refreshTimer);
+    clearTimeout(this.gitTimer);
     this.disposables.forEach((d) => d.dispose());
   }
 }

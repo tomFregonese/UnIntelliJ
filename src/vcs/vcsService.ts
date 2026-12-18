@@ -469,6 +469,21 @@ export class VcsService implements vscode.Disposable {
     }
   }
 
+  /** The files and folders of the repository that Git ignores (a folder stands for everything in it), as file system paths. */
+  async ignoredPaths(): Promise<string[]> {
+    const repository = this.repository;
+    if (!repository || !this.api) {
+      return [];
+    }
+    try {
+      const root = repository.rootUri.fsPath;
+      const out = (await runGit(this.api.git.path, root, ['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'])).stdout;
+      return out.split('\0').filter(Boolean).map((entry) => path.join(root, entry.replace(/\/$/, '')));
+    } catch {
+      return [];
+    }
+  }
+
   dispose(): void {
     this.repositoryListeners.forEach((d) => d.dispose());
     this.disposables.forEach((d) => d.dispose());

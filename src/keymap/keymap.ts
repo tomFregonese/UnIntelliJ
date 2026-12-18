@@ -89,11 +89,11 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'SmartTypeCompletion', name: 'Type-Matching Completion', category: 'Editing', windows: 'ctrl+shift+space', macos: 'ctrl+shift+space', command: 'editor.action.triggerSuggest', when: EDITOR_WRITABLE },
   { id: 'Generate', name: 'Generate…', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'editor.action.sourceAction', when: EDITOR_WRITABLE },
   { id: 'Console.Jdbc.Execute', name: 'Execute (SQL)', category: 'Database', windows: 'ctrl+enter', macos: 'cmd+enter', command: 'unintellij.database.execute', when: "editorTextFocus && editorLangId == 'sql'" },
-  { id: 'NewElement', name: 'New… (Project View)', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'unintellij.project.newFile', when: "focusedView == 'unintellij.project' && !inputFocus" },
-  { id: '$Cut', name: 'Cut (Project View)', category: 'Editing', windows: 'ctrl+x', macos: 'cmd+x', command: 'unintellij.project.cut', when: "focusedView == 'unintellij.project' && !inputFocus" },
-  { id: '$Copy', name: 'Copy (Project View)', category: 'Editing', windows: 'ctrl+c', macos: 'cmd+c', command: 'unintellij.project.copy', when: "focusedView == 'unintellij.project' && !inputFocus" },
-  { id: '$Paste', name: 'Paste (Project View)', category: 'Editing', windows: 'ctrl+v', macos: 'cmd+v', command: 'unintellij.project.paste', when: "focusedView == 'unintellij.project' && !inputFocus" },
-  { id: '$Delete', name: 'Delete (Project View)', category: 'Editing', windows: 'delete', macos: 'cmd+backspace', command: 'unintellij.project.delete', when: "focusedView == 'unintellij.project' && !inputFocus" },
+  { id: 'NewElement', name: 'New… (Project View)', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'unintellij.project.newFile', when: "unintellij.project.focused && !inputFocus" },
+  { id: '$Cut', name: 'Cut (Project View)', category: 'Editing', windows: 'ctrl+x', macos: 'cmd+x', command: 'unintellij.project.cut', when: "unintellij.project.focused && !inputFocus" },
+  { id: '$Copy', name: 'Copy (Project View)', category: 'Editing', windows: 'ctrl+c', macos: 'cmd+c', command: 'unintellij.project.copy', when: "unintellij.project.focused && !inputFocus" },
+  { id: '$Paste', name: 'Paste (Project View)', category: 'Editing', windows: 'ctrl+v', macos: 'cmd+v', command: 'unintellij.project.paste', when: "unintellij.project.focused && !inputFocus" },
+  { id: '$Delete', name: 'Delete (Project View)', category: 'Editing', windows: 'delete', macos: 'cmd+backspace', command: 'unintellij.project.delete', when: "unintellij.project.focused && !inputFocus" },
   { id: 'SurroundWith', name: 'Surround With…', category: 'Editing', windows: 'ctrl+alt+t', macos: 'cmd+alt+t', command: 'editor.action.surroundWithSnippet', when: EDITOR_WRITABLE },
   { id: 'InsertLiveTemplate', name: 'Insert Live Template…', category: 'Editing', windows: 'ctrl+j', macos: 'cmd+j', command: 'editor.action.showSnippets', when: EDITOR_WRITABLE },
   { id: 'ReformatCode', name: 'Reformat Code', category: 'Editing', windows: 'ctrl+alt+l', macos: 'cmd+alt+l', command: 'editor.action.formatDocument', when: `${EDITOR_WRITABLE} && !editorHasSelection` },
@@ -126,7 +126,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   // Refactoring
   { id: 'Refactorings.QuickListPopupAction', name: 'Refactor This…', category: 'Refactoring', windows: 'ctrl+alt+shift+t', macos: 'ctrl+t', command: 'editor.action.refactor', when: EDITOR_WRITABLE },
   { id: 'RenameElement', name: 'Rename…', category: 'Refactoring', windows: 'shift+f6', macos: 'shift+f6', command: 'editor.action.rename', when: EDITOR_WRITABLE },
-  { id: 'RenameFile', name: 'Rename File… (Project View)', category: 'Refactoring', windows: 'shift+f6', macos: 'shift+f6', command: 'unintellij.project.rename', when: "focusedView == 'unintellij.project' && !inputFocus" },
+  { id: 'RenameFile', name: 'Rename File… (Project View)', category: 'Refactoring', windows: 'shift+f6', macos: 'shift+f6', command: 'unintellij.project.rename', when: "unintellij.project.focused && !inputFocus" },
   { id: 'ExtractMethod', name: 'Extract Method…', category: 'Refactoring', windows: 'ctrl+alt+m', macos: 'cmd+alt+m', command: 'editor.action.codeAction', args: { kind: 'refactor.extract.function', apply: 'ifSingle' }, when: EDITOR_WRITABLE },
   { id: 'IntroduceVariable', name: 'Introduce Variable…', category: 'Refactoring', windows: 'ctrl+alt+v', macos: 'cmd+alt+v', command: 'editor.action.codeAction', args: { kind: 'refactor.extract', apply: 'never' }, when: EDITOR_WRITABLE },
   { id: 'Inline', name: 'Inline…', category: 'Refactoring', windows: 'ctrl+alt+n', macos: 'cmd+alt+n', command: 'editor.action.codeAction', args: { kind: 'refactor.inline', apply: 'ifSingle' }, when: EDITOR_WRITABLE },
@@ -212,34 +212,15 @@ export function disabledContextKey(actionId: string): string {
   return `unintellij.keymap.disabled.${actionId}`;
 }
 
-/** Keybindings of UnIntelliJ's own UI (not IntelliJ actions): active whatever the keymap. */
-/**
- * The Project view's selection follows the keyboard like IntelliJ's (and VS Code's Explorer): VS Code
- * moves only the focus in extension trees, leaving the clicked row selected. Deselect, move, select;
- * a multiple selection keeps VS Code's behavior.
- */
-const PROJECT_TREE_NAVIGATION = "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection";
-const followSelection = (key: string, move: string): Keybinding => ({
-  key,
-  command: 'runCommands',
-  when: PROJECT_TREE_NAVIGATION,
-  args: { commands: ['list.toggleSelection', move, 'list.toggleSelection'] },
-});
-
 /** Zoom of the PDF viewer: VS Code's own zoom keys, but on the PDF when one is in front. */
 const PDF_VIEWER = "activeCustomEditorId == 'unintellij.pdfViewer'";
 const pdfZoom = (command: string, keys: readonly (readonly [string, string])[]): Keybinding[] => keys.map(([key, mac]) => ({ key, mac, command, when: PDF_VIEWER }));
 
+/** Keybindings of UnIntelliJ's own UI (not IntelliJ actions): active whatever the keymap. */
 export const INTERNAL_KEYBINDINGS: readonly Keybinding[] = [
   ...pdfZoom('unintellij.pdf.zoomIn', [['ctrl+=', 'cmd+='], ['ctrl+shift+=', 'cmd+shift+='], ['ctrl+numpad_add', 'cmd+numpad_add']]),
   ...pdfZoom('unintellij.pdf.zoomOut', [['ctrl+-', 'cmd+-'], ['ctrl+shift+-', 'cmd+shift+-'], ['ctrl+numpad_subtract', 'cmd+numpad_subtract']]),
   ...pdfZoom('unintellij.pdf.actualSize', [['ctrl+0', 'cmd+0'], ['ctrl+numpad0', 'cmd+numpad0']]),
-  followSelection('down', 'list.focusDown'),
-  followSelection('up', 'list.focusUp'),
-  followSelection('pagedown', 'list.focusPageDown'),
-  followSelection('pageup', 'list.focusPageUp'),
-  followSelection('home', 'list.focusFirst'),
-  followSelection('end', 'list.focusLast'),
   { key: 'tab', command: 'unintellij.searchEverywhere.nextTab', when: 'inQuickOpen && unintellij.searchEverywhereVisible' },
   { key: 'shift+tab', command: 'unintellij.searchEverywhere.previousTab', when: 'inQuickOpen && unintellij.searchEverywhereVisible' },
 ];

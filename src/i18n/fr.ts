@@ -593,7 +593,6 @@ export const FR: Record<string, string> = {
   "Running Java applications needs \"Language Support for Java\" and \"Debugger for Java\".": "Lancer des applications Java nécessite « Language Support for Java » et « Debugger for Java ».",
   "Running…": "Exécution…",
   "Run…": "Exécuter…",
-  "SQL Data Source": "Source de données SQL",
   "SSL mode:": "Mode SSL :",
   "Same visual size as IntelliJ": "Même taille visuelle qu'IntelliJ",
   "Save All": "Tout enregistrer",

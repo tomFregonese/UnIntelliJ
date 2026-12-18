@@ -1,0 +1,160 @@
+import * as assert from 'node:assert';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as vscode from 'vscode';
+import type { UnIntelliJApi } from '../../src/extension';
+import type { ProjectNode, ProjectSnapshot } from '../../src/project/projectProtocol';
+
+const EXTENSION_ID = 'TomFregonese.UnIntelliJ';
+
+async function eventually(description: string, check: () => boolean | Promise<boolean>, timeoutMs = 15000): Promise<void> {
+  const start = Date.now();
+  while (!(await check())) {
+    if (Date.now() - start > timeoutMs) {
+      assert.fail(`Timed out waiting for: ${description}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
+suite('Project view', function () {
+  this.timeout(60000);
+  let api: UnIntelliJApi;
+  // A throwaway project (and Git repository) in the workspace, ignored by the UnIntelliJ repository.
+  const root = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, `.tmp-repo-project-${Date.now()}`).fsPath;
+  const rootId = vscode.Uri.file(root).toString();
+  const file = (name: string) => join(root, name);
+  const uriOf = (name: string) => vscode.Uri.file(file(name)).toString();
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  const same = (a: string | undefined, b: string) => a !== undefined && vscode.Uri.file(a).fsPath === vscode.Uri.file(b).fsPath;
+  const write = (name: string, content = 'x\n') => {
+    mkdirSync(join(file(name), '..'), { recursive: true });
+    writeFileSync(file(name), content);
+  };
+  const names = (nodes: ProjectNode[] | undefined) => (nodes ?? []).map((n) => n.name);
+  const snapshot = (): Promise<ProjectSnapshot> => api.project.snapshot();
+
+  suiteSetup(async () => {
+    mkdirSync(root, { recursive: true });
+    git('init', '-b', 'main');
+    git('config', 'user.name', 'UnIntelliJ Tests');
+    git('config', 'user.email', 'tests@example.invalid');
+    git('config', 'commit.gpgsign', 'false');
+    git('config', 'core.autocrlf', 'false');
+    write('.gitignore', 'target/\nnode_modules/\n');
+    write('pom.xml', '<project/>\n');
+    write('src/main/java/com/acme/App.java', 'class App {}\n');
+    write('src/test/java/com/acme/AppTest.java', 'class AppTest {}\n');
+    write('src/main/resources/app.properties', 'a=b\n');
+    write('docs/readme.md', '# docs\n');
+    write('node_modules/lib/index.js', 'x\n');
+    write('target/classes/App.class', 'x\n');
+    git('add', '.');
+    git('commit', '-m', 'Initial commit');
+
+    api = await vscode.extensions.getExtension<UnIntelliJApi>(EXTENSION_ID)!.activate();
+    await api.vcs.service.ready;
+    assert.ok(await api.vcs.service.gitApi?.openRepository?.(vscode.Uri.file(root)), 'the Git extension should open the temporary project');
+    await vscode.window.showTextDocument(vscode.Uri.file(file('src/main/java/com/acme/App.java')));
+    await eventually('temporary repository active', () => same(api.vcs.service.repository?.rootUri.fsPath, root));
+    await api.project.setMode('project');
+  });
+
+  suiteTeardown(async () => {
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    try {
+      rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch {
+      // Windows: the Git extension may still hold files open; the folder is ignored anyway.
+    }
+  });
+
+  test('Select Opened File opens the folders down to the file and lists them like IntelliJ', async () => {
+    await vscode.commands.executeCommand('unintellij.project.selectOpenedFile');
+    const { open, children } = await snapshot();
+    for (const folder of ['', 'src', 'src/main', 'src/main/java', 'src/main/java/com', 'src/main/java/com/acme']) {
+      assert.ok(open.includes(folder ? uriOf(folder) : rootId), `${folder || 'project'} is open`);
+    }
+    // Folders first, then files, each in alphabetical order.
+    assert.deepStrictEqual(names(children[rootId]), ['docs', 'node_modules', 'src', 'target', '.gitignore', 'pom.xml']);
+    assert.deepStrictEqual(names(children[uriOf('src/main/java/com/acme')]), ['App.java']);
+    assert.deepStrictEqual(names(children[uriOf('src/main')]), ['java', 'resources']);
+    // The project root is a module (it has a pom.xml): its icon and its path give it away; source roots too.
+    const byName = (id: string, name: string) => children[id].find((n) => n.name === name)!;
+    assert.strictEqual(byName(rootId, 'src').icon?.dark, 'files/folder.svg');
+    assert.strictEqual(byName(uriOf('src/main'), 'java').icon?.dark, 'files/folder_sourceRoot.svg');
+    assert.strictEqual(byName(uriOf('src/main'), 'resources').icon?.dark, 'files/folder_resourcesRoot.svg');
+    assert.strictEqual(byName(rootId, 'node_modules').icon?.dark, 'files/folder_excludeRoot.svg');
+    assert.strictEqual(byName(uriOf('src/main/java/com/acme'), 'App.java').icon?.dark, 'files/java.svg');
+  });
+
+  test('Collapse All closes every folder and Expand All opens them, but not dependencies or build output', async () => {
+    await vscode.commands.executeCommand('unintellij.project.collapseAll');
+    assert.deepStrictEqual((await snapshot()).open.filter((id) => id.startsWith(rootId)), []);
+    await vscode.commands.executeCommand('unintellij.project.expandAll');
+    const { open, children } = await snapshot();
+    assert.ok(open.includes(uriOf('docs')) && open.includes(uriOf('src/test/java/com/acme')));
+    assert.ok(!open.includes(uriOf('node_modules')) && !open.includes(uriOf('target')), 'dependencies and build output stay closed');
+    assert.deepStrictEqual(names(children[uriOf('src/test/java/com/acme')]), ['AppTest.java']);
+    assert.strictEqual(children[uriOf('src/test')].find((n) => n.name === 'java')?.icon?.dark, 'files/folder_testRoot.svg');
+  });
+
+  test('Packages shows the Java packages with their files', async () => {
+    await api.project.setMode('packages');
+    const { roots } = await snapshot();
+    assert.ok(roots.some((n) => n.name === 'com.acme' && n.kind === 'package' && n.dir), `packages: ${names(roots).join(', ')}`);
+    await api.project.setMode('project');
+  });
+
+  test('Open Files lists the open editors with their folder, and says so when there are none', async () => {
+    await api.project.setMode('openFiles');
+    let { roots } = await snapshot();
+    const app = roots.find((n) => n.name === 'App.java')!;
+    assert.ok(app, 'the open editor is listed');
+    assert.ok(app.description?.endsWith('src/main/java/com/acme'), app.description);
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    await eventually('no editor left', async () => (roots = (await snapshot()).roots).every((n) => n.kind === 'message'));
+    assert.deepStrictEqual(names(roots), ['No open files']);
+    await api.project.setMode('project');
+    await vscode.window.showTextDocument(vscode.Uri.file(file('src/main/java/com/acme/App.java')));
+  });
+
+  test('Changed Files lists what Git sees as changed, and the Git colors come from the same state', async () => {
+    write('docs/readme.md', '# docs changed\n');
+    write('docs/new.md', 'new\n');
+    write('src/main/java/com/acme/Added.java', 'class Added {}\n');
+    git('add', 'src/main/java/com/acme/Added.java');
+    await api.vcs.service.repository!.status();
+    await eventually('changes detected', () => api.vcs.service.changes().length === 3);
+
+    await api.project.setMode('changedFiles');
+    const { roots } = await snapshot();
+    assert.deepStrictEqual(names(roots), ['Added.java', 'new.md', 'readme.md']);
+    await api.project.setMode('project');
+
+    const decorations = await api.project.gitDecorations();
+    assert.strictEqual(decorations.statuses[uriOf('docs/readme.md')], 'M');
+    assert.strictEqual(decorations.statuses[uriOf('docs/new.md')], 'U');
+    assert.strictEqual(decorations.statuses[uriOf('src/main/java/com/acme/Added.java')], 'A');
+    assert.ok(decorations.ignored.includes(uriOf('target')), 'target/ is ignored');
+    assert.ok(decorations.ignored.includes(uriOf('node_modules')), 'node_modules/ is ignored');
+    assert.ok(!decorations.ignored.includes(uriOf('docs')));
+  });
+
+  test('Copy Path commands act on the rows of the menu', async () => {
+    await snapshot();
+    await vscode.commands.executeCommand('unintellij.project.copyPath', { webviewSection: 'file', ids: [uriOf('pom.xml'), uriOf('docs/readme.md')] });
+    assert.strictEqual(await vscode.env.clipboard.readText(), `${vscode.Uri.file(file('pom.xml')).fsPath}\n${vscode.Uri.file(file('docs/readme.md')).fsPath}`);
+    await vscode.commands.executeCommand('unintellij.project.copyRelativePath', { webviewSection: 'file', ids: [uriOf('pom.xml')] });
+    assert.ok((await vscode.env.clipboard.readText()).endsWith('pom.xml'));
+  });
+
+  test('the workspace folder and its modules come first in Project mode', async () => {
+    const { roots } = await snapshot();
+    const workspace = roots[0];
+    assert.ok(workspace.root && workspace.dir);
+    assert.ok(workspace.description, 'the workspace folder shows its path');
+    assert.strictEqual(workspace.icon?.dark, 'files/rootFolder.svg');
+  });
+});

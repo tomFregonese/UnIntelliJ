@@ -22,9 +22,12 @@ No other extension is required. Java (Red Hat), Debugger for Java and Angular La
 
 ## Install
 
-1. Download `UnIntelliJ-<version>.vsix` from the [latest release](https://github.com/tomFregonese/UnIntelliJ/releases/latest).
-2. In VS Code: **Extensions** view › `…` menu › **Install from VSIX…** and pick the file
-   (or `code --install-extension UnIntelliJ-<version>.vsix`).
+From the Visual Studio Marketplace: **Extensions** view › search `UnIntelliJ` › **Install**
+(or `code --install-extension TomFregonese.UnIntelliJ`). VS Code then updates it by itself.
+
+Without access to the Marketplace: download `UnIntelliJ-<version>.vsix` from the
+[latest release](https://github.com/tomFregonese/UnIntelliJ/releases/latest), then **Extensions** view › `…` menu ›
+**Install from VSIX…** (or `code --install-extension UnIntelliJ-<version>.vsix`).
 
 Requires VS Code 1.100 or later.
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Project view: UnIntelliJ now draws the tree itself instead of using VS Code's tree view, so a selected file keeps its Git color (untracked in red, added in green…) with or without Islands+. Folders that hold changes take the color of the most important one, files and folders Git ignores are dimmed, and long names scroll sideways with the selection spanning the whole width. Modes, menu, shortcuts, clipboard (also to Finder / File Explorer), drag and drop to move files, Expand / Collapse All and Select Opened File work as before; names no longer carry the small status letter VS Code added at the right.
+- SQL files: the data source button at the top right is gone. The data source (with its database and schema) now shows at the top of the file, on a line you click to change it; it replaces the status bar item.
+- Fixed the "Illegal value for `line`" errors listed under Uncaught Errors in the extension's Runtime Status: they came from the recent locations list when an edit shortened the file under the caret (merge editor, SQL scripts rewritten by a tool).
+- Fixed the "Cannot register configuration defaults for 'window.menuBarVisibility'" warning: VS Code never allowed an extension to set that setting, so it is no longer declared.
+- Islands+: the script that copied the Git colors to selected rows (0.9.3) is gone, the Project view no longer needs it.
+
 ## 0.9.3
 
 - Branch widget: back to a single block (branch name, ↙ incoming and ↗ outgoing counts together), as before 0.9.1. A status bar entry has one color, so the counts are colored (blue incoming, green outgoing) with Islands+ only.

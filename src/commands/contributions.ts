@@ -22,7 +22,7 @@ export const VIEW_CONTAINERS = {
 };
 
 export const VIEWS = {
-  'unintellij-project': [{ id: 'unintellij.project', name: 'Project' }],
+  'unintellij-project': [{ type: 'webview', id: 'unintellij.project', name: 'Project' }],
   'unintellij-database': [{ type: 'webview', id: 'unintellij.database', name: 'Database' }],
   'unintellij-maven': [{ id: 'unintellij.maven', name: 'Maven', when: 'unintellij.mavenProjects' }],
   'unintellij-services': [{ type: 'webview', id: 'unintellij.dbResults', name: 'Database' }],
@@ -41,10 +41,21 @@ const CHANGELISTS_ON = ' && config.unintellij.vcs.changelists.enabled';
 
 const logMenu = (entries: [string, string][]) => entries.map(([command, group]) => ({ command, group, when: "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'" }));
 
-const PROJECT_ITEM = "view == unintellij.project && viewItem =~ /^(file|folder)$/";
+const PROJECT_ITEM = "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/";
 
 export const MENUS = {
   'webview/context': [
+    { command: 'unintellij.project.newFile', when: PROJECT_ITEM, group: '1_new@1' },
+    { command: 'unintellij.project.newFolder', when: PROJECT_ITEM, group: '1_new@2' },
+    { command: 'unintellij.project.cut', when: PROJECT_ITEM, group: '2_clipboard@1' },
+    { command: 'unintellij.project.copy', when: PROJECT_ITEM, group: '2_clipboard@2' },
+    { command: 'unintellij.project.paste', when: PROJECT_ITEM, group: '2_clipboard@3' },
+    { command: 'unintellij.project.copyPath', when: PROJECT_ITEM, group: '2_copy@1' },
+    { command: 'unintellij.project.copyRelativePath', when: PROJECT_ITEM, group: '2_copy@2' },
+    { command: 'unintellij.project.rename', when: PROJECT_ITEM, group: '3_modify@1' },
+    { command: 'unintellij.project.delete', when: PROJECT_ITEM, group: '3_modify@2' },
+    { command: 'unintellij.project.revealInOs', when: PROJECT_ITEM, group: '4_os@1' },
+    { command: 'unintellij.project.openInTerminal', when: PROJECT_ITEM, group: '4_os@2' },
     { command: 'unintellij.database.openTable', when: "webviewId == 'unintellij.database' && webviewSection == 'table'", group: '1_open@1' },
     { command: 'unintellij.database.newConsole', when: "webviewId == 'unintellij.database' && webviewSection =~ /^(source|database|schema)/", group: '1_open@2' },
     { command: 'unintellij.database.copyName', when: "webviewId == 'unintellij.database' && webviewSection =~ /^(table|schema|dataColumn|key|function|sequence|index)$/", group: '2_copy@1' },
@@ -99,7 +110,6 @@ export const MENUS = {
     { command: 'unintellij.eclipse.run', when: "resourceExtname == .launch", group: 'navigation@-300' },
     { command: 'unintellij.eclipse.debug', when: "resourceExtname == .launch", group: 'navigation@-299' },
     { command: 'unintellij.database.execute', when: "resourceLangId == sql", group: 'navigation@-200' },
-    { command: 'unintellij.database.selectSource', when: "resourceLangId == sql", group: 'navigation@-199' },
     { command: 'unintellij.inspection.ok', when: "unintellij.inspection == 'ok'", group: 'navigation@-100' },
     { command: 'unintellij.inspection.warning', when: "unintellij.inspection == 'warning'", group: 'navigation@-100' },
     { command: 'unintellij.inspection.error', when: "unintellij.inspection == 'error'", group: 'navigation@-100' },
@@ -134,17 +144,6 @@ export const MENUS = {
     { command: 'unintellij.maven.run', when: 'view == unintellij.maven && viewItem == goal', group: '1_run@1' },
     { command: 'unintellij.maven.executeGoal', when: 'view == unintellij.maven && viewItem =~ /^(project|goal)$/', group: '1_run@2' },
     { command: 'unintellij.maven.openPom', when: 'view == unintellij.maven && viewItem == project', group: '2_open@1' },
-    { command: 'unintellij.project.newFile', when: PROJECT_ITEM, group: '1_new@1' },
-    { command: 'unintellij.project.newFolder', when: PROJECT_ITEM, group: '1_new@2' },
-    { command: 'unintellij.project.cut', when: PROJECT_ITEM, group: '2_clipboard@1' },
-    { command: 'unintellij.project.copy', when: PROJECT_ITEM, group: '2_clipboard@2' },
-    { command: 'unintellij.project.paste', when: PROJECT_ITEM, group: '2_clipboard@3' },
-    { command: 'unintellij.project.copyPath', when: PROJECT_ITEM, group: '2_copy@1' },
-    { command: 'unintellij.project.copyRelativePath', when: PROJECT_ITEM, group: '2_copy@2' },
-    { command: 'unintellij.project.rename', when: PROJECT_ITEM, group: '3_modify@1' },
-    { command: 'unintellij.project.delete', when: PROJECT_ITEM, group: '3_modify@2' },
-    { command: 'unintellij.project.revealInOs', when: PROJECT_ITEM, group: '4_os@1' },
-    { command: 'unintellij.project.openInTerminal', when: PROJECT_ITEM, group: '4_os@2' },
   ],
 };
 

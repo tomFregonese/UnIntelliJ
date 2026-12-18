@@ -23,7 +23,7 @@ const isSql = (document: vscode.TextDocument | undefined): document is vscode.Te
  * bottom panel, editor tinted with the source color, manual transactions.
  */
 export class SqlEditor implements vscode.Disposable {
-  private readonly selector: vscode.StatusBarItem;
+  private readonly lenses = new vscode.EventEmitter<void>();
   private readonly transaction: vscode.StatusBarItem;
   private readonly diagnostics = vscode.languages.createDiagnosticCollection('unintellij-sql');
   private readonly tints = new Map<string, vscode.TextEditorDecorationType>();
@@ -42,16 +42,14 @@ export class SqlEditor implements vscode.Disposable {
     private readonly connections: Connections,
     private readonly results: ResultsView,
   ) {
-    this.selector = vscode.window.createStatusBarItem('unintellij.database.source', vscode.StatusBarAlignment.Right, 1000);
-    this.selector.name = t('SQL Data Source');
-    this.selector.command = 'unintellij.database.selectSource';
     this.transaction = vscode.window.createStatusBarItem('unintellij.database.transaction', vscode.StatusBarAlignment.Right, 999);
     this.transaction.name = t('Transaction Mode');
     this.transaction.command = 'unintellij.database.toggleAutoCommit';
     this.controller.createRunProfile(t('Run'), vscode.TestRunProfileKind.Run, (request) => this.runFromGutter(request), true);
     this.disposables.push(
-      this.selector,
+      this.lenses,
       this.transaction,
+      vscode.languages.registerCodeLensProvider({ language: 'sql' }, { onDidChangeCodeLenses: this.lenses.event, provideCodeLenses: (d) => this.sourceLens(d) }),
       this.diagnostics,
       this.controller,
       vscode.window.onDidChangeActiveTextEditor(() => this.update()),
@@ -164,24 +162,28 @@ export class SqlEditor implements vscode.Disposable {
 
   // --- UI state --------------------------------------------------------------------------------
 
+  /** The data source (and database, schema) the file runs on, at the top of the file; a click changes it. */
+  private sourceLens(document: vscode.TextDocument): vscode.CodeLens[] {
+    const attached = this.attachment(document.uri);
+    const base = attached && this.store.get(attached.source.id);
+    const showDatabase = !!attached && !!base && (base.database !== attached.source.database || shownDatabases(base).length > 1);
+    const title = attached
+      ? `$(database) ${attached.source.name}${showDatabase ? ` › ${attached.source.database}` : ''}${attached.schema ? ` › ${attached.schema}` : ''} $(chevron-down)`
+      : `$(database) ${t('<no data source>')}`;
+    const tooltip = attached ? `${describeSource(attached.source)}\n${t('Click to change the data source or schema')}` : t('Choose a data source to run this file');
+    return [new vscode.CodeLens(new vscode.Range(0, 0, 0, 0), { title, tooltip, command: 'unintellij.database.selectSource' })];
+  }
+
   private update(): void {
     const document = vscode.window.activeTextEditor?.document;
     if (!isSql(document)) {
-      this.selector.hide();
       this.transaction.hide();
       void vscode.commands.executeCommand('setContext', 'unintellij.sqlAttached', false);
       this.tintEditors();
       return;
     }
     const attached = this.attachment(document.uri);
-    const base = attached && this.store.get(attached.source.id);
-    const showDatabase = !!attached && !!base && (base.database !== attached.source.database || shownDatabases(base).length > 1);
-    this.selector.text = attached
-      ? `$(database) ${attached.source.name}${showDatabase ? ` › ${attached.source.database}` : ''}${attached.schema ? ` › ${attached.schema}` : ''} $(chevron-down)`
-      : `$(database) ${t('<no data source>')}`;
-    this.selector.tooltip = attached ? `${describeSource(attached.source)}\n${t('Click to change the data source or schema')}` : t('Choose a data source to run this file');
-    this.selector.backgroundColor = attached ? undefined : new vscode.ThemeColor('statusBarItem.warningBackground');
-    this.selector.show();
+    this.lenses.fire();
     if (attached) {
       const manual = this.manual.has(attached.source.id);
       this.transaction.text = manual ? `$(git-commit) ${t('Tx: Manual')}` : `${t('Tx: Auto')}`;

@@ -1153,6 +1153,61 @@
       ],
       "webview/context": [
         {
+          "command": "unintellij.project.newFile",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "1_new@1"
+        },
+        {
+          "command": "unintellij.project.newFolder",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "1_new@2"
+        },
+        {
+          "command": "unintellij.project.cut",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "2_clipboard@1"
+        },
+        {
+          "command": "unintellij.project.copy",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "2_clipboard@2"
+        },
+        {
+          "command": "unintellij.project.paste",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "2_clipboard@3"
+        },
+        {
+          "command": "unintellij.project.copyPath",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "2_copy@1"
+        },
+        {
+          "command": "unintellij.project.copyRelativePath",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "2_copy@2"
+        },
+        {
+          "command": "unintellij.project.rename",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "3_modify@1"
+        },
+        {
+          "command": "unintellij.project.delete",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "3_modify@2"
+        },
+        {
+          "command": "unintellij.project.revealInOs",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "4_os@1"
+        },
+        {
+          "command": "unintellij.project.openInTerminal",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
+          "group": "4_os@2"
+        },
+        {
           "command": "unintellij.database.openTable",
           "when": "webviewId == 'unintellij.database' && webviewSection == 'table'",
           "group": "1_open@1"
@@ -1335,11 +1390,6 @@
           "group": "navigation@-200"
         },
         {
-          "command": "unintellij.database.selectSource",
-          "when": "resourceLangId == sql",
-          "group": "navigation@-199"
-        },
-        {
           "command": "unintellij.inspection.ok",
           "when": "unintellij.inspection == 'ok'",
           "group": "navigation@-100"
@@ -1502,61 +1552,6 @@
           "command": "unintellij.maven.openPom",
           "when": "view == unintellij.maven && viewItem == project",
           "group": "2_open@1"
-        },
-        {
-          "command": "unintellij.project.newFile",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "1_new@1"
-        },
-        {
-          "command": "unintellij.project.newFolder",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "1_new@2"
-        },
-        {
-          "command": "unintellij.project.cut",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "2_clipboard@1"
-        },
-        {
-          "command": "unintellij.project.copy",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "2_clipboard@2"
-        },
-        {
-          "command": "unintellij.project.paste",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "2_clipboard@3"
-        },
-        {
-          "command": "unintellij.project.copyPath",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "2_copy@1"
-        },
-        {
-          "command": "unintellij.project.copyRelativePath",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "2_copy@2"
-        },
-        {
-          "command": "unintellij.project.rename",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "3_modify@1"
-        },
-        {
-          "command": "unintellij.project.delete",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "3_modify@2"
-        },
-        {
-          "command": "unintellij.project.revealInOs",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "4_os@1"
-        },
-        {
-          "command": "unintellij.project.openInTerminal",
-          "when": "view == unintellij.project && viewItem =~ /^(file|folder)$/",
-          "group": "4_os@2"
         }
       ]
     },
@@ -1744,27 +1739,27 @@
       {
         "key": "alt+insert",
         "command": "unintellij.project.newFile",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.NewElement && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.NewElement && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "ctrl+x",
         "command": "unintellij.project.cut",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Cut && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Cut && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "ctrl+c",
         "command": "unintellij.project.copy",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Copy && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Copy && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "ctrl+v",
         "command": "unintellij.project.paste",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Paste && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Paste && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "delete",
         "command": "unintellij.project.delete",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Delete && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Delete && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "ctrl+alt+t",
@@ -1919,7 +1914,7 @@
       {
         "key": "shift+f6",
         "command": "unintellij.project.rename",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.RenameFile && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.RenameFile && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "ctrl+alt+m",
@@ -2425,27 +2420,27 @@
       {
         "key": "cmd+n",
         "command": "unintellij.project.newFile",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.NewElement && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.NewElement && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "cmd+x",
         "command": "unintellij.project.cut",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Cut && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Cut && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "cmd+c",
         "command": "unintellij.project.copy",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Copy && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Copy && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "cmd+v",
         "command": "unintellij.project.paste",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Paste && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Paste && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "cmd+backspace",
         "command": "unintellij.project.delete",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Delete && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Delete && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "cmd+alt+t",
@@ -2600,7 +2595,7 @@
       {
         "key": "shift+f6",
         "command": "unintellij.project.rename",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.RenameFile && (focusedView == 'unintellij.project' && !inputFocus)"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.RenameFile && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "cmd+alt+m",
@@ -2972,78 +2967,6 @@
         "when": "activeCustomEditorId == 'unintellij.pdfViewer'"
       },
       {
-        "key": "down",
-        "command": "runCommands",
-        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
-        "args": {
-          "commands": [
-            "list.toggleSelection",
-            "list.focusDown",
-            "list.toggleSelection"
-          ]
-        }
-      },
-      {
-        "key": "up",
-        "command": "runCommands",
-        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
-        "args": {
-          "commands": [
-            "list.toggleSelection",
-            "list.focusUp",
-            "list.toggleSelection"
-          ]
-        }
-      },
-      {
-        "key": "pagedown",
-        "command": "runCommands",
-        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
-        "args": {
-          "commands": [
-            "list.toggleSelection",
-            "list.focusPageDown",
-            "list.toggleSelection"
-          ]
-        }
-      },
-      {
-        "key": "pageup",
-        "command": "runCommands",
-        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
-        "args": {
-          "commands": [
-            "list.toggleSelection",
-            "list.focusPageUp",
-            "list.toggleSelection"
-          ]
-        }
-      },
-      {
-        "key": "home",
-        "command": "runCommands",
-        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
-        "args": {
-          "commands": [
-            "list.toggleSelection",
-            "list.focusFirst",
-            "list.toggleSelection"
-          ]
-        }
-      },
-      {
-        "key": "end",
-        "command": "runCommands",
-        "when": "focusedView == 'unintellij.project' && !inputFocus && !listMultiSelection",
-        "args": {
-          "commands": [
-            "list.toggleSelection",
-            "list.focusLast",
-            "list.toggleSelection"
-          ]
-        }
-      },
-      {
         "key": "tab",
         "command": "unintellij.searchEverywhere.nextTab",
         "when": "inQuickOpen && unintellij.searchEverywhereVisible"
@@ -3088,6 +3011,7 @@
     "views": {
       "unintellij-project": [
         {
+          "type": "webview",
           "id": "unintellij.project",
           "name": "%view.unintellij.project%"
         }
@@ -3322,7 +3246,6 @@
       "debug.toolBarLocation": "docked",
       "workbench.tree.indent": 12,
       "workbench.tree.renderIndentGuides": "none",
-      "window.menuBarVisibility": "compact",
       "window.commandCenter": false,
       "scm.diffDecorationsGutterPattern": {
         "added": false,

@@ -114,7 +114,8 @@ export class NavigationHistory implements vscode.Disposable {
   }
 
   private recordLocation(editor: vscode.TextEditor, edited: boolean): void {
-    const position = editor.selection.active;
+    // After an edit that shortens the file, the selection still has its old line until VS Code updates it.
+    const position = editor.document.validatePosition(editor.selection.active);
     const key = editor.document.uri.toString();
     const last = this.recentLocations[0];
     const location: RecentLocation = {

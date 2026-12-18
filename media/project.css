@@ -1,0 +1,136 @@
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  user-select: none;
+}
+
+.tree {
+  position: relative;
+  height: 100%;
+  overflow: auto;
+  outline: none;
+}
+
+/* Every row is as wide as the widest one: the highlight spans the whole width when the list is scrolled sideways. */
+.spacer {
+  position: relative;
+  min-width: 100%;
+}
+
+.row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding-left: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.row.selected {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  color: var(--vscode-list-inactiveSelectionForeground);
+}
+
+.tree:focus .row.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.tree:focus .row.focused:not(.selected) {
+  outline: 1px solid var(--vscode-list-focusOutline);
+  outline-offset: -1px;
+}
+
+.row.drop-target {
+  background: var(--vscode-list-dropBackground);
+  outline: 1px dashed var(--vscode-list-focusOutline);
+  outline-offset: -1px;
+}
+
+.row.message {
+  cursor: default;
+  color: var(--vscode-descriptionForeground);
+}
+
+.row.message:hover {
+  background: none;
+}
+
+.indent {
+  flex: none;
+}
+
+.chevron,
+.chevron-space {
+  flex: none;
+  width: 16px;
+  font-size: 16px;
+  text-align: center;
+  opacity: 0.8;
+}
+
+.file-icon,
+.icon-slot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+}
+
+.name {
+  flex: none;
+}
+
+.description {
+  flex: none;
+  margin-left: 8px;
+  color: var(--vscode-descriptionForeground);
+  opacity: 0.8;
+}
+
+/* The Git colors stay when a row is selected: that is the point of drawing the tree here. */
+.row.git-M .name {
+  color: var(--vscode-gitDecoration-modifiedResourceForeground);
+}
+
+.row.git-A .name {
+  color: var(--vscode-gitDecoration-addedResourceForeground);
+}
+
+.row.git-D .name {
+  color: var(--vscode-gitDecoration-deletedResourceForeground);
+}
+
+.row.git-R .name {
+  color: var(--vscode-gitDecoration-renamedResourceForeground);
+}
+
+.row.git-U .name {
+  color: var(--vscode-gitDecoration-untrackedResourceForeground);
+}
+
+.row.git-C .name {
+  color: var(--vscode-gitDecoration-conflictingResourceForeground);
+}
+
+.row.ignored .name {
+  color: var(--vscode-gitDecoration-ignoredResourceForeground);
+}
