@@ -7,6 +7,7 @@ import { getSetting } from '../config/settings';
 import { shortcutFor } from '../search/actions';
 import { fileIconPath } from '../search/fileIcons';
 import { FileChange } from './changesLogic';
+import { analyze, hasFindings, Problem } from './commitAnalysis';
 import { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from './commitProtocol';
 import { VcsService } from './vcsService';
 
@@ -189,6 +190,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       void vscode.window.showWarningMessage(t('Commit message is empty.'));
       return;
     }
+    if (!(await this.analysisAccepted(paths))) {
+      return;
+    }
     this.post({ type: 'busy', busy: true });
     try {
       await this.vcs.commit(paths, message, amend);
@@ -202,10 +206,67 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
   }
 
+  /**
+   * IntelliJ's "Analyze code" before commit: errors, warnings and unused code (imports…) in the files to
+   * commit, as the language servers already reported them (nothing is analyzed here). Whether the commit goes on.
+   * A language server only reports the files it has open (TypeScript, Angular): those are the ones checked.
+   */
+  private async analysisAccepted(paths: string[]): Promise<boolean> {
+    if (!getSetting('vcs.commit.analyzeCode')) {
+      return true;
+    }
+    const deleted = new Set(this.vcs.changes().filter((c) => c.status === 'D').map((c) => c.path));
+    const files = paths
+      .filter((p) => !deleted.has(p))
+      .map((p) => {
+        const uri = vscode.Uri.file(p);
+        return { uri, diagnostics: vscode.languages.getDiagnostics(uri) };
+      });
+    const toProblem = (d: vscode.Diagnostic): Problem => ({
+      severity: d.severity === vscode.DiagnosticSeverity.Error ? 'error' : d.severity === vscode.DiagnosticSeverity.Warning ? 'warning' : 'other',
+      unused: d.tags?.includes(vscode.DiagnosticTag.Unnecessary) ?? false,
+    });
+    const found = analyze(files.map((f) => ({ path: f.uri.fsPath, problems: f.diagnostics.map(toProblem) })));
+    if (!hasFindings(found)) {
+      return true;
+    }
+    const details = [
+      found.errors > 0 ? t('errors: {0}', found.errors) : '',
+      found.warnings > 0 ? t('warnings: {0}', found.warnings) : '',
+      found.unused > 0 ? t('unused code: {0}', found.unused) : '',
+    ].filter(Boolean);
+    const review = t('Review');
+    const anyway = t('Commit Anyway');
+    const answer = await vscode.window.showWarningMessage(t('Code analysis found problems in {0} of the files to commit.', found.files), { modal: true, detail: details.join(', ') }, review, anyway);
+    if (answer === review) {
+      await this.reviewProblems(files);
+    }
+    return answer === anyway;
+  }
+
+  /** Opens the first file with an error (else a warning, else unused code) at its first problem, and the Problems view when it has something to list. */
+  private async reviewProblems(files: { uri: vscode.Uri; diagnostics: vscode.Diagnostic[] }[]): Promise<void> {
+    const rank = (d: vscode.Diagnostic): number => (d.severity === vscode.DiagnosticSeverity.Error ? 0 : d.severity === vscode.DiagnosticSeverity.Warning ? 1 : 2);
+    const counted = (d: vscode.Diagnostic): boolean => rank(d) < 2 || (d.tags?.includes(vscode.DiagnosticTag.Unnecessary) ?? false);
+    const first = files
+      .flatMap((f) => f.diagnostics.filter(counted).map((d) => ({ uri: f.uri, d })))
+      .sort((a, b) => rank(a.d) - rank(b.d))[0];
+    if (first) {
+      await vscode.window.showTextDocument(first.uri, { selection: first.d.range });
+    }
+    // The Problems view lists errors and warnings, not the faded unused code of TypeScript.
+    if (files.some((f) => f.diagnostics.some((d) => rank(d) < 2))) {
+      await vscode.commands.executeCommand('workbench.actions.view.problems');
+    }
+  }
+
   /** Amend of an older commit: confirmed when it is pushed, undone if a later commit conflicts. */
   private async amendOlder(target: string, paths: string[], message: string, push: boolean): Promise<void> {
     if (message.trim() === '') {
       void vscode.window.showWarningMessage(t('Commit message is empty.'));
+      return;
+    }
+    if (!(await this.analysisAccepted(paths))) {
       return;
     }
     const short = target.slice(0, 8);

@@ -6,6 +6,7 @@ import { CommitView } from './commitView';
 import { Conflicts } from './conflicts';
 import { GitLogView } from './gitLogView';
 import { NativeScmViews } from './scmViews';
+import { UnusedImports } from './unusedImports';
 import { VcsService } from './vcsService';
 
 export interface Vcs {
@@ -36,6 +37,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       commitView,
       branches,
       new BranchWidget(service, branches, log),
+      new UnusedImports(service, log),
       ...registerChangeActions(service),
       vscode.commands.registerCommand('unintellij.fetch', () => branches.fetch()),
       vscode.commands.registerCommand('unintellij.commit', () => commitView.focus()),

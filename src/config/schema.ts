@@ -43,6 +43,7 @@ export interface Settings {
   'searchEverywhere.excludePatterns': string[];
   'vcs.updateMethod': UpdateMethod;
   'vcs.changelists.enabled': boolean;
+  'vcs.commit.analyzeCode': boolean;
   'vcs.backgroundFetchMinutes': number;
 }
 
@@ -190,6 +191,13 @@ export const SETTINGS: { [K in SettingKey]: SettingDefinition<Settings[K]> } = {
     type: 'boolean',
     default: true,
     markdownDescription: 'Enable changelists in the Commit tool window.',
+  },
+  'vcs.commit.analyzeCode': {
+    section: 'vcs',
+    type: 'boolean',
+    default: true,
+    markdownDescription:
+      'Before a commit, warn about the errors, warnings and unused code (imports…) that the language servers report in the files being committed. It reads what they already found: nothing is analyzed again.',
   },
   'vcs.backgroundFetchMinutes': {
     section: 'vcs',

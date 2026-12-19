@@ -172,6 +172,7 @@
   "config.unintellij.vcs.updateMethod.enum.0": "Fusionner les modifications entrantes dans la branche courante",
   "config.unintellij.vcs.updateMethod.enum.1": "Rebaser la branche courante sur les modifications entrantes",
   "config.unintellij.vcs.changelists.enabled.description": "Activer les changelists dans la fenêtre Commit.",
+  "config.unintellij.vcs.commit.analyzeCode.description": "Avant un commit, prévient des erreurs, avertissements et codes inutilisés (imports…) que les serveurs de langage signalent dans les fichiers commités. Il lit ce qu'ils ont déjà trouvé : rien n'est analysé de nouveau.",
   "config.unintellij.vcs.backgroundFetchMinutes.description": "Fetch en arrière-plan toutes les N minutes pour que le widget de branche affiche les commits entrants (↙ bleu). `0` le désactive. Ignoré quand `#git.autofetch#` est activé.",
   "color.unintellij.tabSelectedBorder": "Cadre de l'onglet sélectionné (Islands+).",
   "color.unintellij.tabInactiveSelectedBorder": "Cadre de l'onglet sélectionné dans un groupe inactif (Islands+).",

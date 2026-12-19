@@ -208,11 +208,17 @@
             "markdownDescription": "%config.unintellij.vcs.changelists.enabled.description%",
             "order": 2
           },
+          "unintellij.vcs.commit.analyzeCode": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%config.unintellij.vcs.commit.analyzeCode.description%",
+            "order": 3
+          },
           "unintellij.vcs.backgroundFetchMinutes": {
             "type": "number",
             "default": 5,
             "markdownDescription": "%config.unintellij.vcs.backgroundFetchMinutes.description%",
-            "order": 3
+            "order": 4
           }
         }
       }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.6
+
+- Git: a status bar indicator shows how many unused imports the files you changed contain ("3 unused imports"), and a click lists those files so you can clean them. It reads what the language servers already found, so it costs nothing while you work; the servers only work when you click. Only the unused imports are deleted: nothing is sorted or rewritten, and a file with unsaved changes of yours is left unsaved. The Java server reports every changed file; the TypeScript and Angular servers only the ones that are open.
+- Commit: before committing, UnIntelliJ warns about the errors, warnings and unused code (unused imports…) that the language servers report in the files being committed, like IntelliJ's "Analyze code" (Review / Commit Anyway / Cancel). It only reads what they already found, so it costs nothing; a server that checks open files only (TypeScript, Angular) reports the files you have open. Turn it off with "Analyze code before commit" in Settings › Version Control › Git.
+
 ## 0.9.5
 
 - Project view: when the tree cannot be read, the view says so instead of staying empty, and the error is written to the UnIntelliJ output (errors of the page itself too).
