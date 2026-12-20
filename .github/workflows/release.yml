@@ -8,7 +8,14 @@ permissions:
   contents: write
 
 jobs:
+  scan:
+    name: Vulnerability scan
+    permissions:
+      contents: read
+    uses: ./.github/workflows/scan.yml
+
   release:
+    needs: scan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

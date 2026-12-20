@@ -1,0 +1,26 @@
+name: Vulnerability scan
+
+# Run by the CI and, before anything is published, by the release.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    name: Trivy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Known vulnerabilities of the packages in package-lock.json that ship in the extension (Trivy leaves
+      # development dependencies out). Pinned to a commit: the tags of this action were hijacked in March 2026.
+      # To accept one for a while, list its CVE in a .trivyignore at the root, with the reason.
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          exit-code: '1'
