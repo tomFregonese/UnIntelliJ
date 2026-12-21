@@ -5,6 +5,7 @@ import { mavenConfiguration } from '../run/configurations';
 import { MAVEN_RUNS_KEY, MavenRunData, rememberMavenRun } from '../run/runConfigLogic';
 import { findWrapper, wrapperCommand } from './wrapper';
 import { dependencyLabel, KNOWN_GOALS, LIFECYCLE, mavenArgs, Plugin, Pom, Profile, parsePom, projectLabel, splitCommandLine } from './pomLogic';
+import { rememberSideView } from '../appearance/sideView';
 
 export interface MavenProject {
   pom: Pom;
@@ -51,6 +52,7 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
     const watcher = vscode.workspace.createFileSystemWatcher('**/pom.xml');
     this.disposables.push(
       this.view,
+      rememberSideView(state, 'unintellij.maven', this.view),
       this.changed,
       watcher,
       watcher.onDidChange(() => this.reload()),

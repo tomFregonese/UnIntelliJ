@@ -28,6 +28,7 @@ import { MavenView } from './maven/mavenView';
 import { revertPreset } from './settings/preset';
 import { applyChanges } from './settings/settingsPanel';
 import { ProjectView } from './project/projectView';
+import { reopenSideView } from './appearance/sideView';
 import { RunWidget } from './run/runWidget';
 import { registerLaunchFileActions } from './run/launchFile';
 import { GutterRunner } from './testing/gutterRunner';
@@ -130,6 +131,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   const project = new ProjectView(context, vcs.service, log);
   const setup = new SetupPrompt(context, log);
   const packs = new ExtensionPacks();
+  const maven = new MavenView(context.workspaceState);
   context.subscriptions.push(
     javaServer,
     ...navigation.disposables,
@@ -147,9 +149,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     new PdfEditorProvider(context.extensionUri),
     project,
     new ProjectWidget(),
-    new MavenView(context.workspaceState),
+    maven,
     new SpringProperties(log),
   );
+  // The Maven view exists only once the pom.xml files are found.
+  void reopenSideView(context.workspaceState, { 'unintellij.maven': () => maven.load() }).then(undefined, (error) => log.warn(`Cannot reopen the side bar view: ${String(error)}`));
   const islandsPlus = IslandsPlus.create(context, log);
   context.subscriptions.push(islandsPlus);
   void popupBridge?.address.then((address) => islandsPlus.publishBridge(address));

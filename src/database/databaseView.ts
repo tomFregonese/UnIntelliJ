@@ -6,6 +6,7 @@ import { DataSource, describeSource, inDatabase, shownDatabases, visibleSchemas 
 import { DragItem, FromDatabaseView, ToDatabaseView, TreeRow } from './databaseProtocol';
 import { dialectOf } from './dialect';
 import { folderContent, folderOf, FolderPath, formatFolder, moveFolder, moveSources, sourcesUnder } from './folderLogic';
+import { rememberSideView } from '../appearance/sideView';
 
 type Folder = 'tables' | 'views' | 'functions' | 'sequences' | 'keys' | 'indexes';
 
@@ -87,6 +88,7 @@ export class DatabaseView implements vscode.WebviewViewProvider, vscode.Disposab
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
+    this.disposables.push(rememberSideView(this.state, DatabaseView.viewId, view));
     const roots = ['dist', 'media', 'icons'].map((d) => vscode.Uri.joinPath(this.extensionUri, d));
     view.webview.options = { enableScripts: true, localResourceRoots: roots };
     view.webview.html = this.html(view.webview);
