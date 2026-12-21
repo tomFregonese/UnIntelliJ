@@ -9,6 +9,7 @@ export const VIEW_CONTAINERS = {
   // Islands+ puts it first (islands.js), otherwise drag it there once.
   activitybar: [
     { id: 'unintellij-project', title: 'Project', icon: 'media/project.svg' },
+    { id: 'unintellij-bookmarks', title: 'Bookmarks', icon: 'media/bookmarks.svg' },
     // Left, under Commit; IntelliJ shows it on the right: drag it to the secondary side bar if wanted.
     { id: 'unintellij-database', title: 'Database', icon: 'media/database.svg' },
     // IntelliJ shows it on the right: drag it to the secondary side bar if wanted.
@@ -23,6 +24,7 @@ export const VIEW_CONTAINERS = {
 
 export const VIEWS = {
   'unintellij-project': [{ type: 'webview', id: 'unintellij.project', name: 'Project' }],
+  'unintellij-bookmarks': [{ id: 'unintellij.bookmarks', name: 'Bookmarks', when: 'unintellij.hasBookmarks' }],
   'unintellij-database': [{ type: 'webview', id: 'unintellij.database', name: 'Database' }],
   'unintellij-maven': [{ id: 'unintellij.maven', name: 'Maven', when: 'unintellij.mavenProjects' }],
   'unintellij-services': [{ type: 'webview', id: 'unintellij.dbResults', name: 'Database' }],
@@ -142,7 +144,10 @@ export const MENUS = {
       ['unintellij.commit', 'unintellij.gitLog'].map((view) => ({ command, when: `view == ${view}`, group: `navigation@${10 + i}` })),
     ),
   ],
+  'editor/lineNumber/context': [{ command: 'unintellij.bookmarks.toggle', when: 'resourceScheme == file', group: '2_bookmarks@1' }],
   'view/item/context': [
+    { command: 'unintellij.bookmarks.remove', when: 'view == unintellij.bookmarks', group: 'inline@1' },
+    { command: 'unintellij.bookmarks.remove', when: 'view == unintellij.bookmarks', group: '1_bookmark@1' },
     { command: 'unintellij.maven.run', when: 'view == unintellij.maven && viewItem == goal', group: 'inline@1' },
     { command: 'unintellij.maven.run', when: 'view == unintellij.maven && viewItem == goal', group: '1_run@1' },
     { command: 'unintellij.maven.executeGoal', when: 'view == unintellij.maven && viewItem =~ /^(project|goal)$/', group: '1_run@2' },

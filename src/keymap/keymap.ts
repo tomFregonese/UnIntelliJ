@@ -8,6 +8,7 @@
  * extension turns into the `unintellij.keymap.disabled.<id>` context keys.
  */
 
+import { DIGITS } from '../bookmarks/bookmarksLogic';
 import { containerCommand, FOCUSED_VIEW } from '../commands/contributions';
 
 export interface KeymapAction {
@@ -71,6 +72,13 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'GotoDeclaration', name: 'Go to Declaration or Usages', category: 'Navigation', windows: 'ctrl+b', macos: 'cmd+b', command: 'unintellij.gotoDeclarationOrUsages', when: EDITOR },
   { id: 'GotoImplementation', name: 'Go to Implementation(s)', category: 'Navigation', windows: 'ctrl+alt+b', macos: 'cmd+alt+b', command: 'editor.action.goToImplementation', when: EDITOR },
   { id: 'GotoTypeDeclaration', name: 'Go to Type Declaration', category: 'Navigation', windows: 'ctrl+shift+b', macos: 'cmd+shift+b', command: 'editor.action.goToTypeDefinition', when: EDITOR },
+  { id: 'ToggleBookmark', name: 'Toggle Bookmark', category: 'Navigation', windows: 'f11', macos: 'f3', command: 'unintellij.bookmarks.toggle', when: EDITOR },
+  { id: 'ToggleBookmarkWithMnemonic', name: 'Toggle Bookmark with Mnemonic…', category: 'Navigation', windows: 'ctrl+f11', macos: 'alt+f3', command: 'unintellij.bookmarks.toggleMnemonic', when: EDITOR },
+  { id: 'ShowBookmarks', name: 'Show Bookmarks', category: 'Navigation', windows: 'shift+f11', macos: 'cmd+f3', command: 'unintellij.bookmarks.show' },
+  ...DIGITS.flatMap((digit): KeymapAction[] => [
+    { id: `GotoBookmark${digit}`, name: `Go to Bookmark ${digit}`, category: 'Navigation', windows: `ctrl+${digit}`, macos: `ctrl+${digit}`, command: 'unintellij.bookmarks.goToDigit', args: digit, when: `unintellij.bookmark${digit}` },
+    { id: `ToggleBookmark${digit}`, name: `Toggle Bookmark ${digit}`, category: 'Navigation', windows: `ctrl+shift+${digit}`, macos: `ctrl+shift+${digit}`, command: 'unintellij.bookmarks.toggleDigit', args: digit, when: EDITOR },
+  ]),
   { id: 'GotoSuperMethod', name: 'Go to Super Method', category: 'Navigation', windows: 'ctrl+u', macos: 'cmd+u', command: 'java.action.navigateToSuperImplementation', when: "editorTextFocus && editorLangId == 'java' && javaLSReady" },
   { id: 'CallHierarchy', name: 'Call Hierarchy', category: 'Navigation', windows: 'ctrl+alt+h', macos: 'ctrl+alt+h', command: 'references-view.showCallHierarchy', when: EDITOR },
   { id: 'TypeHierarchy', name: 'Type Hierarchy', category: 'Navigation', windows: 'ctrl+h', macos: 'ctrl+h', command: 'references-view.showTypeHierarchy', when: EDITOR },
@@ -180,6 +188,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   // Tool windows
   ...toolWindow('ActivateProjectToolWindow', 'Project', 'alt+1', 'cmd+1', containerCommand('unintellij-project'), `${sideBarShows(containerCommand('unintellij-project'))} || ${inView('project')}`),
   ...toolWindow('ActivateFindToolWindow', 'Find', 'alt+3', 'cmd+3', 'workbench.view.search', sideBarShows('workbench.view.search')),
+  ...toolWindow('ActivateBookmarksToolWindow', 'Bookmarks', 'alt+2', 'cmd+2', 'unintellij.bookmarks.activate', sideBarShows(containerCommand('unintellij-bookmarks'))),
   ...toolWindow('ActivateRunToolWindow', 'Run', 'alt+4', 'cmd+4', 'workbench.debug.action.toggleRepl'),
   ...toolWindow('ActivateDebugToolWindow', 'Debug', 'alt+5', 'cmd+5', 'workbench.view.debug', sideBarShows('workbench.view.debug')),
   ...toolWindow('ActivateProblemsViewToolWindow', 'Problems', 'alt+6', 'cmd+6', 'workbench.actions.view.problems', panelShows('workbench.panel.markers')),
