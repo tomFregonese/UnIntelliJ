@@ -14,6 +14,8 @@
   "command.unintellij.searchEverywhere.previousTab": "Search Everywhere: Previous Tab",
   "command.unintellij.nextMethod": "Next Method",
   "command.unintellij.previousMethod": "Previous Method",
+  "command.unintellij.copyReference": "Copy Reference",
+  "command.unintellij.copyPathReference": "Copy Path/Reference…",
   "command.unintellij.toggleCase": "Toggle Case",
   "command.unintellij.viewBreakpoints": "View Breakpoints…",
   "command.unintellij.editBreakpoint": "Edit Breakpoint",

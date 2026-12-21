@@ -323,6 +323,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.copyReference",
+        "title": "%command.unintellij.copyReference%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.copyPathReference",
+        "title": "%command.unintellij.copyPathReference%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.toggleCase",
         "title": "%command.unintellij.toggleCase%",
         "category": "%command.category%"
@@ -2049,6 +2059,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.CopyPaths"
       },
       {
+        "key": "ctrl+alt+shift+c",
+        "command": "unintellij.copyReference",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.CopyReference && (editorTextFocus)"
+      },
+      {
         "key": "ctrl+alt+shift+t",
         "command": "editor.action.refactor",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Refactorings.QuickListPopupAction && (editorTextFocus && !editorReadonly)"
@@ -2985,6 +3000,11 @@
         "key": "cmd+shift+c",
         "command": "copyFilePath",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.CopyPaths"
+      },
+      {
+        "key": "cmd+alt+shift+c",
+        "command": "unintellij.copyReference",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.CopyReference && (editorTextFocus)"
       },
       {
         "key": "ctrl+t",
