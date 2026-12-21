@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeGitFailure } from '../../src/vcs/gitErrorLogic';
+import { describeGitFailure, isPushBehind } from '../../src/vcs/gitErrorLogic';
 
 const gitError = (stderr: string) => Object.assign(new Error('Failed to execute git'), { stderr, exitCode: 1, gitErrorCode: 'UnknownError', gitArgs: ['commit', '--quiet', '-F', '-'] });
 
@@ -20,5 +20,13 @@ describe('git failures', () => {
   it('keeps the message of other errors', () => {
     expect(describeGitFailure(new Error('No Git repository in this workspace.'))).toMatchObject({ summary: 'No Git repository in this workspace.', hint: undefined });
     expect(describeGitFailure('boom').summary).toBe('boom');
+  });
+
+  it('tells a push that is behind from the other rejections', () => {
+    const push = (reason: string) => isPushBehind(gitError(`To github.com:me/repo.git\n ! ${reason}\nerror: failed to push some refs\n`));
+    expect(push('[rejected]        main -> main (fetch first)')).toBe(true);
+    expect(push('[rejected]        main -> main (non-fast-forward)')).toBe(true);
+    expect(push('[rejected]        main -> main (stale info)')).toBe(false);
+    expect(push('[remote rejected] main -> main (protected branch hook declined)')).toBe(false);
   });
 });

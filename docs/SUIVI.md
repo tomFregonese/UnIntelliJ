@@ -182,7 +182,7 @@ Nom conservé : « UnIntelliJ ». Plan validé par Tom :
 
 - [x] Update Project échouait sur une branche qui a divergé quand `pull.rebase` n'est pas configuré dans Git. UnIntelliJ récupère maintenant le distant puis fusionne (ou rebase, selon le réglage) lui-même, modifications locales mises de côté pendant l'opération. Tests d'intégration ajoutés.
 
-- [ ] Push rejeté (en retard sur le distant) : simple notification d'erreur ; IntelliJ propose Merge / Rebase. À discuter.
+- [x] Push rejeté (en retard sur le distant) : UnIntelliJ propose Merge ou Rebase (la méthode réglée en premier), puis relance le push, comme IntelliJ. Les autres refus (branche protégée…) restent une erreur.
 
 - [ ] Merge en conflit : deux notifications UnIntelliJ pour le même conflit (« Merge stopped on conflicts » et « Merge conflicts in 1 file »).
 

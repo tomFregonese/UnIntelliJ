@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import { showGitError } from './gitErrors';
+import type { UpdateMethod } from '../config/schema';
 import { getSetting } from '../config/settings';
+import { describeGitFailure, isPushBehind } from './gitErrorLogic';
 import { shortcutFor } from '../search/actions';
 import { BranchInfo, COMMIT_FORMAT, listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, REF_FORMAT, trackingLabel, validateBranchName } from './branchesLogic';
 import { VcsService } from './vcsService';
@@ -294,13 +296,39 @@ export class Branches implements vscode.Disposable {
     const target = `${remote}/${remoteBranch}`;
     const setUpstream = !info?.upstream;
     const items: Action[] = [
-      { label: t('$(repo-push) Push'), description: `${branch} → ${target}${setUpstream ? ' (new)' : ''}`, run: () => this.operation(`Pushing ${branch}`, () => repository.push(remote, branch, setUpstream)) },
+      { label: t('$(repo-push) Push'), description: `${branch} → ${target}${setUpstream ? ' (new)' : ''}`, run: () => this.pushBranch(branch, remote!, setUpstream) },
       { label: t('$(warning) Force Push'), description: t('with lease'), run: () => this.forcePush(branch, remote!, setUpstream) },
       separator(commits.length === 0 ? t('Nothing to push') : commits.length === 1 ? t('1 commit to push') : t('{0} commits to push', commits.length)),
       ...commits.map((c) => ({ label: `$(git-commit) ${c.subject}`, description: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` })),
     ];
     const picked = await vscode.window.showQuickPick(items, { title: t('Push Commits to {0}', target), placeHolder: t('Select Push to confirm') });
     await picked?.run?.();
+  }
+
+  /** Pushes; when the remote has commits the branch does not have, offers to update and push again like IntelliJ's Push Rejected dialog. */
+  private async pushBranch(branch: string, remote: string, setUpstream: boolean): Promise<void> {
+    const title = t('Pushing {0}', branch);
+    try {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.vcs.repository!.push(remote, branch, setUpstream));
+      return;
+    } catch (error) {
+      // Only the current branch can be merged or rebased, onto the branch it tracks.
+      if (!isPushBehind(error) || branch !== this.current() || !this.vcs.repository?.state.HEAD?.upstream) {
+        void showGitError(error, this.log, title);
+        return;
+      }
+      this.log.warn(`${title}: ${describeGitFailure(error).details}`);
+    }
+    const merge = t('Merge');
+    const rebase = t('Rebase');
+    const answer = await vscode.window.showWarningMessage(
+      t('Push of \'{0}\' was rejected', branch),
+      { modal: true, detail: t('The remote branch has commits you do not have. Merge them into your branch, or rebase your commits on top of them; the push then starts again.') },
+      ...(getSetting('vcs.updateMethod') === 'rebase' ? [rebase, merge] : [merge, rebase]),
+    );
+    if (answer && (await this.updateCurrent(branch, answer === rebase ? 'rebase' : 'merge'))) {
+      await this.pushBranch(branch, remote, setUpstream);
+    }
   }
 
   private async forcePush(branch: string, remote: string, setUpstream: boolean): Promise<void> {
@@ -337,13 +365,19 @@ export class Branches implements vscode.Disposable {
       void vscode.window.showWarningMessage(t('\'{0}\' has no tracked branch: push it first.', head.name));
       return;
     }
+    await this.updateCurrent(head.name, getSetting('vcs.updateMethod'));
+  }
+
+  /** Brings the remote commits into the current branch; false when it failed or stopped on conflicts. */
+  private async updateCurrent(branch: string, method: UpdateMethod): Promise<boolean> {
     let restored = true;
-    await this.operation(t('Updating {0}', head.name), async () => {
-      restored = await this.vcs.updateCurrentBranch(getSetting('vcs.updateMethod'));
+    const updated = await this.operation(t('Updating {0}', branch), async () => {
+      restored = await this.vcs.updateCurrentBranch(method);
     });
     if (!restored) {
       void vscode.window.showWarningMessage(t('The branch is updated, but your local changes conflict with it. Git also kept them in the stash.'));
     }
+    return updated;
   }
 
   async vcsOperations(): Promise<void> {
