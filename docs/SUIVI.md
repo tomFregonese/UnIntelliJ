@@ -34,6 +34,8 @@ Cocher et dater quand c'est réglé.
 
 - [x] **Raccourcis IntelliJ manquants** : une soixantaine d'actions ajoutées le 2026-12-21 (hiérarchies d'appels et de types, Introduce Constant / Field / Parameter, Change Signature, Override / Implement Methods, dernier endroit modifié, Commit and Push, Services…). Introduce Variable lance directement l'extraction en Java et TypeScript.
 
+- [x] **Copy Reference** (Ctrl+Alt+Shift+C) et **Copy Path/Reference…** : faits le 2026-12-21.
+
 ## Lot 5 — Search Everywhere et popups
 
 - [ ] **Rendu non vérifié** : les onglets sont affichés dans le titre du popup (`[All]   Classes   Files…`) faute d'API d'onglets ; vérifier que c'est lisible et que l'ordre des résultats est bien le nôtre (propriété `sortByLabel` non documentée).

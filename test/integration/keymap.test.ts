@@ -61,6 +61,21 @@ suite('Keymap and commands', () => {
     assert.ok(!read().includes('ctrl+shift+f9'), read());
   });
 
+  test('Copy Reference copies the declaration at the caret, or the file and line', async () => {
+    const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, 'src/app/user/user.service.ts');
+    const editor = await vscode.window.showTextDocument(uri);
+    const before = await vscode.env.clipboard.readText();
+    try {
+      editor.selection = new vscode.Selection(8, 4, 8, 4);
+      assert.strictEqual(await vscode.commands.executeCommand('unintellij.copyReference'), 'src/app/user/user.service.ts:UserService.findUser');
+      const empty = editor.document.getText().split(/\r?\n/).findIndex((l) => l === '');
+      editor.selection = new vscode.Selection(empty, 0, empty, 0);
+      assert.strictEqual(await vscode.commands.executeCommand('unintellij.copyReference'), `src/app/user/user.service.ts:${empty + 1}`);
+    } finally {
+      await vscode.env.clipboard.writeText(before);
+    }
+  });
+
   test('Toggle Case flips the word under the caret', async () => {
     const document = await vscode.workspace.openTextDocument({ language: 'typescript', content: 'const userName = 1;\n' });
     const editor = await vscode.window.showTextDocument(document);

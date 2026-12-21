@@ -160,6 +160,8 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'CollapseDocComments', name: 'Collapse Doc Comments', category: 'Editing', command: 'editor.foldAllBlockComments', when: 'editorFocus' },
   { id: 'Redo', name: 'Redo', category: 'Editing', windows: 'ctrl+shift+z', macos: 'cmd+shift+z', command: 'redo', when: EDITOR_WRITABLE },
   { id: 'CopyPaths', name: 'Copy Absolute Path', category: 'Editing', windows: 'ctrl+shift+c', macos: 'cmd+shift+c', command: 'copyFilePath' },
+  { id: 'CopyReference', name: 'Copy Reference', category: 'Editing', windows: 'ctrl+alt+shift+c', macos: 'cmd+alt+shift+c', command: 'unintellij.copyReference', when: EDITOR },
+  { id: 'CopyReferencePopupGroup', name: 'Copy Path/Reference…', category: 'Editing', command: 'unintellij.copyPathReference' },
 
   // Refactoring
   { id: 'Refactorings.QuickListPopupAction', name: 'Refactor This…', category: 'Refactoring', windows: 'ctrl+alt+shift+t', macos: 'ctrl+t', command: 'editor.action.refactor', when: EDITOR_WRITABLE },

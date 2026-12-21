@@ -111,6 +111,8 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Collapse Doc Comments |  |  | `CollapseDocComments` |
 | Redo | `Ctrl+Shift+Z` | `⌘⇧Z` | `Redo` |
 | Copy Absolute Path | `Ctrl+Shift+C` | `⌘⇧C` | `CopyPaths` |
+| Copy Reference | `Ctrl+Alt+Shift+C` | `⌘⌥⇧C` | `CopyReference` |
+| Copy Path/Reference… |  |  | `CopyReferencePopupGroup` |
 
 ## Refactoring
 

@@ -7,6 +7,7 @@ import { setLanguage, t } from './i18n/i18n';
 import { ThemeSync } from './appearance/themeSync';
 import { registerDatabase } from './database/database';
 import { PdfEditorProvider } from './pdf/pdfEditor';
+import { registerCopyReference } from './editor/copyReference';
 import { registerEditorCommands } from './editor/commands';
 import { registerTodoHighlight } from './editor/todoHighlight';
 import { StatusDetails } from './editor/statusDetails';
@@ -136,6 +137,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     javaServer,
     ...navigation.disposables,
     ...registerEditorCommands(),
+    ...registerCopyReference(),
     ...registerTodoHighlight(),
     ...registerSettingsCommands(context, log, setup, packs),
     ...vcs.disposables,

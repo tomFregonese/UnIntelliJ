@@ -14,6 +14,8 @@
   "command.unintellij.searchEverywhere.previousTab": "Rechercher partout : onglet précédent",
   "command.unintellij.nextMethod": "Méthode suivante",
   "command.unintellij.previousMethod": "Méthode précédente",
+  "command.unintellij.copyReference": "Copier la référence",
+  "command.unintellij.copyPathReference": "Copier le chemin ou la référence…",
   "command.unintellij.toggleCase": "Changer la casse",
   "command.unintellij.viewBreakpoints": "Voir les points d'arrêt…",
   "command.unintellij.editBreakpoint": "Modifier le point d'arrêt",
