@@ -188,4 +188,4 @@ Nom conservé : « UnIntelliJ ». Plan validé par Tom :
 
 - [x] Redémarrage qui rouvre l'Explorer : c'est VS Code (il ne restaure la barre latérale qu'au rechargement de la fenêtre). UnIntelliJ rouvre maintenant la vue laissée (Projet, Commit, Database, Maven). Vérifié par redémarrages dans VS Code 1.151.1 ; publié en 0.9.9, à confirmer sous Windows. L'Explorer peut apparaître un court instant avant.
 
-- [ ] Islands+ : erreurs VS Code « insertBefore … not a child of this node » (renderer.log) : déplacer les entrées de la barre d'état vers la barre de titre casse l'ajout des entrées suivantes (le fil d'Ariane et le compteur d'erreurs manquent).
+- [x] Islands+ : les entrées déplacées en haut laissent maintenant un repère dans la barre d'état, VS Code peut donc ajouter les suivantes (fil d'Ariane, position, encodage… étaient perdus au hasard du démarrage). Corrigé en même temps : le script remettait les entrées en ordre en boucle, à chaque image affichée. Vérifié dans VS Code 1.151.1, tests ajoutés.
