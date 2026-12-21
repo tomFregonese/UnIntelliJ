@@ -143,6 +143,9 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.git.cherryPick', title: 'Cherry-Pick', hidden: true },
   { command: 'unintellij.git.revertCommit', title: 'Revert Commit', hidden: true },
   { command: 'unintellij.git.dropCommit', title: 'Drop Commit', hidden: true },
+  { command: 'unintellij.git.undoCommit', title: 'Undo Commit…' },
+  { command: 'unintellij.git.editCommitMessage', title: 'Edit Commit Message…', hidden: true },
+  { command: 'unintellij.git.squashCommits', title: 'Squash Commits…', hidden: true },
   { command: 'unintellij.git.resetToHere', title: 'Reset Current Branch to Here…', hidden: true },
   // Version control
   { command: 'unintellij.commit', title: 'Commit…' },

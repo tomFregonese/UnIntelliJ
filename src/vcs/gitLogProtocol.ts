@@ -43,6 +43,10 @@ export interface CommitDetails {
 export type ToGitLog =
   | { type: 'log'; commits: CommitRow[]; graph: GraphRow[]; branches: string[]; remoteBranches: string[]; /** The checked-out branch (none when HEAD is detached). */ current?: string; authors: string[]; filters: LogFilters; hasMore: boolean }
   | { type: 'details'; details: CommitDetails }
+  /** Opens the message editor: Edit Commit Message (one commit) or Squash Commits (several, newest first). */
+  | { type: 'editMessage'; hashes: string[]; message: string; pushed: boolean }
+  /** The edited message is applied. */
+  | { type: 'messageSaved' }
   | { type: 'unavailable'; reason: string };
 
 export type FromGitLog =
@@ -51,12 +55,17 @@ export type FromGitLog =
   | { type: 'select'; hash: string }
   | { type: 'openDiff'; hash: string; file: ChangedFile }
   | { type: 'loadMore' }
+  | { type: 'startEditMessage'; hash: string }
+  | { type: 'saveMessage'; hashes: string[]; message: string }
   | { type: 'refresh' };
 
 /** Context of commit rows for VS Code's native webview context menu. */
 export interface CommitContext {
-  webviewSection: 'commit';
+  /** `commits` when several are selected; `last commit` for the one Undo Commit applies to. */
+  webviewSection: 'commit' | 'last commit' | 'commits';
   hash: string;
+  /** Every selected commit, newest first. */
+  hashes: string[];
   preventDefaultContextMenuItems: true;
 }
 

@@ -52,7 +52,48 @@ describe('Git log webview', () => {
 
   it('exposes the commit to the native context menu', () => {
     const context = JSON.parse(document.querySelector<HTMLElement>('.commit')!.dataset.vscodeContext!);
-    expect(context).toMatchObject({ webviewSection: 'commit', hash: commits[0].hash });
+    expect(context).toMatchObject({ webviewSection: 'last commit', hash: commits[0].hash });
+  });
+
+  it('selects several commits with Ctrl and Shift, for the menu', async () => {
+    const row = (i: number) => document.querySelectorAll<HTMLElement>('.commit')[i];
+    const context = (i: number) => JSON.parse(row(i).dataset.vscodeContext!);
+    expect(context(0).webviewSection).toBe('last commit');
+    row(1).click();
+    expect(context(1)).toMatchObject({ webviewSection: 'commit', hashes: [commits[1].hash] });
+    row(2).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    expect(context(1)).toMatchObject({ webviewSection: 'commits', hashes: [commits[1].hash, commits[2].hash] });
+    expect(context(0).webviewSection).toBe('last commit');
+    expect(document.querySelector('.details')!.textContent).toBe('2 commits selected');
+    row(2).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    expect(context(1).webviewSection).toBe('commit');
+    row(0).click();
+    row(2).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    expect(document.querySelectorAll('.commit.selected').length).toBe(3);
+    row(0).click();
+    expect(document.querySelectorAll('.commit.selected').length).toBe(1);
+  });
+
+  it('edits a message in place: F2, typed text kept by a refresh, Ctrl+Enter, Escape', async () => {
+    const press = (el: Element, key: string, init: KeyboardEventInit = {}) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+    const editor = () => document.querySelector<HTMLTextAreaElement>('.message-editor textarea');
+    press(document.querySelector('.log')!, 'F2');
+    expect(sent.at(-1)).toEqual({ type: 'startEditMessage', hash: commits[0].hash });
+    await deliver({ type: 'editMessage', hashes: [commits[0].hash], message: 'Merge feature', pushed: true });
+    expect(document.activeElement).toBe(editor());
+    expect(document.querySelector('.message-editor .warning')).not.toBeNull();
+    editor()!.value = 'Better';
+    editor()!.dispatchEvent(new Event('input', { bubbles: true }));
+    await deliver(log);
+    expect(editor()!.value).toBe('Better');
+    expect(document.activeElement).toBe(editor());
+    press(editor()!, 'Enter', { ctrlKey: true });
+    expect(sent.at(-1)).toEqual({ type: 'saveMessage', hashes: [commits[0].hash], message: 'Better' });
+    await deliver({ type: 'messageSaved' });
+    expect(editor()).toBeNull();
+    await deliver({ type: 'editMessage', hashes: [commits[0].hash], message: 'x', pushed: false });
+    press(editor()!, 'Escape');
+    expect(editor()).toBeNull();
   });
 
   it('sends filter changes', () => {

@@ -19,6 +19,8 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
   private view: vscode.WebviewView | undefined;
   private readonly disposables: vscode.Disposable[] = [];
   private pendingFocus = false;
+  /** Message to put in the box once the view is there. */
+  private pendingMessage: string | undefined;
   private lastHead: string | undefined;
 
   constructor(
@@ -122,6 +124,15 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     void this.view?.webview.postMessage(message);
   }
 
+  /** Puts back the message of an undone commit, unless another one is being written. */
+  offerMessage(message: string): void {
+    if (this.view) {
+      this.post({ type: 'setMessage', message, onlyIfEmpty: true });
+    } else {
+      this.pendingMessage = message;
+    }
+  }
+
   private postState(): void {
     this.post({ type: 'state', state: this.state() });
   }
@@ -131,6 +142,10 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       switch (message.type) {
         case 'ready':
           this.postState();
+          if (this.pendingMessage !== undefined) {
+            this.offerMessage(this.pendingMessage);
+            this.pendingMessage = undefined;
+          }
           if (this.pendingFocus) {
             this.post({ type: 'focusMessage' });
             this.pendingFocus = false;

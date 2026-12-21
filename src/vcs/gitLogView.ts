@@ -7,6 +7,7 @@ import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, 
 import { validateBranchName } from './branchesLogic';
 import { ChangedFile, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
 import { VcsService } from './vcsService';
+import { squashMessage } from './historyRewriteLogic';
 import { fileIconPath } from '../search/fileIcons';
 
 export const GIT_LOG_VIEW = 'unintellij.gitLog';
@@ -40,6 +41,8 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     private readonly context: vscode.ExtensionContext,
     private readonly vcs: VcsService,
     private readonly log: vscode.LogOutputChannel,
+    /** Puts a message in the Commit box. */
+    private readonly offerMessage: (message: string) => void,
   ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(GIT_LOG_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -57,10 +60,13 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       vscode.commands.registerCommand('unintellij.git.checkoutRevision', (ctx: CommitContext) => this.run(`Checking out ${short(ctx.hash)}`, ['checkout', ctx.hash])),
       vscode.commands.registerCommand('unintellij.git.newBranchHere', (ctx: CommitContext) => this.newBranch(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.newTag', (ctx: CommitContext) => this.newTag(ctx.hash)),
-      vscode.commands.registerCommand('unintellij.git.cherryPick', (ctx: CommitContext) => this.run(`Cherry-picking ${short(ctx.hash)}`, ['cherry-pick', ctx.hash])),
+      vscode.commands.registerCommand('unintellij.git.cherryPick', (ctx: CommitContext) => this.run(`Cherry-picking ${short(ctx.hash)}`, ['cherry-pick', ...[...ctx.hashes].reverse()])),
       vscode.commands.registerCommand('unintellij.git.revertCommit', (ctx: CommitContext) => this.run(`Reverting ${short(ctx.hash)}`, ['revert', '--no-edit', ctx.hash])),
       vscode.commands.registerCommand('unintellij.git.resetToHere', (ctx: CommitContext) => this.reset(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.dropCommit', (ctx: CommitContext) => this.dropCommit(ctx.hash)),
+      vscode.commands.registerCommand('unintellij.git.undoCommit', () => this.guard(() => this.undoCommit())),
+      vscode.commands.registerCommand('unintellij.git.editCommitMessage', (ctx: CommitContext) => this.guard(() => this.startEditMessage([ctx.hash]))),
+      vscode.commands.registerCommand('unintellij.git.squashCommits', (ctx: CommitContext) => this.guard(() => this.startEditMessage(ctx.hashes))),
     );
   }
 
@@ -166,8 +172,16 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     return { hash: full.trim(), author, email, date: formatDate(Number(date)), message: message.join('\0').trim(), files, icons };
   }
 
-  private async onMessage(message: FromGitLog): Promise<void> {
+  private async guard(action: () => Promise<void>): Promise<void> {
     try {
+      await action();
+    } catch (error) {
+      void showGitError(error, this.log);
+    }
+  }
+
+  private onMessage(message: FromGitLog): Promise<void> {
+    return this.guard(async () => {
       switch (message.type) {
         case 'ready':
         case 'refresh':
@@ -185,13 +199,17 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
         case 'select':
           this.post({ type: 'details', details: await this.details(message.hash) });
           break;
+        case 'startEditMessage':
+          await this.startEditMessage([message.hash]);
+          break;
+        case 'saveMessage':
+          await this.saveMessage(message.hashes, message.message);
+          break;
         case 'openDiff':
           await this.openDiff(message.hash, message.file);
           break;
       }
-    } catch (error) {
-      void showGitError(error, this.log);
-    }
+    });
   }
 
   private async openDiff(hash: string, file: ChangedFile): Promise<void> {
@@ -238,6 +256,52 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     }
   }
 
+  /** IntelliJ's Undo Commit: the last commit goes back to the local changes, its message to the Commit box. */
+  private async undoCommit(): Promise<void> {
+    const parents = (await this.vcs.git(['rev-list', '--parents', '-n', '1', 'HEAD'], false)).trim().split(/\s+/).length - 1;
+    if (parents > 1) {
+      void vscode.window.showWarningMessage(t('A merge commit cannot be undone.'));
+      return;
+    }
+    if (await this.vcs.isPushed('HEAD')) {
+      const undo = t('Undo Commit');
+      const answer = await vscode.window.showWarningMessage(t('Undo the last commit?'), { modal: true, detail: t('It is already pushed: the branch will then need a force push.') }, undo);
+      if (answer !== undo) {
+        return;
+      }
+    }
+    this.offerMessage(await this.vcs.undoLastCommit());
+    await this.refresh();
+  }
+
+  /** Opens the message editor for one commit (Edit Commit Message) or several (Squash Commits). */
+  private async startEditMessage(hashes: readonly string[]): Promise<void> {
+    const head = this.vcs.repository?.state.HEAD?.commit;
+    for (const hash of hashes) {
+      // The message of the last commit can always change, even a merge.
+      const problem = hashes.length === 1 && hash === head ? undefined : await this.vcs.rewriteProblem(hash);
+      if (problem) {
+        void vscode.window.showWarningMessage(t('{0} cannot be changed: {1}', short(hash), problem));
+        return;
+      }
+    }
+    const messages = await Promise.all(hashes.map((hash) => this.vcs.git(['show', '--no-patch', '--format=%B', hash], false)));
+    const pushed = (await Promise.all(hashes.map((hash) => this.vcs.isPushed(hash)))).includes(true);
+    this.post({ type: 'editMessage', hashes: [...hashes], message: squashMessage(messages.reverse()), pushed });
+  }
+
+  private async saveMessage(hashes: readonly string[], message: string): Promise<void> {
+    const title = hashes.length === 1 ? t('Editing the message of {0}', short(hashes[0])) : t('Squashing {0} commits', String(hashes.length));
+    const conflict = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.vcs.squash(hashes, message));
+    if (conflict !== undefined) {
+      this.log.warn(`Rewrite of ${hashes.join(' ')} undone:\n${conflict}`);
+      void vscode.window.showWarningMessage(t('Commits that stay depend on the ones that would move. Nothing was changed.'));
+      return;
+    }
+    this.post({ type: 'messageSaved' });
+    await this.refresh();
+  }
+
   /**
    * IntelliJ's Drop Commit: removes the commit from the current branch, its changes back in the
    * local changes, the commits after it kept. Refused for a commit outside the branch, the first
@@ -255,7 +319,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       return;
     }
     const subject = (await git(['log', '-1', '--format=%s', hash])).trim();
-    const pushed = (await git(['branch', '-r', '--contains', hash])).trim() !== '';
+    const pushed = await this.vcs.isPushed(hash);
     const drop = t('Drop');
     const answer = await vscode.window.showWarningMessage(
       t('Drop commit {0} "{1}"?', short(hash), subject),

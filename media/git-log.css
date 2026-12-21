@@ -385,6 +385,61 @@ button.more {
   cursor: pointer;
 }
 
+/* Edit Commit Message and Squash Commits, in place of the details. */
+.message-editor {
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.message-editor .title {
+  font-weight: 600;
+}
+
+.message-editor textarea {
+  flex: 1;
+  min-height: 60px;
+  resize: none;
+  padding: 6px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border));
+  border-radius: 4px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+}
+
+.message-editor textarea:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+.message-editor .warning {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.editor-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.editor-buttons button {
+  padding: 4px 12px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.editor-buttons button.secondary {
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+}
+
+.editor-buttons button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Narrow (side bar): log above the commit details, author and date hidden (shown in the details). */
 @media (max-width: 700px) {
   .split {
