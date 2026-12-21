@@ -90,6 +90,9 @@ suite('Project view', function () {
   });
 
   test('Collapse All closes every folder and Expand All opens them, but not dependencies or build output', async () => {
+    // Both act on the selected folders. The view may or may not have selected the file opened above (it depends on
+    // when its page loads), so the project root is selected: the scope is then the whole tree.
+    await api.project['onMessage']({ type: 'select', ids: [rootId] });
     await vscode.commands.executeCommand('unintellij.project.collapseAll');
     assert.deepStrictEqual((await snapshot()).open.filter((id) => id.startsWith(rootId)), []);
     await vscode.commands.executeCommand('unintellij.project.expandAll');
