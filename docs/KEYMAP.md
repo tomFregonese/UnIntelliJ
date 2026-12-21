@@ -57,6 +57,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Search in Selection Only | `Ctrl+Alt+E` | `⌃⌥E` | `ToggleFindInSelection` |
 | Next Occurrence | `Ctrl+Alt+↓` | `⌘⌥↓` | `NextOccurence` |
 | Previous Occurrence | `Ctrl+Alt+↑` | `⌘⌥↑` | `PreviousOccurence` |
+| Go to Test | `Ctrl+Shift+T` | `⌘⇧T` | `GotoTest` |
 
 ## Editing
 
