@@ -16,6 +16,7 @@ import { UserKeybindings } from './keymap/userKeybindings';
 import { offerIntelliJDialogs } from './appearance/dialogStyle';
 import { IslandsPlus } from './islandsPlus/islandsPlus';
 import { ProjectWidget } from './project/projectWidget';
+import { registerPostfixCompletion } from './templates/postfix';
 import { registerLiveTemplates } from './templates/liveTemplates';
 import { SpringProperties } from './spring/springProperties';
 import { registerNavigationCommands } from './navigation/commands';
@@ -138,6 +139,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...navigation.disposables,
     ...registerEditorCommands(),
     ...registerLiveTemplates(),
+    registerPostfixCompletion(),
     ...registerTodoHighlight(),
     ...registerSettingsCommands(context, log, setup, packs),
     ...vcs.disposables,
