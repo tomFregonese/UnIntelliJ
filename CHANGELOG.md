@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.9
+
+- The Project view is back at startup: VS Code opens the Explorer every time it starts, whatever was showing. UnIntelliJ now opens again the tool window you left (Project, Commit, Database or Maven), and the Project view for a project opened for the first time.
+
 ## 0.9.8
 
 - Project view: a click on a file, or opening a folder, could be ignored while the tree was being read again (after a file was created or deleted).
