@@ -1,0 +1,18 @@
+{
+  "Surround with Callable": {
+    "body": ["Callable<${1:Object}> callable = new Callable<$1>() {", "\tpublic $1 call() throws Exception {", "\t\t$TM_SELECTED_TEXT$0", "\t}", "};"],
+    "description": "Surround with Callable"
+  },
+  "Surround with ReadWriteLock.readLock": {
+    "body": ["${1:lock}.readLock().lock();", "try {", "\t$TM_SELECTED_TEXT$0", "} finally {", "\t$1.readLock().unlock();", "}"],
+    "description": "Surround with ReadWriteLock.readLock"
+  },
+  "Surround with ReadWriteLock.writeLock": {
+    "body": ["${1:lock}.writeLock().lock();", "try {", "\t$TM_SELECTED_TEXT$0", "} finally {", "\t$1.writeLock().unlock();", "}"],
+    "description": "Surround with ReadWriteLock.writeLock"
+  },
+  "Iterate Iterable or array": {
+    "body": ["for (${1:Object} ${2:item} : $TM_SELECTED_TEXT) {", "\t$0", "}"],
+    "description": "Iterate Iterable or array"
+  }
+}

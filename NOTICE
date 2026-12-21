@@ -16,6 +16,9 @@ copied from the IntelliJ Platform themes and editor color schemes,
 platform/platform-resources/src/themes (islands/ManyIslands*.theme.json,
 islands/IslandSchemeDark.xml, expUI/expUI_lightScheme.xml), same license.
 
+The live templates in src/templates/javaTemplates.ts and snippets/java.json are adapted from
+java/java-impl/resources/liveTemplates/Java.xml of the same repository, same license.
+
 fonts/JetBrainsMono-*.ttf are JetBrains Mono 2.304,
 https://github.com/JetBrains/JetBrainsMono, Copyright 2020 The JetBrains Mono
 Project Authors, licensed under the SIL Open Font License 1.1 (fonts/OFL.txt).

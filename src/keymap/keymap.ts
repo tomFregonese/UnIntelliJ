@@ -123,7 +123,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: '$Paste', name: 'Paste (Project View)', category: 'Editing', windows: 'ctrl+v', macos: 'cmd+v', command: 'unintellij.project.paste', when: "unintellij.project.focused && !inputFocus" },
   { id: '$Delete', name: 'Delete (Project View)', category: 'Editing', windows: 'delete', macos: 'cmd+backspace', command: 'unintellij.project.delete', when: "unintellij.project.focused && !inputFocus" },
   { id: 'SurroundWith', name: 'Surround With…', category: 'Editing', windows: 'ctrl+alt+t', macos: 'cmd+alt+t', command: 'editor.action.surroundWithSnippet', when: EDITOR_WRITABLE },
-  { id: 'InsertLiveTemplate', name: 'Insert Live Template…', category: 'Editing', windows: 'ctrl+j', macos: 'cmd+j', command: 'editor.action.showSnippets', when: EDITOR_WRITABLE },
+  { id: 'InsertLiveTemplate', name: 'Insert Live Template…', category: 'Editing', windows: 'ctrl+j', macos: 'cmd+j', command: 'unintellij.insertLiveTemplate', when: EDITOR_WRITABLE },
   { id: 'SurroundWithLiveTemplate', name: 'Surround with Live Template…', category: 'Editing', windows: 'ctrl+alt+j', macos: 'cmd+alt+j', command: 'editor.action.surroundWithSnippet', when: EDITOR_WRITABLE },
   { id: 'ReformatCode', name: 'Reformat Code', category: 'Editing', windows: 'ctrl+alt+l', macos: 'cmd+alt+l', command: 'editor.action.formatDocument', when: `${EDITOR_WRITABLE} && !editorHasSelection` },
   { id: 'ReformatCodeSelection', name: 'Reformat Code (Selection)', category: 'Editing', windows: 'ctrl+alt+l', macos: 'cmd+alt+l', command: 'editor.action.formatSelection', when: `${EDITOR_WRITABLE} && editorHasSelection` },
