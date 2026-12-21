@@ -153,6 +153,15 @@ suite('Project view', function () {
     assert.ok((await vscode.env.clipboard.readText()).endsWith('pom.xml'));
   });
 
+  test('a click still opens its file while the tree is being read again', async () => {
+    await snapshot();
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    const reading = snapshot();
+    await api.project['onMessage']({ type: 'open', id: uriOf('pom.xml') });
+    await reading;
+    assert.ok(same(vscode.window.activeTextEditor?.document.uri.fsPath, file('pom.xml')), 'pom.xml is open');
+  });
+
   test('the workspace folder and its modules come first in Project mode', async () => {
     const { roots } = await snapshot();
     const workspace = roots[0];

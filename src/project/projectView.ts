@@ -230,8 +230,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   /** What the tree shows now: the rows of the current mode, with the children of every open folder. */
   async snapshot(): Promise<ProjectSnapshot> {
-    this.known = new Map();
-    this.packages.clear();
+    // The entries of the last read are kept: a click or an expand that comes while this one runs must find them.
     const roots = await this.roots();
     const children: Record<string, ProjectNode[]> = {};
     await this.loadChildren(roots.filter((n) => n.dir && this.open.has(n.id)).map((n) => n.id), children);
@@ -426,6 +425,8 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
   async setMode(mode: ProjectMode): Promise<void> {
     this.mode = mode;
     this.selection = [];
+    this.known.clear();
+    this.packages.clear();
     await this.context.workspaceState.update(MODE_KEY, mode);
     this.loadOpen();
     this.updateTitle();
