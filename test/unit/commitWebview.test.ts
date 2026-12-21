@@ -44,6 +44,11 @@ describe('Commit tool window webview', () => {
     expect(row('a.ts').querySelector('.name')!.className).toContain('status-M');
   });
 
+  it('offers the previous messages', () => {
+    document.querySelector<HTMLElement>('[title^="Commit Message History"]')!.click();
+    expect(sent.at(-1)).toEqual({ type: 'messageHistory' });
+  });
+
   it('sorts files by name like IntelliJ (case-insensitive, natural), whatever their folder', () => {
     const names = [...document.querySelectorAll('.row.file .name')].map((n) => n.textContent).slice(0, 4);
     expect(names).toEqual(['a.ts', 'b.ts', 'z2.ts', 'Z10.ts']);

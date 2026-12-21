@@ -121,6 +121,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   // Structure tool window
   // npm tool window
   // Commit tool window (context menu)
+  { command: 'unintellij.commit.messageHistory', title: 'Commit Message History', hidden: true },
   { command: 'unintellij.commit.commitAndPush', title: 'Commit and Push…', hidden: true },
   { command: 'unintellij.commit.showDiff', title: 'Show Diff', hidden: true },
   { command: 'unintellij.commit.jumpToSource', title: 'Jump to Source', hidden: true },

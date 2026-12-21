@@ -95,6 +95,7 @@
   "command.unintellij.runConfiguration": "Run Configuration",
   "command.unintellij.eclipse.run": "Run Eclipse Launch",
   "command.unintellij.eclipse.debug": "Debug Eclipse Launch",
+  "command.unintellij.commit.messageHistory": "Commit Message History",
   "command.unintellij.commit.commitAndPush": "Commit and Push…",
   "command.unintellij.commit.showDiff": "Show Diff",
   "command.unintellij.commit.jumpToSource": "Jump to Source",

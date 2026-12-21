@@ -95,6 +95,14 @@ suite('Version control', function () {
     assert.strictEqual(git('log', '-1', '--format=%s').trim(), 'Commit a and c (amended)');
   });
 
+  test('message history: the messages of the user only, each one once', async () => {
+    git('commit', '--allow-empty', '-m', 'By someone else', '--author=Other <other@example.invalid>');
+    git('commit', '--allow-empty', '-m', 'Initial commit');
+    const messages = await api.vcs.service.recentMessages();
+    git('reset', '--soft', 'HEAD~2');
+    assert.deepStrictEqual(messages, ['Initial commit', 'Commit a and c (amended)']);
+  });
+
   test('changelists group files and survive refreshes', async () => {
     await api.vcs.service.newChangelist('Feature', false);
     const feature = api.vcs.service.changelistNames().find((l) => l.name === 'Feature')!;
