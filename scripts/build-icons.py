@@ -5,6 +5,7 @@ Builds UnIntelliJ's icon themes from IntelliJ New UI icons.
 Inputs:
   icons/sources.json                        mapping VS Code icons -> IntelliJ icons
   <intellij-community>/platform/icons/src/expui   SVG sources (Apache 2.0)
+  <intellij-community>/plugins/...                SVG sources of its plugins, for "plugins/..." names
 
 Outputs (committed, so building the extension does not need Python):
   icons/files/*.svg                    file/folder icons, light and dark variants
@@ -17,7 +18,7 @@ Outputs (committed, so building the extension does not need Python):
 Usage:
   python -m venv .venv && .venv/bin/pip install picosvg fonttools
   git clone --depth 1 --filter=blob:none --sparse https://github.com/JetBrains/intellij-community.git /tmp/ij
-  git -C /tmp/ij sparse-checkout set platform/icons/src/expui
+  git -C /tmp/ij sparse-checkout set platform/icons/src/expui plugins/maven/src/main/resources/images
   .venv/bin/python scripts/build-icons.py /tmp/ij
 """
 from __future__ import annotations
@@ -58,7 +59,8 @@ def fail(message: str) -> None:
 
 
 def source_svg(expui: Path, name: str, dark: bool) -> Path:
-    path = expui / f"{name}{'_dark' if dark else ''}.svg"
+    root = expui.parents[3] if name.startswith("plugins/") else expui
+    path = root / f"{name}{'_dark' if dark else ''}.svg"
     if not path.exists():
         if dark:
             # Some icons only exist in one variant.
