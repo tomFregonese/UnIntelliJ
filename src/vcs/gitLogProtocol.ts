@@ -11,6 +11,8 @@ export interface LogFilters {
   since: string;
   /** Repository-relative path for file history, empty for the whole repository. */
   path: string;
+  /** Lines of `path` as committed in the branch (1-based, both included), for the history of a selection. */
+  lines?: { start: number; end: number };
 }
 
 /** IntelliJ opens the log on the current branch (HEAD); All is one click away. */

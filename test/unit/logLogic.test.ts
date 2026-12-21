@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyRef } from '../../src/vcs/gitLogProtocol';
-import { layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from '../../src/vcs/logLogic';
+import { committedLines, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from '../../src/vcs/logLogic';
 
 const commit = (hash: string, parents: string[] = []): LogCommit => ({ hash, parents, author: 'a', email: 'e', date: 0, refs: [], subject: hash });
 
@@ -69,6 +69,26 @@ describe('logArgs', () => {
     expect(args).toEqual(expect.arrayContaining(['main', '--author=Tom', '--since=7.days.ago', '--fixed-strings', '--grep=login']));
     expect(args.slice(-2)).toEqual(['--', 'src/a.ts']);
     expect(args).not.toContain('--all');
+  });
+});
+
+describe('history of a selection', () => {
+  it('asks git for the lines, without patches', () => {
+    const args = logArgs({ text: '', branch: 'HEAD', author: 'all', since: 'all', path: 'src/a.ts', lines: { start: 3, end: 7 } }, 5);
+    expect(args.slice(-2)).toEqual(['--no-patch', '-L3,7:src/a.ts']);
+    expect(args).not.toContain('--');
+  });
+
+  it('finds the committed lines under local changes', () => {
+    // Two lines added after line 2; line 6 changed (now 8); line 9 removed (it was after what is now 10).
+    const diff = '@@ -2,0 +3,2 @@\n+x\n+y\n@@ -6 +8 @@\n-a\n+b\n@@ -9 +10,0 @@\n-c\n';
+    expect(committedLines(diff, 1, 2)).toEqual({ start: 1, end: 2 });
+    expect(committedLines(diff, 3, 4)).toBeUndefined();
+    expect(committedLines(diff, 2, 3)).toEqual({ start: 2, end: 2 });
+    expect(committedLines(diff, 4, 5)).toEqual({ start: 3, end: 3 });
+    expect(committedLines(diff, 8, 8)).toEqual({ start: 6, end: 6 });
+    expect(committedLines(diff, 10, 11)).toEqual({ start: 8, end: 10 });
+    expect(committedLines('', 4, 9)).toEqual({ start: 4, end: 9 });
   });
 });
 

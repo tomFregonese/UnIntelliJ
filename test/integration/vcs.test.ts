@@ -131,6 +131,28 @@ suite('Version control', function () {
     assert.strictEqual(details.message, 'Commit a and c (amended)');
   });
 
+  test('Show History for Selection: only the commits that changed the lines', async () => {
+    git('checkout', '-q', '-b', 'lines');
+    const commit = (content: string, message: string) => {
+      writeFileSync(file('lines.txt'), content);
+      git('add', 'lines.txt');
+      git('commit', '-m', message);
+    };
+    commit('one\ntwo\nthree\n', 'Three lines');
+    commit('one\ntwo changed\nthree\n', 'Change two');
+    commit('zero\none\ntwo changed\nthree\n', 'Add zero');
+    writeFileSync(file('lines.txt'), 'local\nzero\none\ntwo changed\nthree\n');
+    const editor = await vscode.window.showTextDocument(vscode.Uri.file(file('lines.txt')));
+    editor.selection = new vscode.Selection(3, 0, 4, 0);
+    await vscode.commands.executeCommand('unintellij.git.showSelectionHistory');
+    const log = await api.vcs.gitLog.load();
+    assert.deepStrictEqual(log.type === 'log' && [log.filters.lines, log.commits.map((c) => c.subject)], [{ start: 3, end: 3 }, ['Change two', 'Three lines']]);
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    git('checkout', '-qf', 'main');
+    git('branch', '-D', 'lines');
+    await vscode.window.showTextDocument(vscode.Uri.file(file('a.txt')));
+  });
+
   test('git operations run in the repository and refresh its state', async () => {
     await api.vcs.service.git(['checkout', '-b', 'feature/login']);
     await eventually('branch switched', () => api.vcs.service.repository?.state.HEAD?.name === 'feature/login');

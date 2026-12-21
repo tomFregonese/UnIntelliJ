@@ -146,6 +146,29 @@ export function parseNameStatus(output: string): ChangedFile[] {
     });
 }
 
+/**
+ * Where lines of the file as it is now (1-based, both included) are in the committed version, given
+ * `git diff --unified=0`; undefined when none of them is committed.
+ */
+export function committedLines(diff: string, start: number, end: number): { start: number; end: number } | undefined {
+  let from = start;
+  let to = end;
+  for (const [, a, b, c, d] of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const [oldCount, newCount] = [Number(b ?? 1), Number(d ?? 1)];
+    // Without lines on a side, git gives the line before.
+    const oldStart = Number(a) + (oldCount === 0 ? 1 : 0);
+    const newStart = Number(c) + (newCount === 0 ? 1 : 0);
+    const [oldEnd, newEnd] = [oldStart + oldCount, newStart + newCount];
+    if (start >= newStart) {
+      from = start < newEnd ? oldStart : start + oldEnd - newEnd;
+    }
+    if (end >= newStart) {
+      to = end < newEnd ? oldEnd - 1 : end + oldEnd - newEnd;
+    }
+  }
+  return from <= to ? { start: from, end: to } : undefined;
+}
+
 /** Arguments of `git log` for the given filters . */
 export function logArgs(filters: LogFilters, limit: number): string[] {
   const args = ['log', `--format=${LOG_FORMAT}`, '--date-order', `-n${limit}`];
@@ -162,6 +185,10 @@ export function logArgs(filters: LogFilters, limit: number): string[] {
   }
   if (filters.text.trim()) {
     args.push('--regexp-ignore-case', '--fixed-strings', `--grep=${filters.text.trim()}`);
+  }
+  if (filters.path && filters.lines) {
+    args.push('--no-patch', `-L${filters.lines.start},${filters.lines.end}:${filters.path}`);
+    return args;
   }
   args.push('--');
   if (filters.path) {
