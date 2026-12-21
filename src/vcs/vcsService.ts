@@ -24,7 +24,8 @@ import {
   syncAssignments,
 } from './changesLogic';
 import { Change, getGitApi, GitApi, Repository } from './gitApi';
-import { runGit } from './gitCli';
+import { runGit, runGitBinary } from './gitCli';
+import { applyParts, Part, parseParts } from './partsLogic';
 import { acceptAction, detectOperation, gitSide, OPERATION_MARKERS, OperationAction, OperationKind, operationArgs, rebasedBranch, Side } from './operationLogic';
 import { pickRepository } from './repositoryLogic';
 import { t } from '../i18n/i18n';
@@ -301,9 +302,41 @@ export class VcsService implements vscode.Disposable {
     return repository;
   }
 
-  /** Commits exactly `paths` (IntelliJ ignores the staging area), optionally amending. */
-  async commit(paths: readonly string[], message: string, amend: boolean): Promise<void> {
-    const restage = await this.stage(paths);
+  /** The changed blocks of a modified file, compared with HEAD; none for a binary file. */
+  async parts(file: string): Promise<Part[]> {
+    const args = ['--literal-pathspecs', 'diff', '--unified=0', '--inter-hunk-context=0', '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', 'HEAD', '--', file];
+    return parseParts(await runGitBinary(this.api!.git.path, this.requireRepository().rootUri.fsPath, args));
+  }
+
+  /**
+   * Prepares the committed version of a file with only some of its changed blocks applied, and returns its
+   * index entry for `git update-index --cacheinfo`; the file on disk is not touched. Fails when a chosen block
+   * is no longer there (the file was edited since it was shown).
+   */
+  private async partialEntry(file: string, keys: readonly string[]): Promise<string> {
+    const root = this.requireRepository().rootUri.fsPath;
+    const git = this.api!.git.path;
+    const chosen = (await this.parts(file)).filter((p) => keys.includes(p.key));
+    if (chosen.length !== keys.length) {
+      throw new Error(t('{0} changed since its parts were chosen: check them again.', path.basename(file)));
+    }
+    // "<mode> blob <hash>\t<path from the root>"
+    const entry = /^(\d+) blob ([0-9a-f]+)\t([^\0]+)/.exec((await runGit(git, root, ['--literal-pathspecs', 'ls-tree', '-z', 'HEAD', '--', file])).stdout);
+    if (!entry) {
+      throw new Error(t('{0} is not in the last commit: it can only be committed whole.', path.basename(file)));
+    }
+    const [, mode, blob, name] = entry;
+    const content = applyParts(await runGitBinary(git, root, ['cat-file', 'blob', blob]), chosen);
+    const staged = (await runGitBinary(git, root, ['hash-object', '-w', '--stdin'], content)).trim();
+    return `${mode},${staged},${name}`;
+  }
+
+  /**
+   * Commits exactly `paths` (IntelliJ ignores the staging area), optionally amending. `parts`: for the files
+   * committed in part, the keys of the blocks to commit.
+   */
+  async commit(paths: readonly string[], message: string, amend: boolean, parts: Record<string, string[]> = {}): Promise<void> {
+    const restage = await this.stage(paths, parts);
     try {
       await this.requireRepository().commit(message, { amend });
     } finally {
@@ -312,21 +345,26 @@ export class VcsService implements vscode.Disposable {
   }
 
   /** Stages exactly `paths`, unstaging the rest. Returns what puts back the added and renamed files left out. */
-  private async stage(paths: readonly string[]): Promise<() => Promise<void>> {
+  private async stage(paths: readonly string[], parts: Record<string, string[]> = {}): Promise<() => Promise<void>> {
     const repository = this.requireRepository();
     const changes = this.changes();
     const plan = planCommit(changes, new Set(paths));
     const renamed = new Set(changes.map((c) => c.from));
+    // Before anything is staged: a part that is gone must leave everything as it is.
+    const partial = await Promise.all(plan.stageTracked.filter((p) => parts[p]).map((p) => this.partialEntry(p, parts[p])));
     if (plan.unstage.length > 0) {
       await repository.revert(plan.unstage);
     }
     // Not the Git extension's add (`git add -A`): it refuses tracked files in a folder a .gitignore
     // ignores, which IntelliJ commits like any other. Batches keep Windows command lines short.
-    for (const batch of batches(plan.stageTracked)) {
+    for (const batch of batches(plan.stageTracked.filter((p) => !parts[p]))) {
       await this.git(['--literal-pathspecs', 'add', '-u', '--', ...batch], false);
     }
     if (plan.stageUntracked.length > 0) {
       await repository.add(plan.stageUntracked);
+    }
+    for (const entry of partial) {
+      await this.git(['update-index', '--cacheinfo', entry], false);
     }
     return async () => {
       // A file added to Git then deleted from the disk has nothing left to add.
@@ -433,13 +471,13 @@ export class VcsService implements vscode.Disposable {
    * returned: the branch is as before and the changes are back in the working tree (staged).
    * Returns undefined when amended, else git's output about the conflict.
    */
-  async amendOlder(target: string, paths: readonly string[], message: string): Promise<string | undefined> {
+  async amendOlder(target: string, paths: readonly string[], message: string, parts: Record<string, string[]> = {}): Promise<string | undefined> {
     const repository = this.requireRepository();
     const problem = await this.rewriteProblem(target);
     if (problem) {
       throw new Error(problem);
     }
-    const restage = await this.stage(paths);
+    const restage = await this.stage(paths, parts);
     const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-amend-'));
     try {
       const messageFile = path.join(dir, 'MESSAGE');

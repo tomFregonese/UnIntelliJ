@@ -61,7 +61,7 @@ Cocher et dater quand c'est réglé.
 ## Lot 8 — Git : Commit, changelists, branches, Push
 
 - [ ] **Rendu non vérifié à l'écran** (testé : logique, dépôt Git réel temporaire, interface sous jsdom).
-- [ ] **Pas de commit partiel de lignes** (IntelliJ permet de cocher des morceaux de fichier dans le diff) : on committe des fichiers entiers.
+- [x] **Commit partiel** : dans la vue Commit, la flèche à gauche d'un fichier modifié (ou →) liste ses blocs modifiés ; on coche ceux à committer, un clic montre le bloc dans le diff. **Écart** : IntelliJ met ces cases dans la gouttière du diff, ce que VS Code ne permet pas ; choix par bloc, pas ligne par ligne.
 - [ ] **La zone de staging est réécrite au commit** (comme IntelliJ qui l'ignore) : si tu utilises `git add -p` à côté, ce staging est remplacé par les fichiers cochés.
 - [x] **Fichiers renommés** : un renommage coché se committe bien en un seul « rename ». Corrigé : décoché, il laissait la suppression de l'ancien fichier partir dans le commit ; Rollback ne rendait pas l'ancien nom ; un fichier ajouté à Git et laissé hors du commit redevenait « Unversioned ».
 - [x] **Vue Source Control native** : masquée — la Commit tool window est dans le conteneur Source Control, les vues natives sont cachées dès que Commit s'affiche (Alt+0 ou clic). Commande « Show VS Code's Source Control Views Again » pour revenir en arrière.

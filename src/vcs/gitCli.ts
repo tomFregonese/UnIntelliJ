@@ -20,3 +20,21 @@ export function runGit(gitPath: string, cwd: string, args: readonly string[], ti
     });
   });
 }
+
+/**
+ * Runs git on file contents, which may be in any encoding: `input` and the output are "binary" strings,
+ * one character per byte (`latin1`).
+ */
+export function runGitBinary(gitPath: string, cwd: string, args: readonly string[], input = ''): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(gitPath, args, { cwd, encoding: 'latin1', maxBuffer: 64 * 1024 * 1024, timeout: 120_000, env: { ...process.env, LC_ALL: 'C' } }, (error, stdout, stderr) => {
+      if (error) {
+        reject(new Error(stderr.trim() || error.message));
+      } else {
+        resolve(stdout);
+      }
+    });
+    child.stdin?.on('error', () => undefined); // git exited before reading: the callback reports why
+    child.stdin?.end(input, 'latin1');
+  });
+}
