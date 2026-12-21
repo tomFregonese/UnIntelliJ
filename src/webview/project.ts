@@ -280,14 +280,10 @@ tree.addEventListener('scroll', renderSoon, { passive: true });
 new ResizeObserver(renderSoon).observe(tree);
 // The view was focused from outside (Alt+1, the Project button): the keyboard goes to the list.
 window.addEventListener('focus', () => tree.focus());
-tree.addEventListener('focus', () => {
-  post({ type: 'focus', focused: true });
-  renderSoon();
-});
-tree.addEventListener('blur', () => {
-  post({ type: 'focus', focused: false });
-  renderSoon();
-});
+// The focused look is CSS only. Rebuilding the rows here would remove the row under the pointer between the
+// press and the release of the click that gives the focus, and that click would be lost.
+tree.addEventListener('focus', () => post({ type: 'focus', focused: true }));
+tree.addEventListener('blur', () => post({ type: 'focus', focused: false }));
 new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
 // --- Context menu and drag and drop ----------------------------------------------------------------

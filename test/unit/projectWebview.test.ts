@@ -126,6 +126,16 @@ describe('Project webview', () => {
     expect(sent.at(-1)).toEqual({ type: 'focus', focused: false });
   });
 
+  it('keeps the rows while it takes or loses the focus (the click that focuses it was lost)', async () => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    await frame(); // an earlier test may have left a redraw pending
+    const before = row('p');
+    tree().dispatchEvent(new FocusEvent('focus'));
+    tree().dispatchEvent(new FocusEvent('blur'));
+    await frame();
+    expect(row('p')).toBe(before);
+  });
+
   it('gives the files to the editor, the terminal and the chat when they are dragged out, and moves them inside', () => {
     const data = new Map<string, string>();
     const dataTransfer = { effectAllowed: '', dropEffect: '', types: [] as string[], setData: (type: string, value: string) => (data.set(type, value), dataTransfer.types.push(type)), getData: (type: string) => data.get(type) ?? '' };

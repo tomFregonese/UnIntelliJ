@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { writeFilesToClipboard } from './fileClipboard';
 import { VcsService } from '../vcs/vcsService';
-import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
+import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, oneAtATime, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
 import { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode, ProjectSnapshot, ToProjectView } from './projectProtocol';
 import { fileIcons, folderIcons, IconPair } from '../search/fileIconTheme';
 import { t } from '../i18n/i18n';
@@ -46,8 +46,6 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
   private known = new Map<string, Entry>();
   private readonly packages = new Map<string, vscode.Uri[]>();
   private refreshTimer: NodeJS.Timeout | undefined;
-  private posting: Promise<void> | undefined;
-  private again = false;
   private gitTimer: NodeJS.Timeout | undefined;
   private mode: ProjectMode;
   /** Open folders of the current mode (their children are sent with every snapshot). */
@@ -241,30 +239,19 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
   }
 
   /** Sends the tree. Requests that come while one is being read share the next one, so the view never gets an older tree last. */
-  private postSnapshot(): Promise<void> {
-    if (this.posting) {
-      this.again = true;
-      return this.posting;
+  private readonly postSnapshot = oneAtATime(async () => {
+    const view = this.view;
+    if (!view) {
+      return;
     }
-    this.posting = (async () => {
-      try {
-        do {
-          this.again = false;
-          const view = this.view;
-          if (view) {
-            const snapshot = await this.snapshot();
-            this.post({ type: 'snapshot', snapshot, iconBase: view.webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'icons')).toString() });
-          }
-        } while (this.again);
-      } catch (error) {
-        this.log.error(`Project view: cannot read the tree: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
-        this.post({ type: 'failed', message: t('The project could not be read. See the UnIntelliJ output.') });
-      } finally {
-        this.posting = undefined;
-      }
-    })();
-    return this.posting;
-  }
+    try {
+      const snapshot = await this.snapshot();
+      this.post({ type: 'snapshot', snapshot, iconBase: view.webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'icons')).toString() });
+    } catch (error) {
+      this.log.error(`Project view: cannot read the tree: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+      this.post({ type: 'failed', message: t('The project could not be read. See the UnIntelliJ output.') });
+    }
+  });
 
   // --- Tree data -----------------------------------------------------------------------------------
 

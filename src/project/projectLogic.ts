@@ -171,3 +171,29 @@ export function isHiddenPath(relative: string, patterns: readonly string[]): boo
   const path = relative.replace(/\\/g, '/').replace(/^\.\//, '');
   return patterns.some((p) => globToRegExp(p.replace(/^\.\//, '').replace(/\/$/, '')).test(path));
 }
+
+/**
+ * Runs `task` one at a time: the calls made while it runs share one more run after it. The task is always
+ * awaited, so the "running" state is cleared after it was set, even for a task that has nothing to do.
+ */
+export function oneAtATime(task: () => Promise<void>): () => Promise<void> {
+  let running: Promise<void> | undefined;
+  let again = false;
+  return () => {
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = (async () => {
+      try {
+        do {
+          again = false;
+          await task();
+        } while (again);
+      } finally {
+        running = undefined;
+      }
+    })();
+    return running;
+  };
+}

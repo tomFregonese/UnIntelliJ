@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareEntries, displayPath, folderIcon, globToRegExp, groupPackages, isHiddenPath, pathSegments, rootKind, sameName, validateFileName } from '../../src/project/projectLogic';
+import { compareEntries, displayPath, folderIcon, globToRegExp, groupPackages, isHiddenPath, pathSegments, rootKind, sameName, validateFileName, oneAtATime } from '../../src/project/projectLogic';
 
 describe('projectLogic', () => {
   it('recognizes Maven roots and excluded folders', () => {
@@ -61,5 +61,30 @@ describe('hidden files (files.exclude)', () => {
     expect(isHiddenPath('mod/.apt_generated', ['**/.apt_generated{,_tests}'])).toBe(true);
     expect(isHiddenPath('mod/.apt_generated_tests', ['**/.apt_generated{,_tests}'])).toBe(true);
     expect(globToRegExp('**/Thumbs.db').test('x/Thumbs.db')).toBe(true);
+  });
+});
+
+describe('one snapshot at a time', () => {
+  it('runs again after a call that had nothing to do', async () => {
+    let view = false;
+    let sent = 0;
+    const post = oneAtATime(async () => {
+      if (view) {
+        sent++;
+      }
+    });
+    await post(); // a file changed before the view was ever shown
+    view = true;
+    await post();
+    expect(sent).toBe(1);
+  });
+
+  it('shares one more run among the calls made while it runs', async () => {
+    let runs = 0;
+    const post = oneAtATime(async () => {
+      runs++;
+    });
+    await Promise.all([post(), post(), post()]);
+    expect(runs).toBe(2);
   });
 });
