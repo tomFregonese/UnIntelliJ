@@ -184,7 +184,7 @@ Nom conservé : « UnIntelliJ ». Plan validé par Tom :
 
 - [ ] Push rejeté (en retard sur le distant) : simple notification d'erreur ; IntelliJ propose Merge / Rebase. À discuter.
 
-- [ ] Merge en conflit : deux notifications UnIntelliJ pour le même conflit (« Merge stopped on conflicts » et « Merge conflicts in 1 file »).
+- [x] Merge en conflit : une seule notification au lieu de deux (« Merge stopped on conflicts in 1 file »). Test d'intégration ajouté.
 
 - [x] Redémarrage qui rouvre l'Explorer : c'est VS Code (il ne restaure la barre latérale qu'au rechargement de la fenêtre). UnIntelliJ rouvre maintenant la vue laissée (Projet, Commit, Database, Maven). Vérifié par redémarrages dans VS Code 1.151.1 ; publié en 0.9.9, à confirmer sous Windows. L'Explorer peut apparaître un court instant avant.
 
