@@ -7,10 +7,12 @@ import { setLanguage, t, type Language } from '../i18n/i18n';
 import { h } from './results/dom';
 import { renderTableFilters } from './results/filterBar';
 import { afterRender, grid, onKey, pendingBar, pendingCount, toolbarItems } from './results/tableEditor';
+import { reportFocus } from './focus';
+import type { ViewFocus } from '../appearance/viewFocusProtocol';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
 
-declare function acquireVsCodeApi(): { postMessage(message: FromResultsWebview): void };
+declare function acquireVsCodeApi(): { postMessage(message: FromResultsWebview | ViewFocus): void };
 const vscode = acquireVsCodeApi();
 
 let model: ResultsModel = { tabs: [] };
@@ -133,5 +135,6 @@ window.addEventListener('message', (event: MessageEvent<ToResultsWebview>) => {
   }
 });
 
+reportFocus((message) => vscode.postMessage(message));
 vscode.postMessage({ type: 'ready' });
 render();

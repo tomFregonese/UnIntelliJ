@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
+import { followFocus } from '../appearance/viewFocus';
 import { language, t } from '../i18n/i18n';
 import { Connections, QueryResult } from './connections';
 import { COLOR_VALUES, DataSource } from './dataSourceLogic';
@@ -57,6 +58,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
+    this.disposables.push(followFocus(ResultsView.viewId, view));
     view.webview.options = { enableScripts: true, localResourceRoots: this.roots() };
     view.webview.html = this.html(view.webview);
     view.webview.onDidReceiveMessage((m: FromResultsWebview) => void this.onMessage(m));

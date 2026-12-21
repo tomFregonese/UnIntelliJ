@@ -4,6 +4,8 @@
  */
 import type { AmendTarget, CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from '../vcs/commitProtocol';
 import { setLanguage, t, type Language } from '../i18n/i18n';
+import { reportFocus } from './focus';
+import type { ViewFocus } from '../appearance/viewFocusProtocol';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
 
@@ -16,7 +18,7 @@ interface Persisted {
   collapsed: string[];
 }
 
-declare function acquireVsCodeApi(): { postMessage(message: FromCommitView): void; getState(): Persisted | undefined; setState(state: Persisted): void };
+declare function acquireVsCodeApi(): { postMessage(message: FromCommitView | ViewFocus): void; getState(): Persisted | undefined; setState(state: Persisted): void };
 const vscode = acquireVsCodeApi();
 
 const saved = vscode.getState();
@@ -473,6 +475,7 @@ window.addEventListener('message', (event: MessageEvent<ToCommitView>) => {
   }
 });
 
+reportFocus((message) => vscode.postMessage(message));
 vscode.postMessage({ type: 'ready' });
 if (amend) {
   // Restored with Amend checked: the list of commits is needed again.

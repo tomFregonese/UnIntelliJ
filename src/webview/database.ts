@@ -6,10 +6,12 @@ import type { DragItem, FromDatabaseView, ToDatabaseView, TreeRow } from '../dat
 import { setLanguage, t, type Language } from '../i18n/i18n';
 import { matchRanges, pickMatch, speedSearchMatch, step } from '../search/speedSearch';
 import { h } from './results/dom';
+import { reportFocus } from './focus';
+import type { ViewFocus } from '../appearance/viewFocusProtocol';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
 
-declare function acquireVsCodeApi(): { postMessage(message: FromDatabaseView): void; getState(): { selected?: string } | undefined; setState(state: unknown): void };
+declare function acquireVsCodeApi(): { postMessage(message: FromDatabaseView | ViewFocus): void; getState(): { selected?: string } | undefined; setState(state: unknown): void };
 const vscode = acquireVsCodeApi();
 
 let rows: TreeRow[] = [];
@@ -271,5 +273,6 @@ window.addEventListener('message', (event: MessageEvent<ToDatabaseView>) => {
 
 new MutationObserver(() => render()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
+reportFocus((message) => vscode.postMessage(message));
 post({ type: 'ready' });
 render();

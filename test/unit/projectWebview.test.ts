@@ -51,6 +51,13 @@ describe('Project webview', () => {
     expect(row('pom.xml').querySelector('img')!.getAttribute('src')).toBe('vscode-resource://icons/files/java.svg');
   });
 
+  it('tells when it gets and loses the focus, for the shortcut that hides the view', () => {
+    window.dispatchEvent(new Event('focus'));
+    expect(sent.at(-1)).toEqual({ type: 'viewFocus', focused: true });
+    window.dispatchEvent(new Event('blur'));
+    expect(sent.at(-1)).toEqual({ type: 'viewFocus', focused: false });
+  });
+
   it('opens a folder with a click and asks the extension for its children', async () => {
     row('doc').click();
     expect(sent.at(-1)).toEqual({ type: 'expand', id: id('/doc'), open: true });
