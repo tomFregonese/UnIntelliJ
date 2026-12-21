@@ -66,3 +66,11 @@ export function describeGitFailure(error: unknown): GitFailure {
     .join('\n');
   return { summary: summary.length > 300 ? `${summary.slice(0, 300)}…` : summary, hint, details };
 }
+
+/**
+ * A push the remote refused because it has commits the branch does not have. Not the other rejections
+ * (protected branch, server hook, stale force push): updating the branch would not help.
+ */
+export function isPushBehind(error: unknown): boolean {
+  return /\[rejected\].*\((?:fetch first|non-fast-forward)\)/.test(describeGitFailure(error).details);
+}

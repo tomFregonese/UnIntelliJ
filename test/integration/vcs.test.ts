@@ -203,6 +203,26 @@ suite('Version control', function () {
       inOther('pull', '--quiet', '--ff-only');
     });
 
+    test('a rejected push offers to update, then pushes again', async () => {
+      await diverge('push');
+      const window = vscode.window as unknown as Record<string, unknown>;
+      const { showQuickPick, showWarningMessage } = window;
+      const asked: string[] = [];
+      window.showQuickPick = (items: { run?: unknown }[]) => Promise.resolve(items.find((i) => i.run)); // the Push line
+      window.showWarningMessage = (message: string) => {
+        asked.push(message);
+        return Promise.resolve('Rebase');
+      };
+      try {
+        await vscode.commands.executeCommand('unintellij.push');
+      } finally {
+        Object.assign(window, { showQuickPick, showWarningMessage });
+      }
+      assert.deepStrictEqual(asked, ["Push of 'main' was rejected"]);
+      inOther('pull', '--quiet', '--ff-only');
+      assert.deepStrictEqual(inOther('log', '-2', '--format=%s').trim().split('\n'), ['Local push', 'Remote push']);
+    });
+
     test('says when the local changes conflict with what came in', async () => {
       writeFileSync(join(other, 'a.txt'), 'remote a\n');
       inOther('commit', '-am', 'Remote a');
