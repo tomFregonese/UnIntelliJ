@@ -137,6 +137,81 @@ suite('Version control', function () {
     assert.strictEqual(state().branch, 'feature/login');
   });
 
+  suite('Update Project', () => {
+    const service = () => api.vcs.service;
+    const remote = `${root}-remote`;
+    const other = `${root}-other`;
+    const inOther = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Other', '-c', 'user.email=other@example.invalid', '-c', 'commit.gpgsign=false', ...args], { cwd: other, encoding: 'utf8' });
+
+    suiteSetup(() => {
+      git('checkout', '-f', 'main');
+      git('branch', '-f', 'before-update');
+      execFileSync('git', ['clone', '--bare', '--quiet', root, remote]);
+      execFileSync('git', ['clone', '--quiet', '--branch', 'main', remote, other]);
+      git('remote', 'add', 'origin', remote);
+      git('fetch', 'origin');
+      git('branch', '--set-upstream-to=origin/main', 'main');
+    });
+
+    suiteTeardown(async () => {
+      git('checkout', '-f', 'main');
+      git('reset', '--hard', 'before-update');
+      git('remote', 'remove', 'origin');
+      await service().repository!.status();
+      for (const folder of [remote, other]) {
+        rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      }
+    });
+
+    /** A commit on the remote and another one here: the branches have diverged. */
+    const diverge = async (name: string) => {
+      writeFileSync(join(other, `${name}-remote.txt`), 'remote\n');
+      inOther('add', '.');
+      inOther('commit', '-m', `Remote ${name}`);
+      inOther('push', '--quiet', 'origin', 'HEAD:main');
+      writeFileSync(file(`${name}-local.txt`), 'local\n');
+      git('add', '.');
+      git('commit', '-m', `Local ${name}`);
+      await service().repository!.status();
+      await eventually('upstream known', () => service().repository?.state.HEAD?.upstream?.remote === 'origin');
+    };
+
+    test('merges a diverged branch, without any pull setting', async () => {
+      await diverge('merge');
+      writeFileSync(file('a.txt'), 'not committed\n');
+      assert.strictEqual(await service().updateCurrentBranch('merge'), true);
+      assert.strictEqual(git('rev-list', '--parents', '-1', 'HEAD').trim().split(' ').length, 3, 'a merge commit');
+      assert.ok(existsSync(file('merge-remote.txt')));
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'not committed\n', 'local changes are kept');
+      git('checkout', '--', 'a.txt');
+      git('push', '--quiet', 'origin', 'main');
+      inOther('pull', '--quiet', '--ff-only');
+    });
+
+    test('rebases a diverged branch, local changes kept', async () => {
+      await diverge('rebase');
+      writeFileSync(file('a.txt'), 'not committed\n');
+      assert.strictEqual(await service().updateCurrentBranch('rebase'), true);
+      assert.deepStrictEqual(git('log', '-2', '--format=%s').trim().split('\n'), ['Local rebase', 'Remote rebase']);
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'not committed\n');
+      git('checkout', '--', 'a.txt');
+      git('push', '--quiet', 'origin', 'main');
+      inOther('pull', '--quiet', '--ff-only');
+    });
+
+    test('says when the local changes conflict with what came in', async () => {
+      writeFileSync(join(other, 'a.txt'), 'remote a\n');
+      inOther('commit', '-am', 'Remote a');
+      inOther('push', '--quiet', 'origin', 'HEAD:main');
+      writeFileSync(file('a.txt'), 'my a\n');
+      assert.strictEqual(await service().updateCurrentBranch('merge'), false);
+      assert.strictEqual(git('log', '-1', '--format=%s').trim(), 'Remote a');
+      assert.match(git('stash', 'list'), /autostash/);
+      git('stash', 'drop');
+      git('reset', '--hard');
+    });
+  });
+
   suite('conflicts', () => {
     const service = () => api.vcs.service;
     /** Runs a git command that is expected to stop on conflicts. */

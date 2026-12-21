@@ -328,8 +328,22 @@ export class Branches implements vscode.Disposable {
     if (!this.requireRepository()) {
       return;
     }
-    const rebase = getSetting('vcs.updateMethod') === 'rebase';
-    await vscode.commands.executeCommand(rebase ? 'git.pullRebase' : 'git.pull');
+    const head = this.vcs.repository!.state.HEAD;
+    if (!head?.name) {
+      void vscode.window.showWarningMessage(t('Cannot update a detached HEAD: check out a branch first.'));
+      return;
+    }
+    if (!head.upstream) {
+      void vscode.window.showWarningMessage(t('\'{0}\' has no tracked branch: push it first.', head.name));
+      return;
+    }
+    let restored = true;
+    await this.operation(t('Updating {0}', head.name), async () => {
+      restored = await this.vcs.updateCurrentBranch(getSetting('vcs.updateMethod'));
+    });
+    if (!restored) {
+      void vscode.window.showWarningMessage(t('The branch is updated, but your local changes conflict with it. Git also kept them in the stash.'));
+    }
   }
 
   async vcsOperations(): Promise<void> {

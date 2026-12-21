@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { AMEND_LOG_FORMAT, AMEND_TARGETS, fixupTodo, parseAmendTargets, sequenceEditor } from './amendLogic';
 import type { AmendTarget } from './commitProtocol';
+import type { UpdateMethod } from '../config/schema';
 import { getSetting } from '../config/settings';
 import {
   Changelist,
@@ -431,6 +432,29 @@ export class VcsService implements vscode.Disposable {
     } finally {
       await rm(dir, { recursive: true, force: true });
       await repository.status();
+    }
+  }
+
+  /**
+   * IntelliJ's Update Project for the current branch: fetches its remote, then merges or rebases onto its
+   * upstream, local changes stashed meanwhile. The method is always explicit: `git pull` refuses a diverged
+   * branch when `pull.rebase` is not configured. Returns false when git could not put the local changes back
+   * without conflicts (it then keeps them in the stash).
+   */
+  async updateCurrentBranch(method: UpdateMethod): Promise<boolean> {
+    const repository = this.requireRepository();
+    const remote = repository.state.HEAD?.upstream?.remote;
+    // "." is a branch that tracks another local branch.
+    if (remote && remote !== '.') {
+      await repository.fetch({ remote });
+    }
+    try {
+      const args = method === 'rebase' ? ['rebase', '--autostash'] : ['merge', '--autostash', '--no-edit'];
+      const { stdout, stderr } = await runGit(this.api!.git.path, repository.rootUri.fsPath, [...args, '@{upstream}'], 300_000);
+      return !/autostash resulted in conflicts/i.test(stdout + stderr);
+    } finally {
+      await repository.status();
+      await this.refreshOperation();
     }
   }
 

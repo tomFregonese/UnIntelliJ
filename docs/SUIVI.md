@@ -180,7 +180,7 @@ Nom conservé : « UnIntelliJ ». Plan validé par Tom :
 
 - [ ] Vue Projet vide au travail : cause trouvée et corrigée (rafraîchissement bloqué si un fichier changeait avant l'ouverture de la vue), à confirmer sur le poste après publication. Retour à l'ancienne vue seulement si ça persiste.
 
-- [ ] Update Project (méthode « merge ») : échoue sur une branche qui a divergé quand `pull.rebase` n'est pas configuré dans Git (constaté dans la démo le 2026-12-21, message « Git: From … »). IntelliJ fusionne. À corriger.
+- [x] Update Project échouait sur une branche qui a divergé quand `pull.rebase` n'est pas configuré dans Git. UnIntelliJ récupère maintenant le distant puis fusionne (ou rebase, selon le réglage) lui-même, modifications locales mises de côté pendant l'opération. Tests d'intégration ajoutés.
 
 - [ ] Push rejeté (en retard sur le distant) : simple notification d'erreur ; IntelliJ propose Merge / Rebase. À discuter.
 
