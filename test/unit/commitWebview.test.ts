@@ -189,4 +189,72 @@ describe('Commit tool window webview', () => {
       expect(document.body.textContent).not.toContain('Merge Conflicts');
     });
   });
+
+  describe('parts of a file', () => {
+    const path = '/repo/src/z2.ts';
+    const part = (key: string, line: number) => ({ key, line, added: 1, removed: 0, text: `line ${line}` });
+    const partRows = () => [...document.querySelectorAll<HTMLElement>('.row.part')];
+    const box = () => row('z2.ts').querySelector<HTMLInputElement>('input')!;
+    const boxes = () => partRows().map((r) => r.querySelector<HTMLInputElement>('input')!.checked);
+    const lastCommit = () => {
+      button('Commit').click();
+      return sent.at(-1) as Extract<FromCommitView, { type: 'commit' }>;
+    };
+
+    beforeAll(async () => {
+      await deliver({ type: 'committed' });
+      await deliver({ type: 'state', state });
+      if (box().checked) {
+        box().click();
+      }
+      row('z2.ts').querySelector<HTMLElement>('.icon')!.click();
+      expect(sent.at(-1)).toEqual({ type: 'parts', paths: [path] });
+      await deliver({ type: 'parts', path, parts: [part('a', 3), part('b', 10), part('c', 20)] });
+    });
+
+    it('only modified files can be opened', () => {
+      expect(row('b.ts').querySelector('.icon')).toBeNull();
+      expect(partRows().map((r) => r.querySelector('.text')!.textContent)).toEqual(['line 3', 'line 10', 'line 20']);
+      expect(boxes()).toEqual([false, false, false]);
+    });
+
+    it('commits only the checked parts', () => {
+      partRows()[1].querySelector('input')!.click();
+      expect(box().indeterminate).toBe(true);
+      expect(row('z2.ts').querySelector('.some')!.textContent).toBe('1 of 3 parts');
+      const commit = lastCommit();
+      expect(commit.paths).toContain(path);
+      expect(commit.parts).toEqual({ [path]: ['b'] });
+    });
+
+    it('follows an edit: a part that is gone is forgotten, a new one is not checked', async () => {
+      partRows()[0].querySelector('input')!.click();
+      await deliver({ type: 'parts', path, parts: [part('b', 12), part('d', 15), part('c', 22)] });
+      expect(boxes()).toEqual([true, false, false]);
+    });
+
+    it('all the parts checked is the whole file, and the file box checks them all', () => {
+      partRows()[1].querySelector('input')!.click();
+      partRows()[2].querySelector('input')!.click();
+      expect(box().checked).toBe(true);
+      expect(box().indeterminate).toBe(false);
+      expect(lastCommit().parts).toBeUndefined();
+      partRows()[0].querySelector('input')!.click();
+      expect(box().indeterminate).toBe(true);
+      box().click();
+      expect(boxes()).toEqual([true, true, true]);
+    });
+
+    it('leaves the rest unchecked once committed', async () => {
+      partRows()[0].querySelector('input')!.click();
+      await deliver({ type: 'committed' });
+      expect(box().checked).toBe(false);
+      expect(boxes()).toEqual([false, false, false]);
+    });
+
+    it('shows the part in the diff', () => {
+      partRows()[1].click();
+      expect(sent.at(-1)).toEqual({ type: 'preview', path, line: 15 });
+    });
+  });
 });

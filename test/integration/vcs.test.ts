@@ -112,6 +112,52 @@ suite('Version control', function () {
     await eventually('no more changes', () => state().lists.every((l) => l.files.length === 0));
   });
 
+  suite('parts of a file', () => {
+    const service = () => api.vcs.service;
+    const refresh = () => service().repository!.status();
+    const before = 'one\ntwo\nthree\nfour\nfive\n';
+    const after = 'ONE\ntwo\nthree\nfour\nfive\nsix\n';
+    const name = 'dir with space, comma/é.txt';
+    let start: string;
+
+    setup(async () => {
+      start = git('rev-parse', 'HEAD').trim();
+      mkdirSync(file('dir with space, comma'), { recursive: true });
+      writeFileSync(file(name), before);
+      git('add', '.');
+      git('commit', '-m', 'Add a file');
+      writeFileSync(file(name), after);
+      await refresh();
+      await eventually('the change', () => service().changes().length === 1);
+    });
+
+    teardown(async () => {
+      git('reset', '--hard', start);
+      await refresh();
+    });
+
+    test('commits the chosen parts, the file on disk is untouched', async () => {
+      const [target] = service().changes().map((c) => c.path);
+      const [first, last] = await service().parts(target);
+      await service().commit([target], 'First part', false, { [target]: [first.key] });
+      assert.strictEqual(git('show', `HEAD:${name}`), before.replace('one', 'ONE'));
+      assert.strictEqual(readFileSync(file(name), 'utf8'), after);
+      await refresh();
+      assert.deepStrictEqual((await service().parts(target)).map((p) => p.key), [last.key], 'the other part is still a change');
+      await service().commit([target], 'First part', true, { [target]: [last.key] });
+      assert.strictEqual(git('show', `HEAD:${name}`), after);
+    });
+
+    test('commits nothing when a chosen part was edited since', async () => {
+      const [target] = service().changes().map((c) => c.path);
+      const [first] = await service().parts(target);
+      const head = git('rev-parse', 'HEAD');
+      writeFileSync(file(name), after.replace('ONE', 'Uno'));
+      await assert.rejects(service().commit([target], 'Too late', false, { [target]: [first.key] }), /changed since/);
+      assert.strictEqual(git('rev-parse', 'HEAD'), head);
+    });
+  });
+
   suite('renamed files', () => {
     let start: string;
     const refresh = () => service().repository!.status();

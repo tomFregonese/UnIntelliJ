@@ -24,6 +24,17 @@ export interface AmendTarget {
   pushed: boolean;
 }
 
+/** What the Commit window shows of a changed block of a file. */
+export interface PartItem {
+  key: string;
+  /** Line of the file as it is on disk where the part starts, 1-based. */
+  line: number;
+  added: number;
+  removed: number;
+  /** The first line that says something. */
+  text: string;
+}
+
 export interface ChangelistItem {
   id: string;
   name: string;
@@ -49,11 +60,14 @@ export interface CommitViewState {
 export type FromCommitView =
   | { type: 'ready' }
   /** `amendTarget`: the commit to amend, HEAD when absent. */
-  | { type: 'commit'; paths: string[]; message: string; amend: boolean; amendTarget?: string; push: boolean }
+  /** `parts`: for the files committed in part, the keys of the parts to commit. */
+  | { type: 'commit'; paths: string[]; parts?: Record<string, string[]>; message: string; amend: boolean; amendTarget?: string; push: boolean }
   | { type: 'amend'; enabled: boolean; message: string }
   | { type: 'diff'; path: string }
   /** Single click / arrow keys: diff in the editor, focus stays in the Commit tool window. */
-  | { type: 'preview'; path: string }
+  | { type: 'preview'; path: string; line?: number }
+  /** The changed parts of these files are shown: send them. */
+  | { type: 'parts'; paths: string[] }
   | { type: 'refresh' }
   | { type: 'rollback'; paths: string[] }
   | { type: 'newChangelist' }
@@ -65,6 +79,7 @@ export type ToCommitView =
   | { type: 'setMessage'; message: string }
   | { type: 'amendTargets'; targets: AmendTarget[] }
   | { type: 'committed' }
+  | { type: 'parts'; path: string; parts: PartItem[] }
   | { type: 'focusMessage' }
   | { type: 'busy'; busy: boolean };
 

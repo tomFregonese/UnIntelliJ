@@ -77,7 +77,50 @@ body {
 }
 
 .row.file {
-  padding-left: 26px;
+  padding-left: 20px;
+}
+
+.row.file > .icon,
+.no-chevron {
+  flex: none;
+  width: 16px;
+  padding: 0 4px;
+  margin: 0 -4px;
+  line-height: 22px;
+}
+
+/* Changed parts of a file: line, size, first line. */
+.row.part {
+  padding-left: 62px;
+}
+
+.row.part.none {
+  color: var(--vscode-descriptionForeground);
+}
+
+.part .line {
+  min-width: 28px;
+  text-align: right;
+  color: var(--vscode-editorLineNumber-foreground);
+}
+
+.part .added {
+  color: var(--vscode-gitDecoration-addedResourceForeground);
+}
+
+.part .removed {
+  color: var(--vscode-gitDecoration-deletedResourceForeground);
+}
+
+.part .text {
+  font-family: var(--vscode-editor-font-family);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.some {
+  margin-left: 6px;
+  color: var(--vscode-descriptionForeground);
 }
 
 .row.selected {

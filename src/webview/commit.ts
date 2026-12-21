@@ -2,7 +2,7 @@
  * Commit tool window UI (webview). IntelliJ behavior: check the files to commit, active changelist
  * nothing checked until the user checks it, Amend, Commit / Commit and Push.
  */
-import type { AmendTarget, CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from '../vcs/commitProtocol';
+import type { AmendTarget, CommitViewState, FileItem, FromCommitView, PartItem, RowContext, ToCommitView } from '../vcs/commitProtocol';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
@@ -14,6 +14,10 @@ interface Persisted {
   amendTarget?: string;
   checked: string[];
   collapsed: string[];
+  /** Files whose changed parts are listed under them. */
+  expanded?: string[];
+  /** Files committed in part: the keys of the checked parts. */
+  partial?: Record<string, string[]>;
 }
 
 declare function acquireVsCodeApi(): { postMessage(message: FromCommitView): void; getState(): Persisted | undefined; setState(state: Persisted): void };
@@ -29,6 +33,11 @@ let busy = false;
 const checked = new Set(saved?.checked ?? []);
 /** Paths already seen, so that the default check state only applies to new changes. */
 const collapsed = new Set(saved?.collapsed ?? []);
+const expanded = new Set(saved?.expanded ?? []);
+/** Checked files of which only some parts are checked, with the keys of these. */
+const partial = new Map(Object.entries(saved?.partial ?? {}).map(([path, keys]) => [path, new Set(keys)]));
+/** The changed parts of the expanded files, as last received. */
+const parts = new Map<string, PartItem[]>();
 let selection = new Set<string>();
 /** Where a Shift selection starts. */
 let anchor: string | undefined;
@@ -42,7 +51,11 @@ const CONFLICTS = '__conflicts__';
 const STATUS_TITLES: Record<string, string> = { M: t('Modified'), A: t('Added'), D: t('Deleted'), R: t('Renamed'), U: t('Unversioned'), C: t('Merge conflict') };
 
 function persist(): void {
-  vscode.setState({ message, amend, amendTarget, checked: [...checked], collapsed: [...collapsed] });
+  vscode.setState({ message, amend, amendTarget, checked: [...checked], collapsed: [...collapsed], expanded: [...expanded], partial: chosenParts() });
+}
+
+function chosenParts(): Record<string, string[]> {
+  return Object.fromEntries([...partial].map(([path, keys]) => [path, [...keys]]));
 }
 
 type Child = Node | string | false | null | undefined;
@@ -109,8 +122,66 @@ function applyNewState(next: CommitViewState): void {
       checked.delete(path);
     }
   }
+  for (const path of [...expanded, ...partial.keys()]) {
+    if (!all.has(path)) {
+      expanded.delete(path);
+      partial.delete(path);
+      parts.delete(path);
+    }
+  }
   selection = new Set([...selection].filter((p) => all.has(p)));
   persist();
+  requestParts([...new Set([...expanded, ...partial.keys()])]);
+}
+
+function requestParts(paths: string[]): void {
+  if (paths.length > 0) {
+    vscode.postMessage({ type: 'parts', paths });
+  }
+}
+
+/** New parts of a file: the checked ones stay checked, those that are gone are forgotten. */
+function applyParts(path: string, items: PartItem[]): void {
+  parts.set(path, items);
+  const keys = partial.get(path);
+  if (keys) {
+    setParts(path, new Set(items.map((p) => p.key).filter((key) => keys.has(key))));
+  }
+}
+
+/** Checks exactly these parts of a file: all of them is the whole file, none unchecks it. */
+function setParts(path: string, keys: Set<string>): void {
+  partial.delete(path);
+  if (keys.size === 0) {
+    checked.delete(path);
+  } else {
+    checked.add(path);
+    if (keys.size < (parts.get(path)?.length ?? 0)) {
+      partial.set(path, keys);
+    }
+  }
+  persist();
+}
+
+function togglePart(path: string, key: string): void {
+  const all = (parts.get(path) ?? []).map((p) => p.key);
+  const keys = new Set(partial.get(path) ?? (checked.has(path) ? all : []));
+  if (!keys.delete(key)) {
+    keys.add(key);
+  }
+  setParts(path, keys);
+  render();
+}
+
+function setExpanded(path: string, value: boolean): void {
+  if (value) {
+    expanded.add(path);
+    requestParts([path]);
+  } else {
+    expanded.delete(path);
+  }
+  persist();
+  render();
 }
 
 function contextFor(section: RowContext['webviewSection'], path: string): string {
@@ -144,6 +215,7 @@ function select(path: string, event: MouseEvent | KeyboardEvent): void {
 function toggle(paths: readonly string[], value?: boolean): void {
   const target = value ?? !paths.every((p) => checked.has(p));
   for (const p of paths) {
+    partial.delete(p);
     if (target) {
       checked.add(p);
     } else {
@@ -158,9 +230,42 @@ function icon(name: string): HTMLElement {
   return h('span', { className: `icon icon-${name}`, 'aria-hidden': 'true' });
 }
 
+/** The changed parts of an expanded file, each with its check box. */
+function renderParts(file: FileItem): HTMLElement[] {
+  const items = parts.get(file.path);
+  if (!expanded.has(file.path) || !items) {
+    return [];
+  }
+  if (items.length === 0) {
+    return [h('div', { className: 'row part none' }, t('No parts to choose from: this file is committed whole.'))];
+  }
+  const keys = partial.get(file.path);
+  return items.map((part) =>
+    h(
+      'div',
+      { className: 'row part', title: part.text, onClick: () => vscode.postMessage({ type: 'preview', path: file.path, line: part.line }) },
+      h('input', { type: 'checkbox', checked: keys ? keys.has(part.key) : checked.has(file.path), tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), togglePart(file.path, part.key)) }),
+      h('span', { className: 'line' }, String(part.line)),
+      part.added > 0 && h('span', { className: 'added' }, `+${part.added}`),
+      part.removed > 0 && h('span', { className: 'removed' }, `−${part.removed}`),
+      h('span', { className: 'text' }, part.text),
+    ),
+  );
+}
+
 function renderFile(file: FileItem, section: RowContext['webviewSection']): HTMLElement {
   const conflict = file.status === 'C';
-  const box = conflict ? undefined : h('input', { type: 'checkbox', checked: checked.has(file.path), tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), toggle(selection.has(file.path) ? [...selection] : [file.path], (e.target as HTMLInputElement).checked)) });
+  const some = partial.get(file.path);
+  const chevron = file.status === 'M' ? icon(expanded.has(file.path) ? 'chevron-down' : 'chevron-right') : undefined;
+  if (chevron) {
+    chevron.title = t('Choose the parts to commit');
+    chevron.addEventListener('click', (e) => (e.stopPropagation(), setExpanded(file.path, !expanded.has(file.path))));
+    chevron.addEventListener('dblclick', (e) => e.stopPropagation());
+  }
+  const box = conflict ? undefined : h('input', { type: 'checkbox', checked: checked.has(file.path) && !some, tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), toggle(selection.has(file.path) ? [...selection] : [file.path], (e.target as HTMLInputElement).checked)) });
+  if (box) {
+    box.indeterminate = some !== undefined;
+  }
   return h(
     'div',
     {
@@ -182,10 +287,12 @@ function renderFile(file: FileItem, section: RowContext['webviewSection']): HTML
       // A conflicted file opens in the merge editor: the diff of a half-merged file means nothing.
       onDblclick: () => (clearTimeout(previewTimer), vscode.postMessage(conflict ? { type: 'resolve', path: file.path } : { type: 'diff', path: file.path })),
     },
+    chevron ?? h('span', { className: 'no-chevron' }),
     box ?? h('span', { className: 'no-box' }),
     file.icon && h('img', { className: 'file-icon dark', src: file.icon.dark, alt: '' }),
     file.icon && h('img', { className: 'file-icon light', src: file.icon.light, alt: '' }),
     h('span', { className: `name status-${file.status}` }, file.name),
+    some && h('span', { className: 'some' }, t('{0} of {1} parts', some.size, parts.get(file.path)?.length ?? '…')),
     file.dir && h('span', { className: 'dir' }, file.dir),
   );
 }
@@ -194,8 +301,9 @@ function renderGroup(group: Group): HTMLElement[] {
   const paths = group.files.map((f) => f.path);
   const allChecked = paths.length > 0 && paths.every((p) => checked.has(p));
   const someChecked = paths.some((p) => checked.has(p));
-  const box = h('input', { type: 'checkbox', checked: allChecked, tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), toggle(paths, (e.target as HTMLInputElement).checked)) });
-  box.indeterminate = someChecked && !allChecked;
+  const whole = allChecked && !paths.some((p) => partial.has(p));
+  const box = h('input', { type: 'checkbox', checked: whole, tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), toggle(paths, (e.target as HTMLInputElement).checked)) });
+  box.indeterminate = someChecked && !whole;
   box.disabled = paths.length === 0;
   const isCollapsed = collapsed.has(group.id);
   const section: RowContext['webviewSection'] = group.id === UNVERSIONED ? 'unversioned' : 'changelist';
@@ -237,7 +345,7 @@ function renderGroup(group: Group): HTMLElement[] {
     group.active && state!.changelistsEnabled && h('span', { className: 'active-label' }, t('(active)')),
     h('span', { className: 'count' }, group.files.length === 1 ? t('1 file') : t('{0} files', group.files.length)),
   );
-  return [header, ...(isCollapsed ? [] : group.files.map((f) => renderFile(f, section === 'unversioned' ? 'unversioned' : 'file')))];
+  return [header, ...(isCollapsed ? [] : group.files.flatMap((f) => [renderFile(f, section === 'unversioned' ? 'unversioned' : 'file'), ...renderParts(f)]))];
 }
 
 /** IntelliJ's "Merge Conflicts" node: the files to resolve, with its Resolve link. */
@@ -273,7 +381,7 @@ function commit(push: boolean): void {
     .flatMap((g) => g.files)
     .map((f) => f.path)
     .filter((p) => checked.has(p));
-  vscode.postMessage({ type: 'commit', paths, message, amend, ...(amend && amendTarget ? { amendTarget } : {}), push });
+  vscode.postMessage({ type: 'commit', paths, ...(partial.size > 0 && { parts: chosenParts() }), message, amend, ...(amend && amendTarget ? { amendTarget } : {}), push });
 }
 
 /** Picks the commit to amend; its message replaces the one of the previous pick unless it was edited. */
@@ -422,6 +530,9 @@ function onListKey(e: KeyboardEvent): void {
       render();
       preview(next.path);
     }
+  } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && files[current]?.status === 'M') {
+    e.preventDefault();
+    setExpanded(files[current].path, e.key === 'ArrowRight');
   } else if (e.key === ' ') {
     e.preventDefault();
     toggle([...selection]);
@@ -456,7 +567,16 @@ window.addEventListener('message', (event: MessageEvent<ToCommitView>) => {
       persist();
       render();
       break;
+    case 'parts':
+      applyParts(data.path, data.parts);
+      render();
+      break;
     case 'committed':
+      // What is left of the files committed in part waits for the user, like any other change.
+      for (const path of partial.keys()) {
+        checked.delete(path);
+      }
+      partial.clear();
       message = '';
       amend = false;
       amendTarget = undefined;

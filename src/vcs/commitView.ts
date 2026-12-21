@@ -9,6 +9,7 @@ import { fileIconPath } from '../search/fileIcons';
 import { FileChange } from './changesLogic';
 import { analyze, hasFindings, Problem } from './commitAnalysis';
 import { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from './commitProtocol';
+import { partItems } from './partsLogic';
 import { VcsService } from './vcsService';
 import { rememberSideView } from '../appearance/sideView';
 
@@ -152,7 +153,10 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           await this.showDiff(message.path, false);
           break;
         case 'preview':
-          await this.showDiff(message.path, true);
+          await this.showDiff(message.path, true, message.line);
+          break;
+        case 'parts':
+          await Promise.all(message.paths.map(async (p) => this.post({ type: 'parts', path: p, parts: partItems(await this.vcs.parts(p)) })));
           break;
         case 'rollback':
           await this.rollback(message.paths);
@@ -164,7 +168,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           await vscode.commands.executeCommand('unintellij.git.resolveConflicts', message.path);
           break;
         case 'commit':
-          await this.commit(message.paths, message.message, message.amend, message.push, message.amendTarget);
+          await this.commit(message.paths, message.message, message.amend, message.push, message.amendTarget, message.parts);
           break;
       }
     } catch (error) {
@@ -178,10 +182,10 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
   }
 
-  private async commit(paths: string[], message: string, amend: boolean, push: boolean, amendTarget?: string): Promise<void> {
+  private async commit(paths: string[], message: string, amend: boolean, push: boolean, amendTarget?: string, parts?: Record<string, string[]>): Promise<void> {
     const head = this.vcs.repository?.state.HEAD?.commit;
     if (amend && amendTarget && amendTarget !== head) {
-      await this.amendOlder(amendTarget, paths, message, push);
+      await this.amendOlder(amendTarget, paths, message, push, parts);
       return;
     }
     if (paths.length === 0 && !amend) {
@@ -197,7 +201,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     this.post({ type: 'busy', busy: true });
     try {
-      await this.vcs.commit(paths, message, amend);
+      await this.vcs.commit(paths, message, amend, parts);
       this.post({ type: 'committed' });
       void vscode.window.setStatusBarMessage(t('$(check) {0} file{1} committed: {2}', paths.length, paths.length === 1 ? '' : 's', message.split('\n')[0]), 5000);
       if (push) {
@@ -263,7 +267,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
   }
 
   /** Amend of an older commit: confirmed when it is pushed, undone if a later commit conflicts. */
-  private async amendOlder(target: string, paths: string[], message: string, push: boolean): Promise<void> {
+  private async amendOlder(target: string, paths: string[], message: string, push: boolean, parts?: Record<string, string[]>): Promise<void> {
     if (message.trim() === '') {
       void vscode.window.showWarningMessage(t('Commit message is empty.'));
       return;
@@ -287,7 +291,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     this.post({ type: 'busy', busy: true });
     try {
-      const conflict = await this.vcs.amendOlder(target, paths, message);
+      const conflict = await this.vcs.amendOlder(target, paths, message, parts);
       if (conflict !== undefined) {
         this.log.warn(`Amend of ${target} undone:\n${conflict}`);
         void vscode.window.showWarningMessage(t('{0} was not amended: these changes conflict with a later commit. Nothing was changed; your changes are still here.', short));
@@ -308,11 +312,11 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
    * tool window and the previous preview tab is replaced, even with preview editors turned off;
    * otherwise (double click, Enter) the editor gets the focus and the tab is kept.
    */
-  private async showDiff(filePath: string, asPreview: boolean): Promise<void> {
+  private async showDiff(filePath: string, asPreview: boolean, line?: number): Promise<void> {
     const change = this.vcs.changes().find((c) => c.path === filePath);
     const uri = vscode.Uri.file(filePath);
     const api = this.vcs.gitApi;
-    const options = { preview: true, preserveFocus: asPreview };
+    const options: vscode.TextDocumentShowOptions = { preview: true, preserveFocus: asPreview, ...(line !== undefined && { selection: new vscode.Range(line - 1, 0, line - 1, 0) }) };
     const previous = this.previewTab;
     if (!change || !api || change.status === 'A' || change.status === 'U') {
       await vscode.window.showTextDocument(uri, options);
