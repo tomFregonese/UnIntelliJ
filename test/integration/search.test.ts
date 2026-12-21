@@ -65,19 +65,19 @@ suite('Search Everywhere', () => {
   test('Go to Test creates a missing test, then goes both ways', async () => {
     const service = vscode.Uri.joinPath(workspace(), 'src/app/user/user.service.ts');
     const spec = vscode.Uri.joinPath(workspace(), 'src/app/user/user.service.spec.ts');
-    const active = () => vscode.window.activeTextEditor?.document.uri.path;
+    const active = () => vscode.window.activeTextEditor?.document.uri.fsPath;
     await vscode.window.showTextDocument(service);
     const original = vscode.window.showQuickPick;
     (vscode.window as { showQuickPick: unknown }).showQuickPick = (items: vscode.QuickPickItem[]) => Promise.resolve(items.at(-1));
     try {
       await vscode.commands.executeCommand('unintellij.goToTest');
-      assert.strictEqual(active(), spec.path);
+      assert.strictEqual(active(), spec.fsPath);
       assert.match(vscode.window.activeTextEditor!.document.getText(), /^describe\('user\.service', /);
       await vscode.window.activeTextEditor!.document.save();
       await vscode.commands.executeCommand('unintellij.goToTest');
-      assert.strictEqual(active(), service.path);
+      assert.strictEqual(active(), service.fsPath);
       await vscode.commands.executeCommand('unintellij.goToTest');
-      assert.strictEqual(active(), spec.path);
+      assert.strictEqual(active(), spec.fsPath);
     } finally {
       (vscode.window as { showQuickPick: unknown }).showQuickPick = original;
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
