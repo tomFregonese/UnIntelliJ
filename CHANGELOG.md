@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.7
+
+- Project view: the first click on a file or a folder did nothing when the keyboard was elsewhere (in an editor, the terminal…).
+- Project view: it could stay empty, with no message, when a file was created or deleted before the view was first opened (a build or a watcher running at startup). The refresh button did nothing either.
+- New Marketplace page: animated captures of the main features, and a section showing what Islands+ changes.
+
 ## 0.9.6
 
 - Git: a status bar indicator shows how many unused imports the files you changed contain ("3 unused imports"), and a click lists those files so you can clean them. It reads what the language servers already found, so it costs nothing while you work; the servers only work when you click. Only the unused imports are deleted: nothing is sorted or rewritten, and a file with unsaved changes of yours is left unsaved. The Java server reports every changed file; the TypeScript and Angular servers only the ones that are open.

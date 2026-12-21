@@ -2,7 +2,7 @@
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
   "description": "IntelliJ IDEA's New UI for VS Code: Islands themes, IntelliJ keymaps, Search Everywhere, Commit, Git, Maven and Database tool windows.",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "publisher": "TomFregonese",
   "license": "MIT",
   "private": true,
