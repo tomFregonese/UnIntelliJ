@@ -32,6 +32,8 @@ Cocher et dater quand c'est réglé.
 - [ ] **Équivalences approximatives** : Move Statement = Move Line ; Introduce Variable ouvre le menu « Extract » ; la tool window Run = Debug Console ; Paste from History absent (pas d'API presse-papiers).
 - [ ] Les raccourcis VS Code par défaut qui n'existent pas dans IntelliJ restent actifs (ex. `Ctrl+Shift+P`) — à décider : les laisser ou les neutraliser.
 
+- [x] **Raccourcis IntelliJ manquants** : une soixantaine d'actions ajoutées le 2026-12-21 (hiérarchies d'appels et de types, Introduce Constant / Field / Parameter, Change Signature, Override / Implement Methods, dernier endroit modifié, Commit and Push, Services…). Introduce Variable lance directement l'extraction en Java et TypeScript.
+
 ## Lot 5 — Search Everywhere et popups
 
 - [ ] **Rendu non vérifié** : les onglets sont affichés dans le titre du popup (`[All]   Classes   Files…`) faute d'API d'onglets ; vérifier que c'est lisible et que l'ordre des résultats est bien le nôtre (propriété `sortByLabel` non documentée).

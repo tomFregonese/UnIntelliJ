@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { existsSync, readFileSync } from 'node:fs';
 import * as vscode from 'vscode';
 import type { UnIntelliJApi } from '../../src/extension';
+import { KEYMAP } from '../../src/keymap/keymap';
 
 const EXTENSION_ID = 'TomFregonese.UnIntelliJ';
 
@@ -19,6 +20,33 @@ suite('Keymap and commands', () => {
     const contributed = vscode.extensions.getExtension(EXTENSION_ID)!.packageJSON.contributes.commands as { command: string }[];
     const missing = contributed.map((c) => c.command).filter((c) => !registered.has(c));
     assert.deepStrictEqual(missing, []);
+  });
+
+  test('the VS Code commands behind the shortcuts exist', async () => {
+    // Extensions register theirs when first used: the ones they declare count too.
+    const known = new Set([
+      ...(await vscode.commands.getCommands(true)),
+      ...vscode.extensions.all.flatMap((e) => ((e.packageJSON.contributes?.commands ?? []) as { command: string }[]).map((c) => c.command)),
+    ]);
+    // The Java extension is not installed here.
+    const missing = KEYMAP.flatMap((a) => [a.command, ...(a.variants ?? []).map((v) => v.command)]).filter((c) => !known.has(c) && !c.startsWith('java.'));
+    assert.deepStrictEqual([...new Set(missing)], []);
+  });
+
+  test('Edit Breakpoint works with and without a breakpoint on the line', async () => {
+    const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, 'src/app/user/user.service.ts');
+    const editor = await vscode.window.showTextDocument(uri);
+    editor.selection = new vscode.Selection(8, 0, 8, 0);
+    const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(8, 0)));
+    vscode.debug.addBreakpoints([breakpoint]);
+    try {
+      await vscode.commands.executeCommand('unintellij.editBreakpoint');
+      assert.strictEqual(vscode.debug.breakpoints.length, 1);
+    } finally {
+      vscode.debug.removeBreakpoints([breakpoint]);
+    }
+    await vscode.commands.executeCommand('unintellij.editBreakpoint');
+    assert.strictEqual(vscode.debug.breakpoints.length, 0, 'none added');
   });
 
   test('reassigned shortcuts are written to the user keybindings.json and removed on reset', async () => {

@@ -54,10 +54,30 @@ async function toggleCaseCommand(): Promise<void> {
   });
 }
 
+/** VS Code hides its Breakpoints view while there is none: the Debug tool window opens in any case. */
+async function viewBreakpoints(): Promise<void> {
+  await vscode.commands.executeCommand('workbench.view.debug');
+  await vscode.commands.executeCommand('workbench.debug.action.focusBreakpointsView');
+}
+
+/** Edits the breakpoint of the caret's line; without one, shows them all. */
+async function editBreakpoint(): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  const onLine = vscode.debug.breakpoints.some(
+    (b) =>
+      b instanceof vscode.SourceBreakpoint &&
+      b.location.uri.toString() === editor?.document.uri.toString() &&
+      b.location.range.start.line === editor.selection.active.line,
+  );
+  await (onLine ? vscode.commands.executeCommand('editor.debug.action.editBreakpoint') : viewBreakpoints());
+}
+
 export function registerEditorCommands(): vscode.Disposable[] {
   return [
     vscode.commands.registerCommand('unintellij.nextMethod', () => moveToMethod('next')),
     vscode.commands.registerCommand('unintellij.previousMethod', () => moveToMethod('previous')),
     vscode.commands.registerCommand('unintellij.toggleCase', toggleCaseCommand),
+    vscode.commands.registerCommand('unintellij.viewBreakpoints', viewBreakpoints),
+    vscode.commands.registerCommand('unintellij.editBreakpoint', editBreakpoint),
   ];
 }
