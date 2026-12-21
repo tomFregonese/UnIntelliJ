@@ -112,6 +112,56 @@ suite('Version control', function () {
     await eventually('no more changes', () => state().lists.every((l) => l.files.length === 0));
   });
 
+  suite('renamed files', () => {
+    let start: string;
+    const refresh = () => service().repository!.status();
+    const service = () => api.vcs.service;
+    const committed = () => git('show', '--name-status', '-M', '--format=', 'HEAD').trim().split('\n').map((l) => l.replace(/\t/g, ' '));
+
+    setup(async () => {
+      start = git('rev-parse', 'HEAD').trim();
+      writeFileSync(file('old.txt'), 'one\ntwo\nthree\nfour\n');
+      git('add', 'old.txt');
+      git('commit', '-m', 'Add old');
+      git('mv', 'old.txt', 'new.txt');
+      writeFileSync(file('a.txt'), 'edited next to a rename\n');
+      await refresh();
+      await eventually('the rename and the edit', () => names(state().lists[0].files).join() === 'a.txt,new.txt');
+    });
+
+    teardown(async () => {
+      git('reset', '--hard', start);
+      await refresh();
+    });
+
+    test('a checked rename is committed as one rename', async () => {
+      await service().commit([file('new.txt')], 'Rename', false);
+      assert.deepStrictEqual(committed(), ['R100 old.txt new.txt']);
+      assert.strictEqual(git('status', '--porcelain').trim(), 'M a.txt');
+    });
+
+    test('an unchecked rename stays out of the commit, both sides', async () => {
+      await service().commit([file('a.txt')], 'Only a', false);
+      assert.deepStrictEqual(committed(), ['M a.txt']);
+      assert.strictEqual(git('status', '--porcelain').trim(), 'R  old.txt -> new.txt', 'still a rename to commit');
+    });
+
+    test('a file added to Git and left out of the commit stays added', async () => {
+      writeFileSync(file('added.txt'), 'added\n');
+      git('add', 'added.txt');
+      await refresh();
+      await service().commit([file('a.txt'), file('new.txt')], 'Without added', false);
+      assert.deepStrictEqual(committed(), ['M a.txt', 'R100 old.txt new.txt']);
+      assert.strictEqual(git('status', '--porcelain').trim(), 'A  added.txt');
+    });
+
+    test('rolling back a rename gives the file its name back', async () => {
+      await service().rollback([file('new.txt')]);
+      assert.ok(existsSync(file('old.txt')) && !existsSync(file('new.txt')));
+      assert.strictEqual(git('status', '--porcelain').trim(), 'M a.txt');
+    });
+  });
+
   test('Git log: commits with graph, path filter and details', async () => {
     const log = await api.vcs.gitLog.load({ text: '', branch: 'all', author: 'all', since: 'all', path: '' }, 50);
     assert.strictEqual(log.type, 'log');
