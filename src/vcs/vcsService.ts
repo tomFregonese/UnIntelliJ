@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -6,11 +7,13 @@ import { AMEND_LOG_FORMAT, AMEND_TARGETS, fixupTodo, parseAmendTargets, sequence
 import type { AmendTarget } from './commitProtocol';
 import { getSetting } from '../config/settings';
 import {
+  bothPaths,
   Changelist,
   ChangelistState,
   createChangelist,
   deleteChangelist,
   FileChange,
+  GIT_STATUS,
   initialChangelists,
   mergeChanges,
   moveToChangelist,
@@ -20,7 +23,7 @@ import {
   setActiveChangelist,
   syncAssignments,
 } from './changesLogic';
-import { getGitApi, GitApi, Repository } from './gitApi';
+import { Change, getGitApi, GitApi, Repository } from './gitApi';
 import { runGit } from './gitCli';
 import { acceptAction, detectOperation, gitSide, OPERATION_MARKERS, OperationAction, OperationKind, operationArgs, rebasedBranch, Side } from './operationLogic';
 import { pickRepository } from './repositoryLogic';
@@ -33,12 +36,23 @@ export interface ChangelistView extends Changelist {
   files: FileChange[];
 }
 
+/** The path a renamed file had before. */
+function renamedFrom(change: Change): string | undefined {
+  return change.status === GIT_STATUS.INDEX_RENAMED ? change.originalUri.fsPath : undefined;
+}
+
 /**
  * Current repository and IntelliJ-style operations on it. Emits `onDidChange` when the
  * repository state or changelists change.
  */
 /** Paths per git command line (Windows limits a command line to 32,767 characters). */
 const GIT_ARGS_BATCH = 100;
+
+function* batches(paths: readonly string[]): Generator<readonly string[]> {
+  for (let i = 0; i < paths.length; i += GIT_ARGS_BATCH) {
+    yield paths.slice(i, i + GIT_ARGS_BATCH);
+  }
+}
 
 export class VcsService implements vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<void>();
@@ -118,7 +132,7 @@ export class VcsService implements vscode.Disposable {
     }
     const { indexChanges, workingTreeChanges, untrackedChanges, mergeChanges: conflicts } = repository.state;
     const raw: RawChange[] = [
-      ...indexChanges.map((c) => ({ path: c.uri.fsPath, status: c.status, staged: true })),
+      ...indexChanges.map((c) => ({ path: c.uri.fsPath, status: c.status, staged: true, from: renamedFrom(c) })),
       ...workingTreeChanges.map((c) => ({ path: c.uri.fsPath, status: c.status, staged: false })),
       ...(untrackedChanges ?? []).map((c) => ({ path: c.uri.fsPath, status: c.status, staged: false })),
       ...conflicts.map((c) => ({ path: c.uri.fsPath, status: c.status, staged: false })),
@@ -289,25 +303,38 @@ export class VcsService implements vscode.Disposable {
 
   /** Commits exactly `paths` (IntelliJ ignores the staging area), optionally amending. */
   async commit(paths: readonly string[], message: string, amend: boolean): Promise<void> {
-    await this.stage(paths);
-    await this.requireRepository().commit(message, { amend });
+    const restage = await this.stage(paths);
+    try {
+      await this.requireRepository().commit(message, { amend });
+    } finally {
+      await restage();
+    }
   }
 
-  /** Stages exactly `paths`, unstaging the rest. */
-  private async stage(paths: readonly string[]): Promise<void> {
+  /** Stages exactly `paths`, unstaging the rest. Returns what puts back the added and renamed files left out. */
+  private async stage(paths: readonly string[]): Promise<() => Promise<void>> {
     const repository = this.requireRepository();
-    const plan = planCommit(this.changes(), new Set(paths));
+    const changes = this.changes();
+    const plan = planCommit(changes, new Set(paths));
+    const renamed = new Set(changes.map((c) => c.from));
     if (plan.unstage.length > 0) {
       await repository.revert(plan.unstage);
     }
     // Not the Git extension's add (`git add -A`): it refuses tracked files in a folder a .gitignore
     // ignores, which IntelliJ commits like any other. Batches keep Windows command lines short.
-    for (let i = 0; i < plan.stageTracked.length; i += GIT_ARGS_BATCH) {
-      await this.git(['--literal-pathspecs', 'add', '-u', '--', ...plan.stageTracked.slice(i, i + GIT_ARGS_BATCH)], false);
+    for (const batch of batches(plan.stageTracked)) {
+      await this.git(['--literal-pathspecs', 'add', '-u', '--', ...batch], false);
     }
     if (plan.stageUntracked.length > 0) {
       await repository.add(plan.stageUntracked);
     }
+    return async () => {
+      // A file added to Git then deleted from the disk has nothing left to add.
+      const known = new Set(plan.restage.filter((p) => existsSync(p) || renamed.has(p)));
+      for (const batch of batches([...known])) {
+        await this.git(['--literal-pathspecs', 'add', '-A', '--', ...batch]);
+      }
+    };
   }
 
   /**
@@ -412,7 +439,7 @@ export class VcsService implements vscode.Disposable {
     if (problem) {
       throw new Error(problem);
     }
-    await this.stage(paths);
+    const restage = await this.stage(paths);
     const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-amend-'));
     try {
       const messageFile = path.join(dir, 'MESSAGE');
@@ -430,6 +457,7 @@ export class VcsService implements vscode.Disposable {
       return failure;
     } finally {
       await rm(dir, { recursive: true, force: true });
+      await restage();
       await repository.status();
     }
   }
@@ -438,11 +466,11 @@ export class VcsService implements vscode.Disposable {
   async rollback(paths: readonly string[]): Promise<void> {
     const repository = this.requireRepository();
     const changes = this.changes().filter((c) => paths.includes(c.path));
-    const staged = changes.filter((c) => c.staged).map((c) => c.path);
+    const staged = changes.filter((c) => c.staged).flatMap(bothPaths);
     if (staged.length > 0) {
       await repository.revert(staged);
     }
-    await repository.clean(changes.map((c) => c.path));
+    await repository.clean(changes.flatMap(bothPaths));
   }
 
   async addToVcs(paths: readonly string[]): Promise<void> {

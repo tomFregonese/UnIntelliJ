@@ -63,7 +63,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Rendu non vérifié à l'écran** (testé : logique, dépôt Git réel temporaire, interface sous jsdom).
 - [ ] **Pas de commit partiel de lignes** (IntelliJ permet de cocher des morceaux de fichier dans le diff) : on committe des fichiers entiers.
 - [ ] **La zone de staging est réécrite au commit** (comme IntelliJ qui l'ignore) : si tu utilises `git add -p` à côté, ce staging est remplacé par les fichiers cochés.
-- [ ] **Fichiers renommés** : à vérifier qu'un renommage se committe bien en un seul « rename » (on stage le nouveau chemin ; l'ancien doit suivre).
+- [x] **Fichiers renommés** : un renommage coché se committe bien en un seul « rename ». Corrigé : décoché, il laissait la suppression de l'ancien fichier partir dans le commit ; Rollback ne rendait pas l'ancien nom ; un fichier ajouté à Git et laissé hors du commit redevenait « Unversioned ».
 - [x] **Vue Source Control native** : masquée — la Commit tool window est dans le conteneur Source Control, les vues natives sont cachées dès que Commit s'affiche (Alt+0 ou clic). Commande « Show VS Code's Source Control Views Again » pour revenir en arrière.
 - [ ] **Widget de branche dans la barre d'état** (en bas) en plus de celui de VS Code ; avec Islands+, le placer en haut comme dans IntelliJ.
 - [ ] **Push** = popup de confirmation (liste des commits + Push / Force Push) plutôt qu'un vrai dialogue ; suppression de branche distante via la commande native de VS Code.

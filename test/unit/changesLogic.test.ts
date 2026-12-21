@@ -42,6 +42,16 @@ describe('mergeChanges', () => {
 });
 
 describe('planCommit', () => {
+  it('leaves out both paths of a renamed file, and stages added and renamed files again afterwards', () => {
+    const files = mergeChanges([
+      { path: 'new', from: 'old', status: GIT_STATUS.INDEX_RENAMED, staged: true },
+      { path: 'new', status: GIT_STATUS.MODIFIED, staged: false },
+      { path: 'added', status: GIT_STATUS.INDEX_ADDED, staged: true },
+      { path: 'edited', status: GIT_STATUS.INDEX_MODIFIED, staged: true },
+    ]);
+    expect(planCommit(files, new Set())).toEqual({ unstage: ['added', 'edited', 'old', 'new'], restage: ['added', 'old', 'new'], stageTracked: [], stageUntracked: [] });
+  });
+
   const changes = mergeChanges([
     { path: 'a', status: GIT_STATUS.INDEX_MODIFIED, staged: true },
     { path: 'b', status: GIT_STATUS.MODIFIED, staged: false },
@@ -50,11 +60,11 @@ describe('planCommit', () => {
   ]);
 
   it('stages checked files and unstages the others', () => {
-    expect(planCommit(changes, new Set(['b', 'c', 'd']))).toEqual({ unstage: ['a'], stageTracked: ['b', 'd'], stageUntracked: ['c'] });
+    expect(planCommit(changes, new Set(['b', 'c', 'd']))).toEqual({ unstage: ['a'], restage: [], stageTracked: ['b', 'd'], stageUntracked: ['c'] });
   });
 
   it('keeps already staged checked files staged', () => {
-    expect(planCommit(changes, new Set(['a']))).toEqual({ unstage: [], stageTracked: ['a'], stageUntracked: [] });
+    expect(planCommit(changes, new Set(['a']))).toEqual({ unstage: [], restage: [], stageTracked: ['a'], stageUntracked: [] });
   });
 });
 

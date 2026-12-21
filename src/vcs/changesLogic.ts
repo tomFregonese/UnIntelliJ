@@ -63,6 +63,8 @@ export interface RawChange {
   status: number;
   /** True for changes from the index (staged). */
   staged: boolean;
+  /** For a renamed file, its path before. */
+  from?: string;
 }
 
 export interface FileChange {
@@ -70,6 +72,8 @@ export interface FileChange {
   status: FileStatus;
   /** Whether the index currently holds a version of this change. */
   staged: boolean;
+  /** For a renamed file, its path before: git handles the two paths separately. */
+  from?: string;
 }
 
 /**
@@ -86,21 +90,24 @@ export function mergeChanges(raw: readonly RawChange[]): FileChange[] {
     }
     const existing = byPath.get(change.path);
     if (!existing) {
-      byPath.set(change.path, { path: change.path, status, staged: change.staged });
+      byPath.set(change.path, { path: change.path, status, staged: change.staged, ...(change.from && { from: change.from }) });
       continue;
     }
     byPath.set(change.path, {
       path: change.path,
       status: priority[status] > priority[existing.status] ? status : existing.status,
       staged: existing.staged || change.staged,
+      ...((existing.from ?? change.from) && { from: existing.from ?? change.from }),
     });
   }
   return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
 export interface CommitPlan {
-  /** Staged files that are not part of this commit: unstage them first. */
+  /** Staged files that are not part of this commit: unstage them first (both paths of a renamed file). */
   unstage: string[];
+  /** Among them, the added and renamed files: staged again after the commit, or they would become unversioned. */
+  restage: string[];
   /**
    * Checked files git already knows (modified, deleted, added, in conflict): staged with
    * `git add -u`, which, unlike `git add -A`, also accepts them when a .gitignore ignores their folder.
@@ -110,11 +117,18 @@ export interface CommitPlan {
   stageUntracked: string[];
 }
 
+/** The path of a change, and the one before for a renamed file. */
+export function bothPaths(change: FileChange): string[] {
+  return change.from ? [change.from, change.path] : [change.path];
+}
+
 /** What to do with the index so that the commit contains exactly the checked files. */
 export function planCommit(changes: readonly FileChange[], checked: ReadonlySet<string>): CommitPlan {
   const stage = changes.filter((c) => checked.has(c.path));
+  const left = changes.filter((c) => c.staged && !checked.has(c.path));
   return {
-    unstage: changes.filter((c) => c.staged && !checked.has(c.path)).map((c) => c.path),
+    unstage: left.flatMap(bothPaths),
+    restage: left.filter((c) => c.status === 'A' || c.status === 'R').flatMap(bothPaths),
     stageTracked: stage.filter((c) => c.status !== 'U').map((c) => c.path),
     stageUntracked: stage.filter((c) => c.status === 'U').map((c) => c.path),
   };
