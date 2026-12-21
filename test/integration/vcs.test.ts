@@ -159,7 +159,11 @@ suite('Version control', function () {
       git('remote', 'remove', 'origin');
       await service().repository!.status();
       for (const folder of [remote, other]) {
-        rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+        try {
+          rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+        } catch {
+          // Windows: the Git extension may still hold files open; the folder is git-ignored anyway.
+        }
       }
     });
 

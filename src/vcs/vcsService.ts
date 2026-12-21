@@ -448,10 +448,13 @@ export class VcsService implements vscode.Disposable {
     if (remote && remote !== '.') {
       await repository.fetch({ remote });
     }
+    const lastStash = () => this.git(['for-each-ref', '--format=%(objectname)', 'refs/stash'], false);
     try {
+      const before = await lastStash();
       const args = method === 'rebase' ? ['rebase', '--autostash'] : ['merge', '--autostash', '--no-edit'];
-      const { stdout, stderr } = await runGit(this.api!.git.path, repository.rootUri.fsPath, [...args, '@{upstream}'], 300_000);
-      return !/autostash resulted in conflicts/i.test(stdout + stderr);
+      await runGit(this.api!.git.path, repository.rootUri.fsPath, [...args, '@{upstream}'], 300_000);
+      // Git only adds them to the stash list when it could not put them back.
+      return (await lastStash()) === before;
     } finally {
       await repository.status();
       await this.refreshOperation();
