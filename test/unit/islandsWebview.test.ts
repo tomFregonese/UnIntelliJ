@@ -1,9 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { JSDOM } from 'jsdom';
-import { beforeEach, describe, expect, it } from 'vitest';
-
-const script = readFileSync(join(__dirname, '../../media/islands-plus/islands.js'), 'utf8');
+// @vitest-environment jsdom
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 /** The parts of VS Code's window the script works on. */
 const WINDOW = `<div class="monaco-workbench">
@@ -12,23 +8,38 @@ const WINDOW = `<div class="monaco-workbench">
 </div>`;
 
 describe('Islands+ script', () => {
-  let window: JSDOM['window'];
   let list: Element;
-  const settle = () => new Promise<void>((resolve) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => setTimeout(resolve))));
+  const settle = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve))));
   const entry = (id: string) => {
-    const element = window.document.createElement('div');
+    const element = document.createElement('div');
     element.className = 'statusbar-item';
     element.id = `TomFregonese.UnIntelliJ.${id}`;
     return element;
   };
   const ids = (parent: Element) => [...parent.children].map((e) => e.id.replace('TomFregonese.UnIntelliJ.', ''));
-  const widgets = () => window.document.querySelector('.unintellij-titlebar-widgets.left')!;
+  const widgets = () => document.querySelector('.unintellij-titlebar-widgets.left')!;
+
+  const observers: MutationObserver[] = [];
+  beforeAll(async () => {
+    // The script watches the window for as long as it lives: keep its observers, to stop them at the end.
+    const Original = window.MutationObserver;
+    window.MutationObserver = globalThis.MutationObserver = class extends Original {
+      constructor(callback: MutationCallback) {
+        super(callback);
+        observers.push(this);
+      }
+    };
+    // Plain script, not a module of ours: a variable path keeps the type checker out of it.
+    const script = '../../media/islands-plus/islands.js';
+    await import(/* @vite-ignore */ script);
+  });
+
+  afterAll(() => observers.forEach((observer) => observer.disconnect()));
 
   beforeEach(async () => {
-    window = new JSDOM(WINDOW, { runScripts: 'outside-only', pretendToBeVisual: true }).window;
-    list = window.document.querySelector('.left-items')!;
-    window.document.querySelector('.right-items')!.append(entry('unintellij.alive'));
-    window.eval(script);
+    document.body.innerHTML = WINDOW;
+    list = document.querySelector('.left-items')!;
+    document.querySelector('.right-items')!.append(entry('unintellij.alive'));
     list.append(entry('unintellij.branch.name'), entry('unintellij.project'), entry('status.problems'));
     await settle();
   });
@@ -47,9 +58,9 @@ describe('Islands+ script', () => {
 
   it('does nothing more once everything is in place', async () => {
     let changes = 0;
-    const observer = new window.MutationObserver((records) => (changes += records.length));
-    observer.observe(window.document, { childList: true, subtree: true });
-    window.document.body.append(window.document.createElement('p'));
+    const observer = new MutationObserver((records) => (changes += records.length));
+    observer.observe(document, { childList: true, subtree: true });
+    document.body.append(document.createElement('p'));
     await settle();
     await settle();
     observer.disconnect();
@@ -59,7 +70,7 @@ describe('Islands+ script', () => {
   it('forgets an entry VS Code removed, and moves it again when it comes back', async () => {
     widgets().children[0].remove();
     await settle();
-    expect([...list.childNodes].filter((n) => n.nodeType === window.Node.COMMENT_NODE)).toHaveLength(1);
+    expect([...list.childNodes].filter((n) => n.nodeType === Node.COMMENT_NODE)).toHaveLength(1);
     list.prepend(entry('unintellij.project'));
     await settle();
     expect(ids(widgets())).toEqual(['unintellij.project', 'unintellij.branch.name']);
