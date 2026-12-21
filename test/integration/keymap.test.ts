@@ -33,6 +33,26 @@ suite('Keymap and commands', () => {
     assert.ok(!read().includes('ctrl+shift+f9'), read());
   });
 
+  test('Move Statement moves a whole method and follows it with the caret', async () => {
+    const a = 'class A {\r\n  a() {\r\n    return 1;\r\n  }\r\n';
+    const document = await vscode.workspace.openTextDocument({ language: 'typescript', content: `${a}\r\n  b() {}\r\n}\r\n` });
+    const editor = await vscode.window.showTextDocument(document);
+    editor.selection = new vscode.Selection(1, 3, 1, 3);
+    await vscode.commands.executeCommand('unintellij.moveStatementDown');
+    assert.strictEqual(document.getText(), 'class A {\r\n  b() {}\r\n\r\n  a() {\r\n    return 1;\r\n  }\r\n}\r\n');
+    assert.deepStrictEqual([editor.selection.active.line, editor.selection.active.character], [3, 3]);
+    await vscode.commands.executeCommand('unintellij.moveStatementUp');
+    assert.strictEqual(document.getText(), `${a}\r\n  b() {}\r\n}\r\n`);
+  });
+
+  test('Move Statement moves the line in other languages', async () => {
+    const document = await vscode.workspace.openTextDocument({ language: 'plaintext', content: 'one\ntwo\n' });
+    const editor = await vscode.window.showTextDocument(document);
+    editor.selection = new vscode.Selection(0, 0, 0, 0);
+    await vscode.commands.executeCommand('unintellij.moveStatementDown');
+    assert.strictEqual(document.getText().replace(/\r\n/g, '\n'), 'two\none\n');
+  });
+
   test('Toggle Case flips the word under the caret', async () => {
     const document = await vscode.workspace.openTextDocument({ language: 'typescript', content: 'const userName = 1;\n' });
     const editor = await vscode.window.showTextDocument(document);

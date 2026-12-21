@@ -31,6 +31,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   // Editing
   { command: 'unintellij.nextMethod', title: 'Next Method' },
   { command: 'unintellij.previousMethod', title: 'Previous Method' },
+  { command: 'unintellij.moveStatementUp', title: 'Move Statement Up' },
+  { command: 'unintellij.moveStatementDown', title: 'Move Statement Down' },
   { command: 'unintellij.toggleCase', title: 'Toggle Case' },
   // Settings
   { command: 'unintellij.showSettings', title: 'Settings…' },

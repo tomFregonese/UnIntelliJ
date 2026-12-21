@@ -14,6 +14,8 @@
   "command.unintellij.searchEverywhere.previousTab": "Search Everywhere: Previous Tab",
   "command.unintellij.nextMethod": "Next Method",
   "command.unintellij.previousMethod": "Previous Method",
+  "command.unintellij.moveStatementUp": "Move Statement Up",
+  "command.unintellij.moveStatementDown": "Move Statement Down",
   "command.unintellij.toggleCase": "Toggle Case",
   "command.unintellij.showSettings": "Settings…",
   "command.unintellij.showKeymapSettings": "Settings: Keymap",
