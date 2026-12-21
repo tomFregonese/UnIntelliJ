@@ -3,22 +3,142 @@
 Make VS Code look and behave like **IntelliJ IDEA's New UI (Islands)** — for when you have to use VS Code but your
 fingers still think in JetBrains shortcuts.
 
+![The same file in VS Code, then with UnIntelliJ in Islands Dark and Islands Light](docs/images/look.gif)
+
+No other extension is required. Java (Red Hat), Debugger for Java and Angular Language Service are used when installed.
+The captures below were recorded on macOS; Windows has its own keymap (see [Everyday use](#everyday-use)).
+
+## Search and navigation
+
 - **Search Everywhere** on double Shift, with All · Classes · Files · Symbols · Actions · Text tabs and IntelliJ-style
   matching (`USvc` → `UserService`, `app/user/serv`, `file.ts:42`)
 - A **project index** like IntelliJ's: files, classes and symbols (Java, Kotlin, TypeScript/JavaScript, C#, Go, Swift,
-  Python) indexed in the background, saved outside the workspace and kept up to date as files change; Java classes are found
-  without a language server. *Invalidate Caches…* rebuilds it
+  Python) indexed in the background, saved outside the workspace and kept up to date as files change; Java classes are
+  found without a language server. *Invalidate Caches…* rebuilds it
+- **Recent Files**, **Recent Locations**, **File Structure** and usages popups
+- **Project** tool window: modules, source and excluded folders, Java packages, Git colors, *Select Opened File*
 - IntelliJ **Windows and macOS keymaps** (~110 actions), chosen by OS; each shortcut can be disabled or reassigned
-- **Islands Dark / Islands Light** themes with *Sync with OS*, New UI **file and UI icons**, IntelliJ symbol colors
-- Tool windows: **Commit** (changelists, check-to-commit, amend), **Git** log with graph, **Structure**, **npm**,
-  **Run widget** (npm scripts and launch configurations)
-- **Branches** popup, **Push** dialog, **VCS Operations** popup, **Conflicts** resolver
-- **Recent Files**, **Recent Locations**, **File Structure** popups
-- IntelliJ-style **Settings** window (Ctrl+Alt+S / ⌘,)
-- **Maven** tool window: Lifecycle, Plugins, Dependencies, Profiles, Execute Maven Goal, offline / skip tests
-- Optional **Islands+** (off by default, offered once): rounded islands and title bar widgets (patches a VS Code file, see below)
 
-No other extension is required. Java (Red Hat), Debugger for Java and Angular Language Service are used when installed.
+![Search Everywhere](docs/images/search-everywhere.gif)
+
+![Recent files, file structure and usages](docs/images/navigation.gif)
+
+![The Project tool window](docs/images/project-view.gif)
+
+## Look
+
+**Islands Dark / Islands Light** themes with *Sync with OS*, New UI **file and UI icons**, IntelliJ symbol colors and
+JetBrains Mono.
+
+## Git and Commit
+
+### Commit like in IntelliJ
+
+The Commit tool window replaces VS Code's Source Control view (its Changes and Graph views are hidden; run
+*UnIntelliJ: Show VS Code's Source Control Views Again* to get them back). It ignores Git's staging area:
+**check the files to commit** and press Commit. New changes go to the **active changelist** and nothing is checked
+until you check it. Right-click a file or changelist for Show Diff, Rollback, Move to Another Changelist, Set Active…
+Changelists can be turned off in Settings › Version Control › Git.
+
+The status bar counts the **unused imports** of your changed files and removes them on click, and the files are
+analyzed before the commit.
+
+![Commit tool window: changelists, diff, unused imports, commit](docs/images/commit.gif)
+
+### Log, branches and conflicts
+
+**Git** log with graph and filters, **Branches** popup, **Push** dialog, **VCS Operations** popup and **Conflicts**
+resolver.
+
+![Git log](docs/images/git-log.gif)
+
+![Branches popup, Update Project and Push](docs/images/branches.gif)
+
+![Merge conflicts](docs/images/conflicts.gif)
+
+## Tools
+
+### Run widget and npm
+
+npm scripts and launch configurations in the **Run widget**, and an **npm** tool window.
+
+![Run widget](docs/images/run.gif)
+
+### Maven
+
+Lifecycle, Plugins, Dependencies, Profiles, Execute Maven Goal, offline / skip tests.
+
+![Maven tool window](docs/images/maven.gif)
+
+### Database
+
+Data sources for **PostgreSQL** and **H2**, a tree of schemas, tables, views and routines, SQL files and consoles with a
+results panel, and a table editor: filter with `WHERE`, sort with `ORDER BY`, edit cells, then **Submit** everything in
+one transaction. Passwords stay in the system keychain. H2 needs a Java runtime and its driver, which can be downloaded
+from Maven Central.
+
+![Database tool window and table editor](docs/images/database.gif)
+
+### PDF files
+
+`.pdf` files open in UnIntelliJ's own viewer, entirely local (pdf.js is bundled: nothing is downloaded and the page has
+no network access). No toolbar: the document fills the editor. Two fingers on the trackpad scroll it, a pinch or
+`Ctrl` + wheel zooms around the pointer, `Ctrl`/`⌘` `+` `-` `0` zoom in, out and back to 100 %. `Ctrl+F` / `⌘F`
+searches the text (`Enter` / `Shift+Enter` for the next / previous match, `Esc` closes). The PDF is shown again when it
+changes on disk. It replaces VS Code's own PDF preview for `.pdf` (a default of `workbench.editorAssociations`:
+*Reopen Editor With…* switches back).
+
+![PDF viewer: zoom and search](docs/images/pdf.gif)
+
+### Extension packs
+
+The extensions that give Ctrl+click and completion are grouped in packs: **Java** (Red Hat Java, Debugger, Test Runner, XML),
+**Web** (Angular Language Service, CSS Navigation, HTML CSS Support) and **C# / .NET** (C#, XML, EditorConfig; not C# Dev Kit, which needs a sign-in and a Visual Studio license).
+When the project has files a pack is for (`.java`, `pom.xml`, `.html`, `.cs`…), UnIntelliJ offers to install the whole pack; nothing is installed without your click and *Not Now* asks again at the next start.
+*UnIntelliJ: Extension Packs…* (Command Palette) and Settings › Plugins list every pack, with what is installed, and install a pack on demand.
+
+![UnIntelliJ offers the Java and Web packs](docs/images/extension-packs.png)
+
+## Settings window
+
+IntelliJ-style **Settings** window (`Ctrl+Alt+S` / `⌘,`).
+
+![Settings window](docs/images/settings.gif)
+
+## Islands+
+
+Optional, **off by default** (offered once). It changes what VS Code's extension API cannot:
+
+**Widgets in the title bar**: project, branch (with colored incoming / outgoing counts) and Run widgets, and a leaner
+left stripe.
+
+![Without and with Islands+: the widgets](docs/images/islands-plus-window.gif)
+
+**Popups where you click**: the branch and project popups open under their widget.
+
+![Without and with Islands+: the Branches popup](docs/images/islands-plus-branches.gif)
+
+**IntelliJ's Show Usages popup**, with highlighted code and the file and line of each usage.
+
+![Without and with Islands+: usages](docs/images/islands-plus-usages.gif)
+
+### What it changes on your machine
+
+VS Code has no API to change the *shape* of its interface. Islands+ (off by default: UnIntelliJ offers it once, and it can be turned on in Settings › Appearance) adds a stylesheet and a small
+script next to VS Code's `workbench.html`, references them from it, and updates the file checksum in `product.json`
+so that VS Code does not report a corrupt installation. Windows that were already open, however, still compare the
+file with the checksum they read at start, so **VS Code may say once that its installation "appears to be corrupt"**:
+it is not, VS Code only noticed the change, and restarting it completely clears the notice. You get rounded islands on the window frame, rounded popups,
+IntelliJ fonts, and the project / branch / Run widgets in the title bar.
+
+- It needs **write access to VS Code's installation folder**. The Windows *System* installer (in `Program Files`)
+  needs administrator rights: use the *User* installer, or start VS Code once as administrator after enabling it.
+- It is re-applied automatically after VS Code updates (you are asked to reload the window).
+- It switches itself off while UnIntelliJ is disabled (VS Code looks standard again, no restart needed) and is
+  removed from VS Code when UnIntelliJ is uninstalled. Uninstalling also gives back VS Code's own Source Control views,
+  which UnIntelliJ hides to show its Commit tool window.
+- Turning the setting off removes the block and restores the original checksum exactly. While it is applied, safety copies
+  (`*.unintellij-backup`) sit next to the modified files; they are deleted when it is disabled.
 
 ## Install
 
@@ -61,28 +181,6 @@ If you already chose another theme yourself, UnIntelliJ asks once instead of rep
 Full list: [docs/KEYMAP.md](docs/KEYMAP.md). In Search Everywhere, `Tab` switches tabs and double Shift again includes
 non-project items (e.g. `node_modules`).
 
-### Commit like in IntelliJ
-
-The Commit tool window replaces VS Code's Source Control view (its Changes and Graph views are hidden; run
-*UnIntelliJ: Show VS Code's Source Control Views Again* to get them back). It ignores Git's staging area: **check the files to commit** and press Commit. New changes go to
-the **active changelist** and nothing is checked until you check it. Right-click a
-file or changelist for Show Diff, Rollback, Move to Another Changelist, Set Active… Changelists can be turned off in
-Settings › Version Control › Git.
-
-### PDF files
-
-`.pdf` files open in UnIntelliJ's own viewer, entirely local (pdf.js is bundled: nothing is downloaded and the page has no network access). No toolbar:
-the document fills the editor. Two fingers on the trackpad scroll it, a pinch or `Ctrl` + wheel zooms around the pointer, `Ctrl`/`⌘` `+` `-` `0` zoom in, out and back to
-100 %. `Ctrl+F` / `⌘F` searches the text (`Enter` / `Shift+Enter` for the next / previous match, `Esc` closes). The PDF is shown again when it changes on disk.
-It replaces VS Code's own PDF preview for `.pdf` (a default of `workbench.editorAssociations`: *Reopen Editor With…* switches back).
-
-### Extension packs
-
-The extensions that give Ctrl+click and completion are grouped in packs: **Java** (Red Hat Java, Debugger, Test Runner, XML),
-**Web** (Angular Language Service, CSS Navigation, HTML CSS Support) and **C# / .NET** (C#, XML, EditorConfig; not C# Dev Kit, which needs a sign-in and a Visual Studio license).
-When the project has files a pack is for (`.java`, `pom.xml`, `.html`, `.cs`…), UnIntelliJ offers to install the whole pack; nothing is installed without your click and *Not Now* asks again at the next start.
-*UnIntelliJ: Extension Packs…* (Command Palette) and Settings › Plugins list every pack, with what is installed, and install a pack on demand.
-
 ## Settings
 
 Everything is under **Settings** (`Ctrl+Alt+S`), or `unintellij.*` in VS Code's settings:
@@ -99,24 +197,6 @@ Everything is under **Settings** (`Ctrl+Alt+S`), or `unintellij.*` in VS Code's 
 | `unintellij.searchEverywhere.excludePatterns` | `[]` | Extra globs excluded from Search Everywhere |
 | `unintellij.vcs.updateMethod` | `merge` | Update Project with merge or rebase |
 | `unintellij.vcs.changelists.enabled` | `true` | Changelists in the Commit tool window |
-
-## Islands+
-
-VS Code has no API to change the *shape* of its interface. Islands+ (off by default: UnIntelliJ offers it once, and it can be turned on in Settings › Appearance) adds a stylesheet and a small
-script next to VS Code's `workbench.html`, references them from it, and updates the file checksum in `product.json`
-so that VS Code does not report a corrupt installation. Windows that were already open, however, still compare the
-file with the checksum they read at start, so **VS Code may say once that its installation "appears to be corrupt"**:
-it is not, VS Code only noticed the change, and restarting it completely clears the notice. You get rounded islands on the window frame, rounded popups,
-IntelliJ fonts, and the project / branch / Run widgets in the title bar.
-
-- It needs **write access to VS Code's installation folder**. The Windows *System* installer (in `Program Files`)
-  needs administrator rights: use the *User* installer, or start VS Code once as administrator after enabling it.
-- It is re-applied automatically after VS Code updates (you are asked to reload the window).
-- It switches itself off while UnIntelliJ is disabled (VS Code looks standard again, no restart needed) and is
-  removed from VS Code when UnIntelliJ is uninstalled. Uninstalling also gives back VS Code's own Source Control views,
-  which UnIntelliJ hides to show its Commit tool window.
-- Turning the setting off removes the block and restores the original checksum exactly. While it is applied, safety copies
-  (`*.unintellij-backup`) sit next to the modified files; they are deleted when it is disabled.
 
 ## Language
 
@@ -161,5 +241,7 @@ Releases: push a `v*` tag; the Release workflow builds the `.vsix`, attaches it 
 
 ## License
 
-MIT. IntelliJ icons © JetBrains s.r.o., Apache 2.0 (see `NOTICE`). IntelliJ and JetBrains are trademarks of JetBrains
-s.r.o.; this project is not affiliated with or endorsed by JetBrains.
+MIT. IntelliJ icons © JetBrains s.r.o., Apache 2.0 (see `NOTICE`).
+
+UnIntelliJ is an independent project. It is not affiliated with or endorsed by JetBrains. IntelliJ IDEA is a trademark
+of JetBrains s.r.o.

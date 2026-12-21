@@ -1,7 +1,7 @@
 {
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
-  "description": "Make VS Code look and behave like IntelliJ IDEA (New UI / Islands).",
+  "description": "IntelliJ IDEA's New UI for VS Code: Islands themes, IntelliJ keymaps, Search Everywhere, Commit, Git, Maven and Database tool windows.",
   "version": "0.9.6",
   "publisher": "TomFregonese",
   "license": "MIT",
