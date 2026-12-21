@@ -26,6 +26,12 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "snippets": [
+      {
+        "language": "java",
+        "path": "./snippets/java.json"
+      }
+    ],
     "configuration": [
       {
         "id": "unintellij.appearance",
@@ -320,6 +326,11 @@
       {
         "command": "unintellij.previousMethod",
         "title": "%command.unintellij.previousMethod%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.insertLiveTemplate",
+        "title": "%command.unintellij.insertLiveTemplate%",
         "category": "%command.category%"
       },
       {
@@ -1885,7 +1896,7 @@
       },
       {
         "key": "ctrl+j",
-        "command": "editor.action.showSnippets",
+        "command": "unintellij.insertLiveTemplate",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.InsertLiveTemplate && (editorTextFocus && !editorReadonly)"
       },
       {
@@ -2823,7 +2834,7 @@
       },
       {
         "key": "cmd+j",
-        "command": "editor.action.showSnippets",
+        "command": "unintellij.insertLiveTemplate",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.InsertLiveTemplate && (editorTextFocus && !editorReadonly)"
       },
       {

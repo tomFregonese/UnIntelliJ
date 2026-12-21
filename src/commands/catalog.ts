@@ -31,6 +31,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   // Editing
   { command: 'unintellij.nextMethod', title: 'Next Method' },
   { command: 'unintellij.previousMethod', title: 'Previous Method' },
+  { command: 'unintellij.insertLiveTemplate', title: 'Insert Live Template…' },
   { command: 'unintellij.toggleCase', title: 'Toggle Case' },
   { command: 'unintellij.viewBreakpoints', title: 'View Breakpoints…' },
   { command: 'unintellij.editBreakpoint', title: 'Edit Breakpoint', hidden: true },

@@ -34,6 +34,8 @@ Cocher et dater quand c'est réglé.
 
 - [x] **Raccourcis IntelliJ manquants** : une soixantaine d'actions ajoutées le 2026-12-21 (hiérarchies d'appels et de types, Introduce Constant / Field / Parameter, Change Signature, Override / Implement Methods, dernier endroit modifié, Commit and Push, Services…). Introduce Variable lance directement l'extraction en Java et TypeScript.
 
+- [x] **Live templates Java d'IntelliJ** (`sout`, `psvm`, `iter`, `itm`, `ifn`…) : faits le 2026-12-21, dans la complétion et par Ctrl+J, proposés seulement là où ils ont un sens, avec la liste la plus proche et le type de ses éléments. Les types viennent du texte du fichier, pas du serveur Java : un `var` ou un champ hérité n'est pas deviné.
+
 ## Lot 5 — Search Everywhere et popups
 
 - [ ] **Rendu non vérifié** : les onglets sont affichés dans le titre du popup (`[All]   Classes   Files…`) faute d'API d'onglets ; vérifier que c'est lisible et que l'ordre des résultats est bien le nôtre (propriété `sortByLabel` non documentée).

@@ -12,6 +12,7 @@
 !CHANGELOG.md
 !LICENSE
 !themes/*.json
+!snippets/*.json
 !icons/files/*.svg
 !icons/file-icon-theme.json
 !icons/product-icon-theme.json
