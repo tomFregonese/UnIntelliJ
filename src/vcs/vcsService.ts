@@ -449,6 +449,13 @@ export class VcsService implements vscode.Disposable {
     await this.requireRepository().add([...paths]);
   }
 
+  /** Messages of the user's latest commits, newest first, each one once. */
+  async recentMessages(): Promise<string[]> {
+    const email = (await this.git(['config', 'user.email'], false).catch(() => '')).trim();
+    const log = await this.git(['log', '--no-merges', '-n100', ...(email ? ['--fixed-strings', `--author=<${email}>`] : []), '--format=%B%x1e'], false).catch(() => '');
+    return [...new Set(log.split('\x1e').map((m) => m.trim()).filter(Boolean))];
+  }
+
   async lastCommitMessage(): Promise<string> {
     try {
       return (await this.requireRepository().getCommit('HEAD')).message;

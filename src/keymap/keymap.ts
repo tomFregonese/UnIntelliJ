@@ -207,6 +207,7 @@ export const KEYMAP: readonly KeymapAction[] = [
 
   // Version control
   { id: 'CheckinProject', name: 'Commit…', category: 'Version Control', windows: 'ctrl+k', macos: 'cmd+k', command: 'unintellij.commit' },
+  { id: 'Vcs.ShowMessageHistory', name: 'Commit Message History', category: 'Version Control', windows: 'ctrl+m', macos: 'ctrl+m', command: 'unintellij.commit.messageHistory', when: inView('commit') },
   // The first press opens the Commit tool window, the second one commits, like IntelliJ.
   { id: 'Git.Commit.And.Push.Executor', name: 'Commit and Push…', category: 'Version Control', windows: 'ctrl+alt+k', macos: 'cmd+alt+k', command: 'unintellij.commit', variants: [{ command: 'unintellij.commit.commitAndPush', when: `${sideBarShows('workbench.view.scm')} || ${inView('commit')}` }] },
   { id: 'Vcs.Push', name: 'Push…', category: 'Version Control', windows: 'ctrl+shift+k', macos: 'cmd+shift+k', command: 'unintellij.push' },

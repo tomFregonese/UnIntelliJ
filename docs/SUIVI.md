@@ -70,6 +70,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Fichiers renommés** : à vérifier qu'un renommage se committe bien en un seul « rename » (on stage le nouveau chemin ; l'ancien doit suivre).
 - [x] **Vue Source Control native** : masquée — la Commit tool window est dans le conteneur Source Control, les vues natives sont cachées dès que Commit s'affiche (Alt+0 ou clic). Commande « Show VS Code's Source Control Views Again » pour revenir en arrière.
 - [ ] **Widget de branche dans la barre d'état** (en bas) en plus de celui de VS Code ; avec Islands+, le placer en haut comme dans IntelliJ.
+- [x] **Commit Message History** (Ctrl+M dans Commit, ou l'horloge à droite d'Amend) : reprend un de tes messages précédents — fait le 2026-12-21.
 - [ ] **Push** = popup de confirmation (liste des commits + Push / Force Push) plutôt qu'un vrai dialogue ; suppression de branche distante via la commande native de VS Code.
 
 ## Lot 9 — Git log, diff, conflits

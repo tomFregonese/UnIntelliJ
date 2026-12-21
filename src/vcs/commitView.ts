@@ -46,6 +46,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       vscode.commands.registerCommand('unintellij.commit.rollback', (ctx: RowContext) => this.forPaths(ctx, (p) => this.rollback(p))),
       vscode.commands.registerCommand('unintellij.commit.addToVcs', (ctx: RowContext) => this.forPaths(ctx, (p) => this.vcs.addToVcs(p))),
       vscode.commands.registerCommand('unintellij.commit.moveToChangelist', (ctx: RowContext) => this.forPaths(ctx, (p) => this.moveToChangelist(p))),
+      vscode.commands.registerCommand('unintellij.commit.messageHistory', () => this.pickMessage()),
       vscode.commands.registerCommand('unintellij.commit.commitAndPush', () => this.post({ type: 'commitAndPush' })),
       vscode.commands.registerCommand('unintellij.commit.newChangelist', () => this.newChangelist()),
       vscode.commands.registerCommand('unintellij.commit.setActiveChangelist', (ctx: RowContext) => ctx.changelistId && this.vcs.setActiveChangelist(ctx.changelistId)),
@@ -124,6 +125,24 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     void this.view?.webview.postMessage(message);
   }
 
+  /** IntelliJ's Commit Message History: a previous message replaces the one in the box. */
+  private async pickMessage(): Promise<void> {
+    const items = (await this.vcs.recentMessages()).map((message) => {
+      const [subject, ...body] = message.split('\n');
+      return { label: subject, detail: body.filter((line) => line.trim()).join(' ') || undefined, message };
+    });
+    if (items.length === 0) {
+      void vscode.window.showInformationMessage(t('No commit of yours in this branch yet.'));
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(items, { title: t('Commit Message History'), matchOnDetail: true });
+    if (picked) {
+      this.post({ type: 'setMessage', message: picked.message });
+    }
+    await vscode.commands.executeCommand(`${COMMIT_VIEW}.focus`);
+    this.post({ type: 'focusMessage' });
+  }
+
   private postState(): void {
     this.post({ type: 'state', state: this.state() });
   }
@@ -137,6 +156,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
             this.post({ type: 'focusMessage' });
             this.pendingFocus = false;
           }
+          break;
+        case 'messageHistory':
+          await this.pickMessage();
           break;
         case 'refresh':
           await this.vcs.repository?.status();

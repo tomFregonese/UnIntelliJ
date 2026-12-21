@@ -770,6 +770,11 @@
         "icon": "$(debug-alt)"
       },
       {
+        "command": "unintellij.commit.messageHistory",
+        "title": "%command.unintellij.commit.messageHistory%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.commit.commitAndPush",
         "title": "%command.unintellij.commit.commitAndPush%",
         "category": "%command.category%"
@@ -1101,6 +1106,10 @@
         },
         {
           "command": "unintellij.eclipse.debug",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.commit.messageHistory",
           "when": "false"
         },
         {
@@ -2329,6 +2338,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.CheckinProject"
       },
       {
+        "key": "ctrl+m",
+        "command": "unintellij.commit.messageHistory",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Vcs.ShowMessageHistory && (unintellij.focusedView == 'unintellij.commit')"
+      },
+      {
         "key": "ctrl+alt+k",
         "command": "unintellij.commit",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Git.Commit.And.Push.Executor"
@@ -3265,6 +3279,11 @@
         "key": "cmd+k",
         "command": "unintellij.commit",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.CheckinProject"
+      },
+      {
+        "key": "ctrl+m",
+        "command": "unintellij.commit.messageHistory",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.Vcs.ShowMessageHistory && (unintellij.focusedView == 'unintellij.commit')"
       },
       {
         "key": "cmd+alt+k",

@@ -345,19 +345,24 @@ function render(): void {
     'div',
     { className: 'commit' },
     h(
-      'label',
-      { className: 'amend' },
-      h('input', {
-        type: 'checkbox',
-        checked: amend,
-        onChange: (e: Event) => {
-          amend = (e.target as HTMLInputElement).checked;
-          persist();
-          vscode.postMessage({ type: 'amend', enabled: amend, message });
-          render();
-        },
-      }),
-      t(' Amend'),
+      'div',
+      { className: 'amend-row' },
+      h(
+        'label',
+        { className: 'amend' },
+        h('input', {
+          type: 'checkbox',
+          checked: amend,
+          onChange: (e: Event) => {
+            amend = (e.target as HTMLInputElement).checked;
+            persist();
+            vscode.postMessage({ type: 'amend', enabled: amend, message });
+            render();
+          },
+        }),
+        t(' Amend'),
+      ),
+      h('button', { className: 'tool', title: t('Commit Message History (Ctrl+M)'), onClick: () => vscode.postMessage({ type: 'messageHistory' }) }, icon('history')),
     ),
     amend &&
       amendTargets.length > 1 &&

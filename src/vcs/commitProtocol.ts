@@ -50,6 +50,7 @@ export type FromCommitView =
   | { type: 'ready' }
   /** `amendTarget`: the commit to amend, HEAD when absent. */
   | { type: 'commit'; paths: string[]; message: string; amend: boolean; amendTarget?: string; push: boolean }
+  | { type: 'messageHistory' }
   | { type: 'amend'; enabled: boolean; message: string }
   | { type: 'diff'; path: string }
   /** Single click / arrow keys: diff in the editor, focus stays in the Commit tool window. */

@@ -163,6 +163,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Action | Windows | macOS | ID |
 |---|---|---|---|
 | Commit… | `Ctrl+K` | `⌘K` | `CheckinProject` |
+| Commit Message History | `Ctrl+M` | `⌃M` | `Vcs.ShowMessageHistory` |
 | Commit and Push… | `Ctrl+Alt+K` | `⌘⌥K` | `Git.Commit.And.Push.Executor` |
 | Push… | `Ctrl+Shift+K` | `⌘⇧K` | `Vcs.Push` |
 | Update Project… | `Ctrl+T` | `⌘T` | `Vcs.UpdateProject` |
