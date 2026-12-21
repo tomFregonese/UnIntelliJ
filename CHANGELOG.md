@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.8
+
+- Project view: a click on a file, or opening a folder, could be ignored while the tree was being read again (after a file was created or deleted).
+
 ## 0.9.7
 
 - Project view: the first click on a file or a folder did nothing when the keyboard was elsewhere (in an editor, the terminal…).
