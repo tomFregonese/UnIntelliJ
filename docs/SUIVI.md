@@ -36,6 +36,8 @@ Cocher et dater quand c'est réglé.
 
 - [x] **Live templates Java d'IntelliJ** (`sout`, `psvm`, `iter`, `itm`, `ifn`…) : faits le 2026-12-21, dans la complétion et par Ctrl+J, proposés seulement là où ils ont un sens, avec la liste la plus proche et le type de ses éléments. Les types viennent du texte du fichier, pas du serveur Java : un `var` ou un champ hérité n'est pas deviné.
 
+- [x] **Complétion postfix** (`users.for`, `value.nn`, `call().var`, `expr.return`…) en Java, TypeScript et JavaScript : faite le 2026-12-21. Celles que l'extension Java propose déjà sous le même nom restent les siennes.
+
 ## Lot 5 — Search Everywhere et popups
 
 - [ ] **Rendu non vérifié** : les onglets sont affichés dans le titre du popup (`[All]   Classes   Files…`) faute d'API d'onglets ; vérifier que c'est lisible et que l'ordre des résultats est bien le nôtre (propriété `sortByLabel` non documentée).

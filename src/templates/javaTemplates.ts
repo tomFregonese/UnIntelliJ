@@ -24,11 +24,11 @@ export function indexName(scope: JavaScope): string {
   return [...'ijklmn'].find((name) => !used.has(name)) ?? 'i';
 }
 
-const isArray = (v: JavaVariable) => v.type.endsWith('[]');
+export const isArray = (v: JavaVariable) => v.type.endsWith('[]');
 const isGeneric = (pattern: RegExp) => (v: JavaVariable) => pattern.test(v.type.replace(/<.*$/s, '').replace(/^.*\./, ''));
 const isList = isGeneric(/List$|^Vector$/);
-const isCollection = isGeneric(/(List|Set|Collection|Queue|Deque|Vector)$/);
-const isIterable = (v: JavaVariable) => isArray(v) || isCollection(v) || isGeneric(/Iterable$/)(v);
+export const isCollection = isGeneric(/(List|Set|Collection|Queue|Deque|Vector)$/);
+export const isIterable = (v: JavaVariable) => isArray(v) || isCollection(v) || isGeneric(/Iterable$/)(v);
 const isMap = isGeneric(/Map$/);
 const isObject = (v: JavaVariable) => !PRIMITIVES.has(v.type);
 
@@ -51,7 +51,7 @@ export function typeArguments(type: string): string[] {
   return result.map((t) => t.trim().replace(/^\? extends /, '').replace(/^\?.*$/, 'Object'));
 }
 
-function elementType(v: JavaVariable | undefined): string | undefined {
+export function elementType(v: JavaVariable | undefined): string | undefined {
   return v && (isArray(v) ? v.type.slice(0, -2) : (typeArguments(v.type)[0] ?? 'Object'));
 }
 

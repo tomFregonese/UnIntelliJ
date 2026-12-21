@@ -12,6 +12,39 @@ class Demo {
 }
 `;
 
+suite('Postfix completion', () => {
+  teardown(async () => {
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+  });
+
+  async function apply(language: string, content: string, name: string, eol = '\n'): Promise<string> {
+    const caret = content.indexOf('|');
+    const document = await vscode.workspace.openTextDocument({ language, content: content.replace('|', '').replace(/\n/g, eol) });
+    const editor = await vscode.window.showTextDocument(document);
+    const lines = content.slice(0, caret).split('\n');
+    const position = new vscode.Position(lines.length - 1, lines.at(-1)!.length);
+    editor.selection = new vscode.Selection(position, position);
+    const list = await vscode.commands.executeCommand<vscode.CompletionList>('vscode.executeCompletionItemProvider', document.uri, position, '.');
+    const item = list.items.find((i) => typeof i.label === 'object' && i.label.label === name && i.kind === vscode.CompletionItemKind.Snippet);
+    assert.ok(item, `${name} is offered`);
+    // Same edits as when the item is accepted: the expression goes, the snippet takes the place of the word.
+    await editor.edit((edit) => item.additionalTextEdits!.forEach((e) => edit.replace(e.range, e.newText)));
+    await editor.insertSnippet(item.insertText as vscode.SnippetString, editor.document.getWordRangeAtPosition(editor.selection.active) ?? editor.selection);
+    return document.getText().replace(/\r\n/g, '\n');
+  }
+
+  test('wraps the expression in Java, with its import', async () => {
+    const text = await apply('java', 'package a;\n\nclass A {\n    void m(String name) {\n        int x = 1;\n        name.reqnonnull|\n    }\n}\n', 'reqnonnull', '\r\n');
+    assert.match(text, /package a;\n\nimport java\.util\.Objects;\n/);
+    assert.match(text, /\n {8}Objects\.requireNonNull\(name\)\n/);
+  });
+
+  test('declares a constant in TypeScript, from an expression on two lines', async () => {
+    const text = await apply('typescript', 'function f() {\n    load(\n        1).const|\n}\n', 'const');
+    assert.strictEqual(text, 'function f() {\n    const value = load(\n        1);\n}\n');
+  });
+});
+
 suite('Java live templates', () => {
   teardown(async () => {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
