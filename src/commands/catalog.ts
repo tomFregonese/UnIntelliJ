@@ -131,6 +131,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   // Git tool window (log)
   { command: 'unintellij.git.showLog', title: 'Show Git Log' },
   { command: 'unintellij.git.showFileHistory', title: 'Show History for Current File' },
+  { command: 'unintellij.git.showSelectionHistory', title: 'Show History for Selection' },
   { command: 'unintellij.git.resolveConflicts', title: 'Resolve Conflicts…' },
   { command: 'unintellij.git.continueOperation', title: 'Continue Merge, Rebase, Cherry-pick or Revert' },
   { command: 'unintellij.git.skipOperation', title: 'Skip Commit in Rebase, Cherry-pick or Revert' },

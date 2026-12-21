@@ -354,6 +354,7 @@ export class Branches implements vscode.Disposable {
       separator(''),
       file && { label: t('$(discard) Rollback File…'), run: () => vscode.commands.executeCommand('unintellij.commit.rollback', { webviewSection: 'file', paths: [file.fsPath], preventDefaultContextMenuItems: true }) },
       file && { label: t('$(history) Show History'), run: () => vscode.commands.executeCommand('unintellij.git.showFileHistory', file) },
+      file && !vscode.window.activeTextEditor?.selection.isEmpty && { label: t('$(history) Show History for Selection'), run: () => vscode.commands.executeCommand('unintellij.git.showSelectionHistory') },
       file && { label: t('$(account) Annotate with Git Blame'), run: () => this.toggleBlame() },
       separator(''),
       { label: withShortcut('$(git-branch) Branches…', 'unintellij.branches'), run: () => this.showBranches() },

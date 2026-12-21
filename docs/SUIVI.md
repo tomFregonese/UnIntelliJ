@@ -74,6 +74,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Log limité à 500 commits par page** (bouton « Load more ») ; sur un très gros dépôt, vérifier la fluidité.
 - [ ] **Diff et merge = éditeurs natifs de VS Code** aux couleurs IntelliJ (pas une réimplémentation du diff IntelliJ) ; F7 / Shift+F7 pour naviguer entre les différences.
 - [ ] **Conflits** : « Yours/Theirs » suivent Git (`--ours/--theirs`) ; pendant un rebase le sens est inversé, c'est rappelé dans le dialogue.
+- [x] **Show History for Selection** : clic droit sur une sélection, le log montre les commits qui ont touché ces lignes — fait le 2026-12-21.
 - [ ] **Annotate (blame)** = décoration native de VS Code activée depuis VCS Operations (pas la colonne de gouttière d'IntelliJ).
 
 ## Lot 10 — Islands+

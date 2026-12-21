@@ -104,7 +104,8 @@ function setFilter(patch: Partial<LogFilters>): void {
   if (!filters) {
     return;
   }
-  filters = { ...filters, ...patch };
+  // The lines of a selection are those of the branch they were taken in.
+  filters = { ...filters, ...(patch.branch !== undefined && { lines: undefined }), ...patch };
   vscode.postMessage({ type: 'filter', filters });
 }
 
@@ -277,7 +278,7 @@ function renderToolbar(): HTMLElement {
     dropdown(t('User'), f.author, [['all', t('All')], ...authors.map((a): [string, string] => [a, a])], (v) => setFilter({ author: v })),
     dropdown(t('Date'), f.since, [['all', t('All')], ['1', t('Last 24 hours')], ['7', t('Last 7 days')], ['30', t('Last 30 days')]], (v) => setFilter({ since: v })),
     f.branch !== 'all' && f.branch !== 'HEAD' && h('span', { className: 'path-filter', title: t('Showing the commits of this branch') }, `${t('Branch')}: ${f.branch}`, h('button', { className: 'tool', title: t('Clear'), onClick: () => setFilter({ branch: 'all' }) }, h('span', { className: 'icon icon-close' }))),
-    f.path && h('span', { className: 'path-filter', title: t('Showing history of this path') }, `Path: ${f.path}`, h('button', { className: 'tool', title: t('Clear'), onClick: () => setFilter({ path: '' }) }, h('span', { className: 'icon icon-close' }))),
+    f.path && h('span', { className: 'path-filter', title: t('Showing history of this path') }, `Path: ${f.path}${f.lines ? `:${f.lines.start}-${f.lines.end}` : ''}`, h('button', { className: 'tool', title: t('Clear'), onClick: () => setFilter({ path: '', lines: undefined }) }, h('span', { className: 'icon icon-close' }))),
     h('button', { className: 'tool', title: t('Refresh'), onClick: () => vscode.postMessage({ type: 'refresh' }) }, h('span', { className: 'icon icon-refresh' })),
   );
 }

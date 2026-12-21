@@ -815,6 +815,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.showSelectionHistory",
+        "title": "%command.unintellij.git.showSelectionHistory%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.resolveConflicts",
         "title": "%command.unintellij.git.resolveConflicts%",
         "category": "%command.category%"
@@ -1377,6 +1382,13 @@
         {
           "command": "unintellij.change.copyOriginal",
           "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "unintellij.git.showSelectionHistory",
+          "when": "editorHasSelection && resourceScheme == file && gitOpenRepositoryCount != 0",
+          "group": "4_unintellij@1"
         }
       ],
       "editor/title": [

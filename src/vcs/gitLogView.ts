@@ -5,7 +5,7 @@ import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
 import { validateBranchName } from './branchesLogic';
-import { ChangedFile, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
+import { ChangedFile, committedLines, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
 import { VcsService } from './vcsService';
 import { fileIconPath } from '../search/fileIcons';
 
@@ -52,6 +52,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
         }
       }),
       vscode.commands.registerCommand('unintellij.git.showFileHistory', (uri?: vscode.Uri) => this.showFileHistory(uri)),
+      vscode.commands.registerCommand('unintellij.git.showSelectionHistory', () => this.showSelectionHistory()),
       vscode.commands.registerCommand('unintellij.git.showLog', () => this.show({ ...DEFAULT_FILTERS })),
       vscode.commands.registerCommand('unintellij.git.copyRevision', (ctx: CommitContext) => vscode.env.clipboard.writeText(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.checkoutRevision', (ctx: CommitContext) => this.run(`Checking out ${short(ctx.hash)}`, ['checkout', ctx.hash])),
@@ -88,6 +89,31 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       return;
     }
     await this.show({ ...DEFAULT_FILTERS, branch: 'HEAD', path: path.relative(root, target.fsPath).split(path.sep).join('/') });
+  }
+
+  /** IntelliJ's Show History for Selection: the commits that changed the selected lines. */
+  private async showSelectionHistory(): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    const root = this.vcs.repository?.rootUri.fsPath;
+    if (!editor || editor.document.uri.scheme !== 'file' || !root) {
+      return;
+    }
+    const { start, end } = editor.selection;
+    const last = end.character === 0 && end.line > start.line ? end.line : end.line + 1;
+    const file = path.relative(root, editor.document.uri.fsPath).split(path.sep).join('/');
+    // The history is about committed lines: find them again under the local changes.
+    await editor.document.save();
+    try {
+      const tracked = (await this.vcs.git(['ls-tree', 'HEAD', '--', file], false)).trim();
+      const lines = tracked && committedLines(await this.vcs.git(['diff', '--no-ext-diff', '--unified=0', 'HEAD', '--', file], false), start.line + 1, last);
+      if (!lines) {
+        void vscode.window.showInformationMessage(t('These lines are not committed yet.'));
+        return;
+      }
+      await this.show({ ...DEFAULT_FILTERS, path: file, lines });
+    } catch (error) {
+      void showGitError(error, this.log);
+    }
   }
 
   private scheduleRefresh(): void {
