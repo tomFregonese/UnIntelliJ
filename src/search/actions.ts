@@ -56,11 +56,7 @@ export function collectActions(): ActionEntry[] {
 
   // IntelliJ actions first, with their IntelliJ names and shortcuts.
   for (const action of KEYMAP) {
-    const id = `${action.command}|${JSON.stringify(action.args)}`;
-    if (seen.has(id)) {
-      continue;
-    }
-    seen.add(id);
+    seen.add(`${action.command}|${JSON.stringify(action.args)}`);
     const key = actionKey(action.id, action[os]);
     entries.push({
       label: t(action.name),

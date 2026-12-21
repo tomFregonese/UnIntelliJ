@@ -100,6 +100,25 @@ describe('buildKeybindings', () => {
   });
 });
 
+describe('shortcuts shared by several contexts', () => {
+  const last = (key: string) => buildKeymapBindings().filter((b) => b.key === key && b.when.includes("'windows'"));
+
+  it('commits and pushes only from the Commit tool window, and opens it otherwise', () => {
+    expect(last('ctrl+alt+k').map((b) => b.command)).toEqual(['unintellij.commit', 'unintellij.commit.commitAndPush']);
+    expect(last('ctrl+alt+k')[1].when).toContain("unintellij.focusedView == 'unintellij.commit'");
+  });
+
+  it('edits the breakpoint from the editor, and lists them elsewhere', () => {
+    expect(last('ctrl+shift+f8').map((b) => b.command)).toEqual(['unintellij.viewBreakpoints', 'unintellij.editBreakpoint']);
+  });
+
+  it('moves between results only while their list is shown', () => {
+    for (const binding of [...last('ctrl+alt+down'), ...last('ctrl+alt+up')]) {
+      expect(binding.when).toMatch(/activeViewlet ==/);
+    }
+  });
+});
+
 describe('formatKey', () => {
   it('formats Windows shortcuts like IntelliJ', () => {
     expect(formatKey('ctrl+shift+n', 'windows')).toBe('Ctrl+Shift+N');

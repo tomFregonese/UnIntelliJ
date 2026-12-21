@@ -46,6 +46,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       vscode.commands.registerCommand('unintellij.commit.rollback', (ctx: RowContext) => this.forPaths(ctx, (p) => this.rollback(p))),
       vscode.commands.registerCommand('unintellij.commit.addToVcs', (ctx: RowContext) => this.forPaths(ctx, (p) => this.vcs.addToVcs(p))),
       vscode.commands.registerCommand('unintellij.commit.moveToChangelist', (ctx: RowContext) => this.forPaths(ctx, (p) => this.moveToChangelist(p))),
+      vscode.commands.registerCommand('unintellij.commit.commitAndPush', () => this.post({ type: 'commitAndPush' })),
       vscode.commands.registerCommand('unintellij.commit.newChangelist', () => this.newChangelist()),
       vscode.commands.registerCommand('unintellij.commit.setActiveChangelist', (ctx: RowContext) => ctx.changelistId && this.vcs.setActiveChangelist(ctx.changelistId)),
       vscode.commands.registerCommand('unintellij.commit.renameChangelist', (ctx: RowContext) => this.renameChangelist(ctx.changelistId)),

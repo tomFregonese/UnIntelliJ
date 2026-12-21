@@ -469,6 +469,9 @@ window.addEventListener('message', (event: MessageEvent<ToCommitView>) => {
       busy = data.busy;
       render();
       break;
+    case 'commitAndPush':
+      commit(true);
+      break;
     case 'focusMessage':
       document.getElementById('message')?.focus();
       break;

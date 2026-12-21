@@ -66,6 +66,8 @@ export type ToCommitView =
   | { type: 'amendTargets'; targets: AmendTarget[] }
   | { type: 'committed' }
   | { type: 'focusMessage' }
+  /** Same as the Commit and Push button. */
+  | { type: 'commitAndPush' }
   | { type: 'busy'; busy: boolean };
 
 /** Context attached to rows for VS Code's native webview context menu (data-vscode-context). */

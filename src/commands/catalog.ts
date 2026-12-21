@@ -32,6 +32,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.nextMethod', title: 'Next Method' },
   { command: 'unintellij.previousMethod', title: 'Previous Method' },
   { command: 'unintellij.toggleCase', title: 'Toggle Case' },
+  { command: 'unintellij.viewBreakpoints', title: 'View Breakpoints…' },
+  { command: 'unintellij.editBreakpoint', title: 'Edit Breakpoint', hidden: true },
   // Settings
   { command: 'unintellij.showSettings', title: 'Settings…' },
   { command: 'unintellij.showKeymapSettings', title: 'Settings: Keymap' },
@@ -119,6 +121,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   // Structure tool window
   // npm tool window
   // Commit tool window (context menu)
+  { command: 'unintellij.commit.commitAndPush', title: 'Commit and Push…', hidden: true },
   { command: 'unintellij.commit.showDiff', title: 'Show Diff', hidden: true },
   { command: 'unintellij.commit.jumpToSource', title: 'Jump to Source', hidden: true },
   { command: 'unintellij.commit.rollback', title: 'Rollback…', hidden: true },
