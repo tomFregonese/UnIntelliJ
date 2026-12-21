@@ -112,6 +112,21 @@ suite('Version control', function () {
     await eventually('no more changes', () => state().lists.every((l) => l.files.length === 0));
   });
 
+  test('Jump to Source opens an image with its viewer, a text file in the editor', async () => {
+    const activeInput = () => vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    writeFileSync(file('pixel.png'), Buffer.from(pixel, 'base64'));
+    try {
+      await vscode.commands.executeCommand('unintellij.commit.jumpToSource', { paths: [file('pixel.png')] });
+      await eventually('the image viewer', () => activeInput() instanceof vscode.TabInputCustom);
+      await vscode.commands.executeCommand('unintellij.commit.jumpToSource', { paths: [file('a.txt')] });
+      await eventually('the text editor', () => same(vscode.window.activeTextEditor?.document.uri.fsPath, file('a.txt')));
+    } finally {
+      rmSync(file('pixel.png'));
+      await api.vcs.service.repository!.status();
+    }
+  });
+
   test('Git log: commits with graph, path filter and details', async () => {
     const log = await api.vcs.gitLog.load({ text: '', branch: 'all', author: 'all', since: 'all', path: '' }, 50);
     assert.strictEqual(log.type, 'log');

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import * as vscode from 'vscode';
+import { openFile } from '../editor/openFile';
 import { getSetting } from '../config/settings';
 import type { ProjectIndex } from '../indexing/projectIndex';
 import { ActionEntry, collectActions } from './actions';
@@ -56,7 +57,7 @@ const OPEN_TO_SIDE: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('
 /** Opens `uri`, optionally at a position, in the active or side editor group. */
 export async function openLocation(uri: vscode.Uri, toSide: boolean, position?: vscode.Position, length = 0): Promise<void> {
   const selection = position ? new vscode.Range(position, position.translate(0, length)) : undefined;
-  await vscode.window.showTextDocument(uri, { viewColumn: toSide ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active, selection, preview: false });
+  await openFile(uri, { viewColumn: toSide ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active, selection, preview: false });
 }
 
 export function renderTabs(active: TabId, includeNonProject: boolean): string {

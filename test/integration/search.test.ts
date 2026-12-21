@@ -62,6 +62,14 @@ suite('Search Everywhere', () => {
     assert.match(results[0], /^Soft-Wraps: (ON|OFF)$/);
   });
 
+  test('Files: name:line opens the file on that line', async () => {
+    const item = (await api.search('files', 'user.service.ts:9')).find((r) => r.label === 'user.service.ts') as unknown as { open(toSide: boolean): Promise<void> };
+    await item.open(false);
+    const editor = vscode.window.activeTextEditor;
+    assert.ok(editor?.document.uri.path.endsWith('/user.service.ts'));
+    assert.strictEqual(editor?.selection.active.line, 8);
+  });
+
   test('Text: finds occurrences with their location', async () => {
     const results = await api.search('text', 'findUser(');
     const descriptions = results.map((r) => r.description ?? '');
