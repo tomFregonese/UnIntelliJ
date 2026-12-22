@@ -573,6 +573,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.database.queryHistory",
+        "title": "%command.unintellij.database.queryHistory%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.database.cancel",
         "title": "%command.unintellij.database.cancel%",
         "category": "%command.category%"
@@ -1743,6 +1748,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Console.Jdbc.Execute && (editorTextFocus && editorLangId == 'sql')"
       },
       {
+        "key": "ctrl+alt+e",
+        "command": "unintellij.database.queryHistory",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Console.History.Browse && (editorTextFocus && editorLangId == 'sql' && !findWidgetVisible)"
+      },
+      {
         "key": "alt+insert",
         "command": "unintellij.project.newFile",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.NewElement && (unintellij.project.focused && !inputFocus)"
@@ -2422,6 +2432,11 @@
         "key": "cmd+enter",
         "command": "unintellij.database.execute",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.Console.Jdbc.Execute && (editorTextFocus && editorLangId == 'sql')"
+      },
+      {
+        "key": "cmd+alt+e",
+        "command": "unintellij.database.queryHistory",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.Console.History.Browse && (editorTextFocus && editorLangId == 'sql' && !findWidgetVisible)"
       },
       {
         "key": "cmd+n",

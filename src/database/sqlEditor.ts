@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { Connections, DataSourceStore } from './connections';
+import { QueryHistory } from './queryHistory';
 import { COLOR_VALUES, DataSource, describeSource, inDatabase, sessionKey, shownDatabases, visibleSchemas } from './dataSourceLogic';
 import { dialectOf } from './dialect';
 import { ResultsView } from './resultsView';
@@ -41,6 +42,7 @@ export class SqlEditor implements vscode.Disposable {
     private readonly store: DataSourceStore,
     private readonly connections: Connections,
     private readonly results: ResultsView,
+    private readonly history: QueryHistory,
   ) {
     this.transaction = vscode.window.createStatusBarItem('unintellij.database.transaction', vscode.StatusBarAlignment.Right, 999);
     this.transaction.name = t('Transaction Mode');
@@ -71,6 +73,7 @@ export class SqlEditor implements vscode.Disposable {
       vscode.commands.registerCommand('unintellij.database.cancel', () => this.cancel()),
       vscode.commands.registerCommand('unintellij.database.toggleAutoCommit', () => this.toggleAutoCommit()),
       vscode.commands.registerCommand('unintellij.database.commit', () => this.endTransaction('COMMIT')),
+      vscode.commands.registerCommand('unintellij.database.queryHistory', () => this.browseHistory()),
       vscode.commands.registerCommand('unintellij.database.rollback', () => this.endTransaction('ROLLBACK')),
     );
     vscode.workspace.textDocuments.forEach((d) => this.scheduleGutter(d, 0));
@@ -291,6 +294,14 @@ export class SqlEditor implements vscode.Disposable {
     const start = document.positionAt(startOffset);
     const range = Number.isFinite(position) && position > 0 ? document.getWordRangeAtPosition(start) ?? new vscode.Range(start, start.translate(0, 1)) : new vscode.Range(document.positionAt(statement.start), document.positionAt(statement.end));
     this.diagnostics.set(document.uri, [new vscode.Diagnostic(range, message, vscode.DiagnosticSeverity.Error)]);
+  }
+
+  private async browseHistory(): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    const target = editor && isSql(editor.document) ? await this.target(editor.document) : undefined;
+    if (editor && target) {
+      this.history.browse(editor, target.source);
+    }
   }
 
   private async cancel(): Promise<void> {

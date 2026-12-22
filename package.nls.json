@@ -58,6 +58,7 @@
   "command.unintellij.database.selectSource": "Choose Data Source and Schema…",
   "command.unintellij.database.execute": "Execute Statement",
   "command.unintellij.database.executeFile": "Execute File",
+  "command.unintellij.database.queryHistory": "Browse Query History",
   "command.unintellij.database.cancel": "Cancel Running Statement",
   "command.unintellij.database.toggleAutoCommit": "Toggle Auto-Commit",
   "command.unintellij.database.commit": "Commit Transaction",

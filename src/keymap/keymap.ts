@@ -89,6 +89,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'SmartTypeCompletion', name: 'Type-Matching Completion', category: 'Editing', windows: 'ctrl+shift+space', macos: 'ctrl+shift+space', command: 'editor.action.triggerSuggest', when: EDITOR_WRITABLE },
   { id: 'Generate', name: 'Generate…', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'editor.action.sourceAction', when: EDITOR_WRITABLE },
   { id: 'Console.Jdbc.Execute', name: 'Execute (SQL)', category: 'Database', windows: 'ctrl+enter', macos: 'cmd+enter', command: 'unintellij.database.execute', when: "editorTextFocus && editorLangId == 'sql'" },
+  { id: 'Console.History.Browse', name: 'Browse Query History', category: 'Database', windows: 'ctrl+alt+e', macos: 'cmd+alt+e', command: 'unintellij.database.queryHistory', when: "editorTextFocus && editorLangId == 'sql' && !findWidgetVisible" },
   { id: 'NewElement', name: 'New… (Project View)', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'unintellij.project.newFile', when: "unintellij.project.focused && !inputFocus" },
   { id: '$Cut', name: 'Cut (Project View)', category: 'Editing', windows: 'ctrl+x', macos: 'cmd+x', command: 'unintellij.project.cut', when: "unintellij.project.focused && !inputFocus" },
   { id: '$Copy', name: 'Copy (Project View)', category: 'Editing', windows: 'ctrl+c', macos: 'cmd+c', command: 'unintellij.project.copy', when: "unintellij.project.focused && !inputFocus" },

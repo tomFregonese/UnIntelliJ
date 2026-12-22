@@ -157,6 +157,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Action | Windows | macOS | ID |
 |---|---|---|---|
 | Execute (SQL) | `Ctrl+Enter` | `⌘↩` | `Console.Jdbc.Execute` |
+| Browse Query History | `Ctrl+Alt+E` | `⌘⌥E` | `Console.History.Browse` |
 
 ## Tabs and Windows
 

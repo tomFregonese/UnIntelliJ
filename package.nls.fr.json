@@ -58,6 +58,7 @@
   "command.unintellij.database.selectSource": "Choisir la source de données et le schéma…",
   "command.unintellij.database.execute": "Exécuter l'instruction",
   "command.unintellij.database.executeFile": "Exécuter le fichier",
+  "command.unintellij.database.queryHistory": "Historique des requêtes",
   "command.unintellij.database.cancel": "Annuler l'instruction en cours",
   "command.unintellij.database.toggleAutoCommit": "Basculer l'auto-commit",
   "command.unintellij.database.commit": "Valider la transaction (commit)",

@@ -140,6 +140,7 @@ Cocher et dater quand c'est réglé.
   - choisir par cases à cocher les bases affichées (pas forcément toutes) ;
   - pour chaque base, choisir les schémas affichés par clic droit (« N of M », sélection par cases à cocher, comme IntelliJ) ;
   - le sélecteur des fichiers `.sql` suit ce choix.
+- [x] **Historique des requêtes** (Ctrl+Alt+E / ⌥⌘E dans un fichier `.sql`) : les 100 dernières instructions lancées sur la source, Entrée pour en remettre une au curseur ; gardé dans l'état local de VS Code, sans les instructions qui contiennent un mot de passe — fait le 2026-12-22.
 - [x] **4. Maven** : tool window Maven comme IntelliJ :
   - Lifecycle (clean, validate, compile, test, package, verify, install…) ;
   - Plugins et Dependencies ;
