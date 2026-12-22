@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { H2 } from '../../src/database/dialect';
+import { H2, h2QueryFor } from '../../src/database/dialect';
 import { compareVersions } from '../../src/database/h2DriverLogic';
 import { JdbcBridge, JdbcSession } from '../../src/database/jdbcBridge';
 import { jdbcParameters } from '../../src/database/sqlLogic';
@@ -17,6 +17,8 @@ const classes = path.join(__dirname, '..', '..', 'dist', 'jdbc');
 const maven = path.join(os.homedir(), '.m2', 'repository', 'com', 'h2database', 'h2');
 const versions = existsSync(maven) ? readdirSync(maven).sort((a, b) => compareVersions(b, a)) : [];
 const jar = versions.map((v) => path.join(maven, v, `h2-${v}.jar`)).find((j) => existsSync(j) && !j.includes('h2-1.'));
+/** An H2 1.x driver: of the Maven cache, or given. */
+const oldJar = process.env.UNINTELLIJ_TEST_H2_1_JAR ?? versions.map((v) => path.join(maven, v, `h2-${v}.jar`)).find((j) => existsSync(j) && j.includes('h2-1.'));
 const java = (() => {
   try {
     execFileSync('java', ['-version'], { stdio: 'ignore' });
@@ -117,5 +119,55 @@ describe.skipIf(!jar || !java || !existsSync(path.join(classes, 'JdbcBridge.clas
     }
     expect((await query('SELECT COUNT(*) FROM ITEM')).rows).toEqual([[0]]);
     await session.cancel();
+  });
+});
+
+describe.skipIf(!oldJar || !java || !existsSync(path.join(classes, 'JdbcBridge.class')))('H2 1.x (live)', () => {
+  it('lists the catalog, and edits a table', async () => {
+    const bridge = new JdbcBridge('java', classes, oldJar!);
+    const { session } = await JdbcSession.open(bridge, 'jdbc:h2:mem:old', 'sa', '');
+    const query = (sql: string, values: unknown[] = [], raw = false) => {
+      const converted = jdbcParameters(h2QueryFor('1.4', sql), values);
+      return session.query(converted.sql, converted.values, raw);
+    };
+    const rows = async (sql: string, ...values: unknown[]) => (await query(sql, values)).rows;
+    await query('CREATE SCHEMA SHOP');
+    await query('CREATE TABLE SHOP.KIND (ID INT PRIMARY KEY)');
+    await query(`CREATE TABLE SHOP.ITEM (ID BIGINT AUTO_INCREMENT PRIMARY KEY, LABEL VARCHAR(20) NOT NULL, KIND INT, M ENUM('sad', 'ok'), AMOUNT DECIMAL(10, 2), AT TIMESTAMP, OK BOOLEAN,
+      FOREIGN KEY (KIND) REFERENCES SHOP.KIND(ID))`);
+    await query('CREATE INDEX IDX_LABEL ON SHOP.ITEM(LABEL, KIND)');
+    await query('CREATE SEQUENCE SHOP.SQ');
+    await query('CREATE VIEW SHOP.VW AS SELECT ID FROM SHOP.KIND');
+    await query('CREATE ALIAS SHOP.POWER_OF FOR "java.lang.Math.pow"');
+    expect(await rows(H2.schemasSql)).toEqual([['PUBLIC'], ['SHOP']]);
+    expect(await rows(H2.tablesSql(false), 'SHOP')).toEqual([['ITEM'], ['KIND']]);
+    expect(await rows(H2.tablesSql(true), 'SHOP')).toEqual([['VW']]);
+    expect((await rows(H2.treeColumnsSql, 'SHOP', 'ITEM')).slice(1, 3)).toEqual([
+      ['LABEL', 'VARCHAR', 'NO', null, false],
+      ['KIND', 'INTEGER', 'YES', null, false],
+    ]);
+    expect((await rows(H2.treeColumnsSql, 'SHOP', 'ITEM'))[0][4]).toBe(true);
+    expect((await rows(H2.keysSql, 'SHOP', 'ITEM')).map((r) => r[1])).toEqual(['PRIMARY KEY (ID)', 'FOREIGN KEY (KIND)']);
+    expect((await rows(H2.indexesSql, 'SHOP', 'ITEM')).map((r) => r[1])).toContain('INDEX (LABEL, KIND)');
+    expect(await rows(H2.routinesSql, 'SHOP')).toEqual([['POWER_OF', 'DOUBLE, DOUBLE', 'DOUBLE']]);
+    // Without the ones AUTO_INCREMENT makes.
+    expect(await rows(H2.sequencesSql, 'SHOP')).toEqual([['SQ', 'BIGINT']]);
+    expect((await rows(H2.completionSql, 'SHOP')).at(-1)).toEqual(['VW', 'ID', 'INTEGER', 'VIEW']);
+
+    const meta = await query(H2.editColumnsSql, ['SHOP', 'ITEM']);
+    const info = tableInfo(meta.rows.map((r) => Object.fromEntries(meta.columns.map((c, i) => [c, r[i]])) as unknown as ColumnRow));
+    expect(info.columns.map((c) => c.type)).toEqual(['BIGINT', 'VARCHAR(20)', 'INTEGER', 'ENUM', 'DECIMAL(10, 2)', 'TIMESTAMP', 'BOOLEAN']);
+    expect(info).toMatchObject({ identity: 'key', readOnlyReason: undefined });
+    const values = { 1: 'first', 3: 'ok', 4: '12.50', 5: '2024-05-01 10:00:00', 6: 'TRUE' };
+    for (const s of changeStatements('SHOP', 'ITEM', info, [], [], [{ kind: 'insert', values }], H2)) {
+      await query(s.text, s.values);
+    }
+    const read = async () => (await query('SELECT * FROM SHOP.ITEM', [], true)).rows as (string | null)[][];
+    expect(await read()).toEqual([['1', 'first', null, 'ok', '12.50', '2024-05-01 10:00:00', 'TRUE']]);
+    for (const s of changeStatements('SHOP', 'ITEM', info, await read(), [], [{ kind: 'update', row: 0, values: { 1: 'renamed', 3: 'sad' } }], H2)) {
+      expect((await query(s.text, s.values)).rowCount).toBe(1);
+    }
+    expect((await read())[0].slice(1, 4)).toEqual(['renamed', null, 'sad']);
+    bridge.dispose();
   });
 });
