@@ -26,6 +26,19 @@ describe('Data Sources webview', () => {
     expect(save).toMatchObject({ type: 'save', passwords: {}, copies: { [(save as { sources: DataSource[] }).sources[2].id]: 'a' } });
   });
 
+  it('sets and removes the SSH tunnel', () => {
+    const field = () => [...document.querySelectorAll('.row')].find((r) => r.querySelector('label')?.textContent === 'SSH tunnel:')!.querySelector('input')!;
+    const save = (value: string) => {
+      field().value = value;
+      field().dispatchEvent(new Event('input'));
+      sent.length = 0;
+      click('button:not(.secondary):not(.tool)');
+      return (sent.find((m) => m.type === 'save') as { sources: DataSource[] } | undefined)?.sources.map((s) => s.ssh);
+    };
+    expect(save('me@bastion:2222')).toContain('me@bastion:2222');
+    expect(save(' ')).not.toContain('me@bastion:2222');
+  });
+
   it('a duplicate of a source without stored password copies nothing', async () => {
     sent.length = 0;
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'model', model: { sources: [source('a'), source('b')], withPassword: ['a'], selected: 'b' } } }));
