@@ -90,4 +90,26 @@ suite('Keymap and commands', () => {
     await vscode.commands.executeCommand('unintellij.previousMethod');
     assert.strictEqual(editor.selection.active.line, 8, 'findUser again');
   });
+
+  test('Paste from History pastes an earlier copy', async () => {
+    const before = await vscode.env.clipboard.readText();
+    const document = await vscode.workspace.openTextDocument({ content: 'first\nsecond\n' });
+    const editor = await vscode.window.showTextDocument(document);
+    const original = vscode.window.showQuickPick;
+    try {
+      // VS Code's own copy does nothing in a window without the focus: write the clipboard, then what the shortcut runs next.
+      for (const text of ['first', 'second']) {
+        await vscode.env.clipboard.writeText(text);
+        await vscode.commands.executeCommand('unintellij.clipboard.record');
+      }
+      (vscode.window as { showQuickPick: unknown }).showQuickPick = (items: { label: string }[]) => Promise.resolve(items.find((i) => i.label === 'first'));
+      editor.selection = new vscode.Selection(2, 0, 2, 0);
+      await vscode.commands.executeCommand('unintellij.clipboard.pasteFromHistory');
+      assert.strictEqual(document.getText(), 'first\nsecond\nfirst');
+    } finally {
+      (vscode.window as { showQuickPick: unknown }).showQuickPick = original;
+      await vscode.env.clipboard.writeText(before);
+      await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+    }
+  });
 });

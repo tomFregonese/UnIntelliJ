@@ -55,6 +55,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.showUsages', title: 'Show Usages' },
   { command: 'unintellij.extensionPacks', title: 'Extension Packs…' },
   { command: 'unintellij.installExtensionPack', title: 'Install Extension Pack', hidden: true },
+  { command: 'unintellij.clipboard.pasteFromHistory', title: 'Paste from History…' },
+  { command: 'unintellij.clipboard.record', title: 'Record the Clipboard', hidden: true },
   { command: 'unintellij.maven.reload', title: 'Reload All Maven Projects', icon: '$(refresh)' },
   { command: 'unintellij.maven.executeGoal', title: 'Execute Maven Goal…', icon: '$(terminal)' },
   { command: 'unintellij.maven.run', title: 'Run Maven Build', icon: '$(play)', hidden: true },

@@ -118,6 +118,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'ImplementMethods', name: 'Implement Methods…', category: 'Editing', windows: 'ctrl+i', macos: 'ctrl+i', command: 'editor.action.sourceAction', args: { kind: 'source.overrideMethods', apply: 'first' }, when: JAVA },
   { id: 'Console.Jdbc.Execute', name: 'Execute (SQL)', category: 'Database', windows: 'ctrl+enter', macos: 'cmd+enter', command: 'unintellij.database.execute', when: "editorTextFocus && editorLangId == 'sql'" },
   { id: 'NewElement', name: 'New… (Project View)', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'unintellij.project.newFile', when: "unintellij.project.focused && !inputFocus" },
+  { id: 'PasteMultiple', name: 'Paste from History…', category: 'Editing', windows: 'ctrl+shift+v', macos: 'cmd+shift+v', command: 'unintellij.clipboard.pasteFromHistory', when: EDITOR_WRITABLE },
   { id: '$Cut', name: 'Cut (Project View)', category: 'Editing', windows: 'ctrl+x', macos: 'cmd+x', command: 'unintellij.project.cut', when: "unintellij.project.focused && !inputFocus" },
   { id: '$Copy', name: 'Copy (Project View)', category: 'Editing', windows: 'ctrl+c', macos: 'cmd+c', command: 'unintellij.project.copy', when: "unintellij.project.focused && !inputFocus" },
   { id: '$Paste', name: 'Paste (Project View)', category: 'Editing', windows: 'ctrl+v', macos: 'cmd+v', command: 'unintellij.project.paste', when: "unintellij.project.focused && !inputFocus" },
@@ -293,8 +294,14 @@ export function disabledContextKey(actionId: string): string {
 const PDF_VIEWER = "activeCustomEditorId == 'unintellij.pdfViewer'";
 const pdfZoom = (command: string, keys: readonly (readonly [string, string])[]): Keybinding[] => keys.map(([key, mac]) => ({ key, mac, command, when: PDF_VIEWER }));
 
+/** Copy and cut in the editor: VS Code's own command first, whatever happens to ours, then Paste from History notes the text. */
+const recorded = (keys: readonly (readonly [string, string])[], command: string, when: string): Keybinding[] =>
+  keys.map(([key, mac]) => ({ key, mac, command: 'runCommands', args: { commands: [command, 'unintellij.clipboard.record'] }, when }));
+
 /** Keybindings of UnIntelliJ's own UI (not IntelliJ actions): active whatever the keymap. */
 export const INTERNAL_KEYBINDINGS: readonly Keybinding[] = [
+  ...recorded([['ctrl+c', 'cmd+c'], ['ctrl+insert', 'ctrl+insert']], 'editor.action.clipboardCopyAction', EDITOR),
+  ...recorded([['ctrl+x', 'cmd+x'], ['shift+delete', 'shift+delete']], 'editor.action.clipboardCutAction', EDITOR_WRITABLE),
   ...pdfZoom('unintellij.pdf.zoomIn', [['ctrl+=', 'cmd+='], ['ctrl+shift+=', 'cmd+shift+='], ['ctrl+numpad_add', 'cmd+numpad_add']]),
   ...pdfZoom('unintellij.pdf.zoomOut', [['ctrl+-', 'cmd+-'], ['ctrl+shift+-', 'cmd+shift+-'], ['ctrl+numpad_subtract', 'cmd+numpad_subtract']]),
   ...pdfZoom('unintellij.pdf.actualSize', [['ctrl+0', 'cmd+0'], ['ctrl+numpad0', 'cmd+numpad0']]),

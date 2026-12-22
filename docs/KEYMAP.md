@@ -69,6 +69,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Override Methods… | `Ctrl+O` | `⌃O` | `OverrideMethods` |
 | Implement Methods… | `Ctrl+I` | `⌃I` | `ImplementMethods` |
 | New… (Project View) | `Alt+Insert` | `⌘N` | `NewElement` |
+| Paste from History… | `Ctrl+Shift+V` | `⌘⇧V` | `PasteMultiple` |
 | Cut (Project View) | `Ctrl+X` | `⌘X` | `$Cut` |
 | Copy (Project View) | `Ctrl+C` | `⌘C` | `$Copy` |
 | Paste (Project View) | `Ctrl+V` | `⌘V` | `$Paste` |

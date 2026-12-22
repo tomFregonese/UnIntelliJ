@@ -8,6 +8,7 @@ import { ThemeSync } from './appearance/themeSync';
 import { registerDatabase } from './database/database';
 import { PdfEditorProvider } from './pdf/pdfEditor';
 import { registerEditorCommands } from './editor/commands';
+import { registerClipboardHistory } from './editor/clipboardHistory';
 import { registerTodoHighlight } from './editor/todoHighlight';
 import { StatusDetails } from './editor/statusDetails';
 import { detectIntegrations, formatIntegrations, IntegrationStatus } from './integrations';
@@ -137,6 +138,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...navigation.disposables,
     ...registerEditorCommands(),
     ...registerTodoHighlight(),
+    ...registerClipboardHistory(),
     ...registerSettingsCommands(context, log, setup, packs),
     ...vcs.disposables,
     syncDisabledActions(),
