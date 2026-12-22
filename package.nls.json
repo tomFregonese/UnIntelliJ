@@ -30,6 +30,7 @@
   "command.unintellij.gotoDeclarationOrUsages": "Go to Declaration or Usages",
   "command.unintellij.showUsages": "Show Usages",
   "command.unintellij.extensionPacks": "Extension Packs…",
+  "command.unintellij.methodHierarchy": "Method Hierarchy",
   "command.unintellij.installExtensionPack": "Install Extension Pack",
   "command.unintellij.maven.reload": "Reload All Maven Projects",
   "command.unintellij.maven.executeGoal": "Execute Maven Goal…",

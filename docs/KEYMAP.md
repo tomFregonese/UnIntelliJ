@@ -13,6 +13,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Search Everywhere | `Double Shift` | `⇧⇧` | `SearchEverywhere` |
 | Find Action | `Ctrl+Shift+A` | `⌘⇧A` | `GotoAction` |
 | Go to Class | `Ctrl+N` | `⌘O` | `GotoClass` |
+| Method Hierarchy | `Ctrl+Shift+H` | `⌘⇧H` | `MethodHierarchy` |
 | Go to File | `Ctrl+Shift+N` | `⌘⇧O` | `GotoFile` |
 | Go to Symbol | `Ctrl+Alt+Shift+N` | `⌘⌥O` | `GotoSymbol` |
 | Recent Files | `Ctrl+E` | `⌘E` | `RecentFiles` |
