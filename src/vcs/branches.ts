@@ -120,6 +120,7 @@ export class Branches implements vscode.Disposable {
       { label: t('$(repo-fetch) Fetch'), description: shortcutFor('unintellij.fetch'), run: () => vscode.commands.executeCommand('unintellij.fetch') },
       { label: t('$(add) New Branch…'), run: () => this.newBranch(current) },
       { label: t('$(tag) Checkout Tag or Revision…'), run: () => this.checkoutRevision() },
+      { label: t('$(cloud) Manage Remotes…'), run: () => vscode.commands.executeCommand('unintellij.git.manageRemotes') },
     ];
     const recent = recentNames.map((n) => local.find((b) => b.name === n)).filter((b): b is BranchInfo => b !== undefined);
     if (recent.length > 0) {

@@ -130,6 +130,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.commit.deleteChangelist', title: 'Delete Changelist', hidden: true },
   // Git tool window (log)
   { command: 'unintellij.git.showLog', title: 'Show Git Log' },
+  { command: 'unintellij.git.manageRemotes', title: 'Manage Remotes…' },
   { command: 'unintellij.git.showFileHistory', title: 'Show History for Current File' },
   { command: 'unintellij.git.resolveConflicts', title: 'Resolve Conflicts…' },
   { command: 'unintellij.git.continueOperation', title: 'Continue Merge, Rebase, Cherry-pick or Revert' },

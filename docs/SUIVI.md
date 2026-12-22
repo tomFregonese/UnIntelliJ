@@ -60,6 +60,7 @@ Cocher et dater quand c'est réglé.
 
 ## Lot 8 — Git : Commit, changelists, branches, Push
 
+- [x] **Manage Remotes** (popup des branches, ou Ctrl+Maj+A) : lister, ajouter, modifier et retirer les dépôts distants — fait le 2026-12-22.
 - [ ] **Rendu non vérifié à l'écran** (testé : logique, dépôt Git réel temporaire, interface sous jsdom).
 - [ ] **Pas de commit partiel de lignes** (IntelliJ permet de cocher des morceaux de fichier dans le diff) : on committe des fichiers entiers.
 - [ ] **La zone de staging est réécrite au commit** (comme IntelliJ qui l'ignore) : si tu utilises `git add -p` à côté, ce staging est remplacé par les fichiers cochés.
