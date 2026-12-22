@@ -135,6 +135,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.git.continueOperation', title: 'Continue Merge, Rebase, Cherry-pick or Revert' },
   { command: 'unintellij.git.skipOperation', title: 'Skip Commit in Rebase, Cherry-pick or Revert' },
   { command: 'unintellij.git.abortOperation', title: 'Abort Merge, Rebase, Cherry-pick or Revert' },
+  { command: 'unintellij.git.unstash', title: 'Unstash Changes…' },
   { command: 'unintellij.git.showNativeScmViews', title: "Show VS Code's Source Control Views Again" },
   { command: 'unintellij.git.copyRevision', title: 'Copy Revision Number', hidden: true },
   { command: 'unintellij.git.checkoutRevision', title: 'Checkout Revision', hidden: true },

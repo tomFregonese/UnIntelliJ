@@ -108,6 +108,7 @@
   "command.unintellij.git.continueOperation": "Continuer la fusion, le rebase, le cherry-pick ou le revert",
   "command.unintellij.git.skipOperation": "Ignorer le commit en cours du rebase, cherry-pick ou revert",
   "command.unintellij.git.abortOperation": "Abandonner la fusion, le rebase, le cherry-pick ou le revert",
+  "command.unintellij.git.unstash": "Réappliquer une remise (unstash)…",
   "command.unintellij.git.showNativeScmViews": "Réafficher les vues Source Control de VS Code",
   "command.unintellij.git.copyRevision": "Copier le numéro de révision",
   "command.unintellij.git.checkoutRevision": "Extraire la révision",

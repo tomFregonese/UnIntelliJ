@@ -359,7 +359,7 @@ export class Branches implements vscode.Disposable {
       { label: withShortcut('$(git-branch) Branches…', 'unintellij.branches'), run: () => this.showBranches() },
       { label: t('$(add) New Branch…'), run: () => this.newBranch(this.current()) },
       { label: t('$(archive) Stash Changes…'), run: () => vscode.commands.executeCommand('git.stash') },
-      { label: t('$(desktop-download) Unstash Changes…'), run: () => vscode.commands.executeCommand('git.stashPop') },
+      { label: t('$(desktop-download) Unstash Changes…'), run: () => vscode.commands.executeCommand('unintellij.git.unstash') },
     ].filter((i): i is Action => Boolean(i));
     const picked = await vscode.window.showQuickPick(items, { title: t('VCS Operations') });
     await picked?.run?.();

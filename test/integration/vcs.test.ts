@@ -261,6 +261,35 @@ suite('Version control', function () {
       assert.strictEqual(git('rev-list', '--parents', '-1', 'HEAD').trim().split(' ').length, 3, 'a merge commit');
     });
 
+    test('stashes: listed with their branch, unstashed and dropped whatever their number', async () => {
+      const { stashes } = api.vcs;
+      git('add', '-A');
+      git('commit', '--allow-empty', '-m', 'Before stashes');
+      const stash = (text: string, ...options: string[]) => {
+        writeFileSync(file('a.txt'), text);
+        git('stash', 'push', ...options);
+      };
+      stash('one\n', '-m', 'first');
+      writeFileSync(file('é new.txt'), 'new\n');
+      stash('two\n', '-u', '-m', 'second: with a new file');
+      const [second, first] = await stashes.list();
+      assert.deepStrictEqual([first.message, first.branch, first.hasUntracked], ['first', git('branch', '--show-current').trim(), false]);
+      assert.deepStrictEqual([second.message, second.hasUntracked], ['second: with a new file', true]);
+
+      // A stash made meanwhile (in a terminal) shifts the numbers.
+      stash('three\n');
+      await stashes.run('drop', second);
+      await stashes.run('pop', first);
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'one\n');
+      const [last, ...others] = await stashes.list();
+      assert.strictEqual(others.length, 0);
+      assert.match(last.message, /Before stashes$/);
+      await assert.rejects(stashes.run('pop', first));
+
+      git('checkout', '--', 'a.txt');
+      await stashes.run('drop', last);
+    });
+
     test('a merge conflict taking "yours" keeps the current content', async () => {
       git('checkout', '-b', 'other', 'base');
       commitFile('a.txt', 'other\n', 'Other');
