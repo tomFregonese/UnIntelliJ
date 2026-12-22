@@ -140,6 +140,7 @@ Cocher et dater quand c'est réglé.
   - choisir par cases à cocher les bases affichées (pas forcément toutes) ;
   - pour chaque base, choisir les schémas affichés par clic droit (« N of M », sélection par cases à cocher, comme IntelliJ) ;
   - le sélecteur des fichiers `.sql` suit ce choix.
+- [x] **Complétion dans `pom.xml`** : groupId, artifactId (écrit aussi le groupe) et version, la plus récente d'abord, depuis le dépôt Maven local seulement (aucun accès réseau).
 - [x] **4. Maven** : tool window Maven comme IntelliJ :
   - Lifecycle (clean, validate, compile, test, package, verify, install…) ;
   - Plugins et Dependencies ;
