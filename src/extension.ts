@@ -19,6 +19,7 @@ import { ProjectWidget } from './project/projectWidget';
 import { SpringProperties } from './spring/springProperties';
 import { registerNavigationCommands } from './navigation/commands';
 import { PopupBridge } from './navigation/popupBridge';
+import { registerUnwrap } from './editor/unwrap';
 import { JavaServer } from './settings/javaServer';
 import type { TabId } from './search/searchEverywhere';
 import { registerSettingsCommands } from './settings/commands';
@@ -139,6 +140,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...registerTodoHighlight(),
     ...registerSettingsCommands(context, log, setup, packs),
     ...vcs.disposables,
+    registerUnwrap(),
     syncDisabledActions(),
     userKeybindings,
     new RunWidget(context.workspaceState, context.extensionUri),
