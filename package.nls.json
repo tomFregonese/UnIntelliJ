@@ -1,6 +1,7 @@
 {
   "command.unintellij.searchEverywhere": "Search Everywhere",
   "command.category": "UnIntelliJ",
+  "command.unintellij.relatedSymbol": "Related Symbol…",
   "command.unintellij.findAction": "Find Action…",
   "command.unintellij.gotoClass": "Go to Class…",
   "command.unintellij.gotoFile": "Go to File…",
