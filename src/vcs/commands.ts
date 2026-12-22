@@ -5,6 +5,7 @@ import { registerChangeActions } from './changeActions';
 import { CommitView } from './commitView';
 import { Conflicts } from './conflicts';
 import { GitLogView } from './gitLogView';
+import { registerPushUpTo } from './pushUpTo';
 import { NativeScmViews } from './scmViews';
 import { UnusedImports } from './unusedImports';
 import { VcsService } from './vcsService';
@@ -42,6 +43,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       vscode.commands.registerCommand('unintellij.fetch', () => branches.fetch()),
       vscode.commands.registerCommand('unintellij.commit', () => commitView.focus()),
       vscode.commands.registerCommand('unintellij.push', () => branches.push()),
+      registerPushUpTo(service, log),
       vscode.commands.registerCommand('unintellij.updateProject', () => branches.updateProject()),
       vscode.commands.registerCommand('unintellij.vcsOperations', () => branches.vcsOperations()),
       vscode.commands.registerCommand('unintellij.branches', () => branches.showBranches()),

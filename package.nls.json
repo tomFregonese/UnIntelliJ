@@ -113,6 +113,7 @@
   "command.unintellij.git.checkoutRevision": "Checkout Revision",
   "command.unintellij.git.newBranchHere": "New Branch…",
   "command.unintellij.git.newTag": "New Tag…",
+  "command.unintellij.git.pushUpTo": "Push All up to Here…",
   "command.unintellij.git.cherryPick": "Cherry-Pick",
   "command.unintellij.git.revertCommit": "Revert Commit",
   "command.unintellij.git.dropCommit": "Drop Commit",
