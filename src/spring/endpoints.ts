@@ -1,10 +1,7 @@
-import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
-import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { excludedGlobs } from '../search/excludes';
-import { ripgrepPath } from '../search/ripgrep';
 import { Endpoint, endpoints, MAPPING_PATTERN } from './endpointsLogic';
+import { sourceFiles } from './javaFiles';
 
 export interface EndpointHit extends Endpoint {
   uri: vscode.Uri;
@@ -20,8 +17,7 @@ export class Endpoints {
   current: readonly EndpointHit[] = [];
 
   async refresh(): Promise<readonly EndpointHit[]> {
-    const folders = (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath);
-    const found = (await Promise.all(folders.map(filesWithMappings))).flat();
+    const found = await sourceFiles(['java', 'kt'], MAPPING_PATTERN);
     const lists = await Promise.all(found.map((file) => this.read(file)));
     for (const file of this.files.keys()) {
       if (!found.includes(file)) {
@@ -46,19 +42,4 @@ export class Endpoints {
       return []; // Deleted meanwhile.
     }
   }
-}
-
-function filesWithMappings(folder: string): Promise<string[]> {
-  const rg = ripgrepPath();
-  if (!rg) {
-    return Promise.resolve([]);
-  }
-  const excludes = excludedGlobs(false).flatMap((glob) => ['-g', `!${glob.replace(/^\*\*\//, '')}`]);
-  return new Promise((resolve) => {
-    let output = '';
-    const child = spawn(rg, ['--files-with-matches', '-g', '*.java', '-g', '*.kt', ...excludes, '--', MAPPING_PATTERN, '.'], { cwd: folder });
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => (output += chunk));
-    child.on('error', () => resolve([]));
-    child.on('close', () => resolve(output.split(/\r?\n/).filter(Boolean).sort().map((file) => path.join(folder, file))));
-  });
 }

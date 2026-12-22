@@ -3,6 +3,8 @@
  * typed URL matches them. Pure: no `vscode` import. Lines and columns are 0-based.
  */
 
+import { closing, positions, Token, tokenize } from './tokens';
+
 export interface Endpoint {
   /** `GET`, `POST`…; several or none when `@RequestMapping` says so. */
   methods: string[];
@@ -26,45 +28,6 @@ const MAPPINGS: Record<string, string[]> = {
 
 /** What ripgrep looks for: a file without it has no endpoint. */
 export const MAPPING_PATTERN = `@(${Object.keys(MAPPINGS).join('|')})\\b`;
-
-interface Token {
-  kind: 'word' | 'string' | 'sign';
-  text: string;
-  offset: number;
-}
-
-const ESCAPES: Record<string, string> = { n: '\n', t: '\t', '\\': '\\', '"': '"', "'": "'", $: '$' };
-
-function tokenize(source: string): Token[] {
-  const tokens: Token[] = [];
-  const pattern = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"""([\s\S]*?)"""|"((?:\\.|[^"\\\n])*)"|'(?:\\.|[^'\\\n])'|([\p{L}_$][\p{L}\p{N}_$]*)|([^\s])/gu;
-  for (const match of source.matchAll(pattern)) {
-    const text = match[1] ?? match[2]?.replace(/\\(.)/g, (_, c: string) => ESCAPES[c] ?? c);
-    if (text !== undefined) {
-      tokens.push({ kind: 'string', text, offset: match.index });
-    } else if (match[3] !== undefined) {
-      tokens.push({ kind: 'word', text: match[3], offset: match.index });
-    } else if (match[4] !== undefined) {
-      tokens.push({ kind: 'sign', text: match[4], offset: match.index });
-    }
-  }
-  return tokens;
-}
-
-/** Index of the bracket closing the one at `open`. */
-function closing(tokens: readonly Token[], open: number): number {
-  let depth = 0;
-  for (let i = open; i < tokens.length; i++) {
-    if (tokens[i].kind === 'sign') {
-      if ('([{'.includes(tokens[i].text)) {
-        depth++;
-      } else if (')]}'.includes(tokens[i].text) && --depth === 0) {
-        return i;
-      }
-    }
-  }
-  return tokens.length;
-}
 
 interface Mapping {
   methods: string[];
@@ -148,10 +111,7 @@ export function endpoints(source: string): Endpoint[] {
       constants.set(token.text, tokens[i + 2].text);
     }
   });
-  const lineStarts = [0];
-  for (let i = source.indexOf('\n'); i >= 0; i = source.indexOf('\n', i + 1)) {
-    lineStarts.push(i + 1);
-  }
+  const position = positions(source);
   const result: Endpoint[] = [];
   /** Classes around the current token, with the depth of their body. */
   const classes: { name: string; depth: number; mapping?: Mapping }[] = [];
@@ -195,10 +155,6 @@ export function endpoints(source: string): Endpoint[] {
     // The method the mapping is on: the first name followed by its parameters.
     if (pending && token.kind === 'word' && tokens[i + 1]?.text === '(' && classes.length > 0) {
       const owner = classes[classes.length - 1];
-      let line = lineStarts.length - 1;
-      while (lineStarts[line] > token.offset) {
-        line--;
-      }
       for (const prefix of owner.mapping?.paths ?? ['']) {
         for (const path of pending.paths) {
           result.push({
@@ -206,8 +162,7 @@ export function endpoints(source: string): Endpoint[] {
             path: join(prefix, path),
             className: owner.name,
             method: token.text,
-            line,
-            character: token.offset - lineStarts[line],
+            ...position(token.offset),
           });
         }
       }

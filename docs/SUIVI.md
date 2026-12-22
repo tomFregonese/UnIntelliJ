@@ -144,6 +144,7 @@ Cocher et dater quand c'est réglé.
   - choisir par cases à cocher les bases affichées (pas forcément toutes) ;
   - pour chaque base, choisir les schémas affichés par clic droit (« N of M », sélection par cases à cocher, comme IntelliJ) ;
   - le sélecteur des fichiers `.sql` suit ce choix.
+- [x] **Beans Spring ↔ points d'injection** : icône dans la gouttière sur les beans (classes annotées, méthodes `@Bean`, repositories Spring Data) et sur ce qui les reçoit (`@Autowired`, constructeurs, Lombok, paramètres `@Bean`) ; liens dans l'info-bulle du nom, menu du numéro de ligne, commande « Go to Spring Bean or Injection Points » — fait le 2026-12-22. **Limites** : VS Code ne donne pas le clic sur l'icône aux extensions ; Java seulement ; annotations maison (`@UseCase` portant `@Component`) et configuration XML non lues.
 - [x] **Onglet Endpoints** de Search Everywhere et **Go to URL Mapping** (Ctrl+Maj+\\) : les endpoints Spring (`@GetMapping`, `@RequestMapping`…) en Java et Kotlin ; une vraie URL (`/api/users/42`) retrouve `/api/users/{id}` — fait le 2026-12-22. Constantes d'un autre fichier affichées par leur nom ; routes fonctionnelles de WebFlux non lues.
 - [x] **4. Maven** : tool window Maven comme IntelliJ :
   - Lifecycle (clean, validate, compile, test, package, verify, install…) ;

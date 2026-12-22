@@ -303,6 +303,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.gotoBean",
+        "title": "%command.unintellij.gotoBean%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.searchEverywhere.text",
         "title": "%command.unintellij.searchEverywhere.text%",
         "category": "%command.category%"
@@ -1405,6 +1410,13 @@
         {
           "command": "unintellij.change.copyOriginal",
           "group": "navigation@2"
+        }
+      ],
+      "editor/lineNumber/context": [
+        {
+          "command": "unintellij.gotoBean",
+          "when": "editorLineNumber in unintellij.springLines && resourceExtname == .java",
+          "group": "navigation@1"
         }
       ],
       "editor/title": [
