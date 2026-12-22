@@ -432,6 +432,11 @@
         "icon": "$(terminal)"
       },
       {
+        "command": "unintellij.generateTestMethod",
+        "title": "%command.unintellij.generateTestMethod%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.maven.run",
         "title": "%command.unintellij.maven.run%",
         "category": "%command.category%",

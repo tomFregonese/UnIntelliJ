@@ -55,6 +55,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.installExtensionPack', title: 'Install Extension Pack', hidden: true },
   { command: 'unintellij.maven.reload', title: 'Reload All Maven Projects', icon: '$(refresh)' },
   { command: 'unintellij.maven.executeGoal', title: 'Execute Maven Goal…', icon: '$(terminal)' },
+  { command: 'unintellij.generateTestMethod', title: 'Generate Test Method' },
   { command: 'unintellij.maven.run', title: 'Run Maven Build', icon: '$(play)', hidden: true },
   { command: 'unintellij.maven.openPom', title: 'Open pom.xml', hidden: true },
   { command: 'unintellij.maven.click', title: 'Maven Tree Click', hidden: true },
