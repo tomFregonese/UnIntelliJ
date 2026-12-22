@@ -47,6 +47,7 @@ export const MENUS = {
   'webview/context': [
     { command: 'unintellij.project.newFile', when: PROJECT_ITEM, group: '1_new@1' },
     { command: 'unintellij.project.newFolder', when: PROJECT_ITEM, group: '1_new@2' },
+    { command: 'unintellij.angular.generate', when: `${PROJECT_ITEM} && unintellij.angularProject`, group: '1_new@3' },
     { command: 'unintellij.project.cut', when: PROJECT_ITEM, group: '2_clipboard@1' },
     { command: 'unintellij.project.copy', when: PROJECT_ITEM, group: '2_clipboard@2' },
     { command: 'unintellij.project.paste', when: PROJECT_ITEM, group: '2_clipboard@3' },

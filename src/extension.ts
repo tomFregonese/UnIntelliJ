@@ -27,6 +27,7 @@ import { ExtensionPacks, setExtensionsFolder } from './settings/packInstaller';
 import { MavenView } from './maven/mavenView';
 import { revertPreset } from './settings/preset';
 import { applyChanges } from './settings/settingsPanel';
+import { AngularSchematics } from './angular/schematics';
 import { ProjectView } from './project/projectView';
 import { reopenSideView } from './appearance/sideView';
 import { RunWidget } from './run/runWidget';
@@ -151,6 +152,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     new ProjectWidget(),
     maven,
     new SpringProperties(log),
+    new AngularSchematics(log),
   );
   // The Maven view exists only once the pom.xml files are found.
   void reopenSideView(context.workspaceState, { 'unintellij.maven': () => maven.load() }).then(undefined, (error) => log.warn(`Cannot reopen the side bar view: ${String(error)}`));
