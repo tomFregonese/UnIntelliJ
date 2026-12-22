@@ -30,6 +30,7 @@ import { applyChanges } from './settings/settingsPanel';
 import { ProjectView } from './project/projectView';
 import { reopenSideView } from './appearance/sideView';
 import { RunWidget } from './run/runWidget';
+import { registerEvaluateExpression } from './run/evaluateExpression';
 import { registerLaunchFileActions } from './run/launchFile';
 import { GutterRunner } from './testing/gutterRunner';
 import { registerVcsCommands } from './vcs/commands';
@@ -144,6 +145,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     new RunWidget(context.workspaceState, context.extensionUri),
     new GutterRunner(log),
     registerLaunchFileActions(),
+    registerEvaluateExpression(context.workspaceState),
     new StatusDetails(),
     ...registerDatabase(context),
     new PdfEditorProvider(context.extensionUri),
