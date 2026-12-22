@@ -27,6 +27,8 @@
   "command.unintellij.pdf.fitWidth": "PDF : ajuster à la largeur",
   "command.unintellij.pdf.find": "PDF : rechercher",
   "command.unintellij.toggleReadOnly": "Basculer la lecture seule",
+  "command.unintellij.moveElementLeft": "Déplacer l'élément vers la gauche",
+  "command.unintellij.moveElementRight": "Déplacer l'élément vers la droite",
   "command.unintellij.gotoDeclarationOrUsages": "Aller à la déclaration ou aux utilisations",
   "command.unintellij.showUsages": "Afficher les utilisations",
   "command.unintellij.extensionPacks": "Packs d'extensions…",

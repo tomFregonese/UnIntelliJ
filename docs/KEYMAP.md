@@ -77,6 +77,8 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Add Selection for Next Occurrence | `Alt+J` | `⌃G` | `SelectNextOccurrence` |
 | Unselect Occurrence | `Alt+Shift+J` | `⌃⇧G` | `UnselectPreviousOccurrence` |
 | Select All Occurrences | `Ctrl+Alt+Shift+J` | `⌃⌘G` | `SelectAllOccurrences` |
+| Move Element Left | `Ctrl+Alt+Shift+←` | `⌘⌥⇧←` | `MoveElementLeft` |
+| Move Element Right | `Ctrl+Alt+Shift+→` | `⌘⌥⇧→` | `MoveElementRight` |
 | Collapse | `Ctrl+-` | `⌘-` | `CollapseRegion` |
 | Expand | `Ctrl+=` | `⌘=` | `ExpandRegion` |
 | Collapse All | `Ctrl+Shift+-` | `⌘⇧-` | `CollapseAllRegions` |

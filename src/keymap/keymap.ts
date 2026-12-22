@@ -116,6 +116,8 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'SelectNextOccurrence', name: 'Add Selection for Next Occurrence', category: 'Editing', windows: 'alt+j', macos: 'ctrl+g', command: 'editor.action.addSelectionToNextFindMatch', when: 'editorFocus' },
   { id: 'UnselectPreviousOccurrence', name: 'Unselect Occurrence', category: 'Editing', windows: 'alt+shift+j', macos: 'ctrl+shift+g', command: 'cursorUndo', when: 'editorFocus' },
   { id: 'SelectAllOccurrences', name: 'Select All Occurrences', category: 'Editing', windows: 'ctrl+alt+shift+j', macos: 'ctrl+cmd+g', command: 'editor.action.selectHighlights', when: 'editorFocus' },
+  { id: 'MoveElementLeft', name: 'Move Element Left', category: 'Editing', windows: 'ctrl+alt+shift+left', macos: 'cmd+alt+shift+left', command: 'unintellij.moveElementLeft', when: EDITOR_WRITABLE },
+  { id: 'MoveElementRight', name: 'Move Element Right', category: 'Editing', windows: 'ctrl+alt+shift+right', macos: 'cmd+alt+shift+right', command: 'unintellij.moveElementRight', when: EDITOR_WRITABLE },
   { id: 'CollapseRegion', name: 'Collapse', category: 'Editing', windows: 'ctrl+-', macos: 'cmd+-', command: 'editor.fold', when: 'editorFocus' },
   { id: 'ExpandRegion', name: 'Expand', category: 'Editing', windows: 'ctrl+=', macos: 'cmd+=', command: 'editor.unfold', when: 'editorFocus' },
   { id: 'CollapseAllRegions', name: 'Collapse All', category: 'Editing', windows: 'ctrl+shift+-', macos: 'cmd+shift+-', command: 'editor.foldAll', when: 'editorFocus' },

@@ -21,6 +21,7 @@ import { registerNavigationCommands } from './navigation/commands';
 import { PopupBridge } from './navigation/popupBridge';
 import { JavaServer } from './settings/javaServer';
 import type { TabId } from './search/searchEverywhere';
+import { registerMoveElement } from './editor/moveElement';
 import { registerSettingsCommands } from './settings/commands';
 import { SetupPrompt } from './settings/setupPrompt';
 import { ExtensionPacks, setExtensionsFolder } from './settings/packInstaller';
@@ -140,6 +141,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...registerSettingsCommands(context, log, setup, packs),
     ...vcs.disposables,
     syncDisabledActions(),
+    registerMoveElement(),
     userKeybindings,
     new RunWidget(context.workspaceState, context.extensionUri),
     new GutterRunner(log),

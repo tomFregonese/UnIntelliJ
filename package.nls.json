@@ -27,6 +27,8 @@
   "command.unintellij.pdf.fitWidth": "PDF: Fit Width",
   "command.unintellij.pdf.find": "PDF: Find",
   "command.unintellij.toggleReadOnly": "Toggle Read-Only Attribute",
+  "command.unintellij.moveElementLeft": "Move Element Left",
+  "command.unintellij.moveElementRight": "Move Element Right",
   "command.unintellij.gotoDeclarationOrUsages": "Go to Declaration or Usages",
   "command.unintellij.showUsages": "Show Usages",
   "command.unintellij.extensionPacks": "Extension Packs…",
