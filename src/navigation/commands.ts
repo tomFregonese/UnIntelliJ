@@ -9,6 +9,7 @@ import { SearchEverywhere, TabId } from '../search/searchEverywhere';
 import { JavaServer } from '../settings/javaServer';
 import { AngularNavigation } from './angular';
 import { PopupBridge } from './popupBridge';
+import { Endpoints } from '../spring/endpoints';
 import { Usages } from './usages';
 
 export interface Navigation {
@@ -27,7 +28,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
   const fileIndex = new FileIndex();
   const history = new NavigationHistory(context.workspaceState);
   const chosen = new ChosenResults(context.workspaceState);
-  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint(), chosen, projectIndex);
+  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint(), chosen, projectIndex, new Endpoints());
   const recent = new RecentPopups(context.extensionUri, history);
   const open = (tab: TabId) => () => searchEverywhere.show(tab);
   return {
@@ -44,6 +45,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.gotoFile', open('files')),
       vscode.commands.registerCommand('unintellij.gotoSymbol', open('symbols')),
       vscode.commands.registerCommand('unintellij.findAction', open('actions')),
+      vscode.commands.registerCommand('unintellij.gotoUrlMapping', open('endpoints')),
       vscode.commands.registerCommand('unintellij.searchEverywhere.text', open('text')),
       vscode.commands.registerCommand('unintellij.searchEverywhere.nextTab', () => searchEverywhere.cycleTab(1)),
       vscode.commands.registerCommand('unintellij.searchEverywhere.previousTab', () => searchEverywhere.cycleTab(-1)),

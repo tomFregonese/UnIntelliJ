@@ -9,6 +9,7 @@
   "command.unintellij.recentLocations": "Recent Locations",
   "command.unintellij.fileStructure": "File Structure",
   "command.unintellij.invalidateCaches": "Invalidate Caches…",
+  "command.unintellij.gotoUrlMapping": "Go to URL Mapping",
   "command.unintellij.searchEverywhere.text": "Search Everywhere: Text",
   "command.unintellij.searchEverywhere.nextTab": "Search Everywhere: Next Tab",
   "command.unintellij.searchEverywhere.previousTab": "Search Everywhere: Previous Tab",

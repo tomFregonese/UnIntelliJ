@@ -7,6 +7,8 @@ import type { ChosenResults } from './chosen';
 import type { ChosenEntry } from './chosenLogic';
 import { excludedGlobs } from './excludes';
 import { fileIconPath } from './fileIcons';
+import type { Endpoints } from '../spring/endpoints';
+import { matchEndpoint } from '../spring/endpointsLogic';
 import { FileIndex, IndexedFile } from './fileIndex';
 import { NavigationHistory } from './history';
 import { matchFile, matchName, parseQuery, ParsedQuery, rank } from './matcher';
@@ -14,9 +16,9 @@ import { searchText } from './ripgrep';
 import { symbolIconPath } from './symbolIcons';
 import { t } from '../i18n/i18n';
 
-export const TABS = ['all', 'classes', 'files', 'symbols', 'actions', 'text'] as const;
+export const TABS = ['all', 'classes', 'files', 'symbols', 'endpoints', 'actions', 'text'] as const;
 export type TabId = (typeof TABS)[number];
-const TAB_LABELS: Record<TabId, string> = { all: 'All', classes: 'Classes', files: 'Files', symbols: 'Symbols', actions: 'Actions', text: 'Text' };
+const TAB_LABELS: Record<TabId, string> = { all: 'All', classes: 'Classes', files: 'Files', symbols: 'Symbols', endpoints: 'Endpoints', actions: 'Actions', text: 'Text' };
 
 export const VISIBLE_CONTEXT_KEY = 'unintellij.searchEverywhereVisible';
 
@@ -59,8 +61,8 @@ export async function openLocation(uri: vscode.Uri, toSide: boolean, position?: 
   await vscode.window.showTextDocument(uri, { viewColumn: toSide ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active, selection, preview: false });
 }
 
-export function renderTabs(active: TabId, includeNonProject: boolean): string {
-  const tabs = TABS.map((tab) => (tab === active ? `[${t(TAB_LABELS[tab])}]` : t(TAB_LABELS[tab]))).join('   ');
+export function renderTabs(active: TabId, includeNonProject: boolean, shown: readonly TabId[] = TABS): string {
+  const tabs = shown.map((tab) => (tab === active ? `[${t(TAB_LABELS[tab])}]` : t(TAB_LABELS[tab]))).join('   ');
   return `${tabs}${includeNonProject ? '   · Including non-project items' : ''}`;
 }
 
@@ -97,6 +99,7 @@ export class SearchEverywhere implements vscode.Disposable {
     private readonly javaHint: () => Promise<{ label: string; detail: string; run: () => Thenable<unknown> } | undefined> = async () => undefined,
     private readonly chosen?: ChosenResults,
     private readonly projectIndex?: ProjectIndex,
+    private readonly endpoints?: Endpoints,
   ) {
     const changed = () => this.symbolEpoch++;
     this.disposables.push(
@@ -190,6 +193,19 @@ export class SearchEverywhere implements vscode.Disposable {
     this.refreshChrome();
     quickPick.show();
     this.scheduleUpdate(0);
+    // The Endpoints tab is there as soon as the project has some.
+    const before = this.endpoints?.current;
+    void this.endpoints?.refresh().then((list) => {
+      if (this.quickPick === quickPick && (list.length !== before!.length || list.some((e, i) => e !== before![i]))) {
+        this.refreshChrome();
+        this.refreshResults();
+      }
+    });
+  }
+
+  /** The tabs of this project: Endpoints only when there are some (or when asked for). */
+  private get tabs(): readonly TabId[] {
+    return TABS.filter((tab) => tab !== 'endpoints' || this.tab === 'endpoints' || (this.endpoints?.current.length ?? 0) > 0);
   }
 
   switchTab(tab: TabId): void {
@@ -200,8 +216,8 @@ export class SearchEverywhere implements vscode.Disposable {
   }
 
   cycleTab(delta: 1 | -1): void {
-    const index = TABS.indexOf(this.tab);
-    this.switchTab(TABS[(index + delta + TABS.length) % TABS.length]);
+    const tabs = this.tabs;
+    this.switchTab(tabs[(tabs.indexOf(this.tab) + delta + tabs.length) % tabs.length]);
   }
 
   private nonProjectButton(): vscode.QuickInputButton {
@@ -216,7 +232,7 @@ export class SearchEverywhere implements vscode.Disposable {
     if (!this.quickPick) {
       return;
     }
-    this.quickPick.title = renderTabs(this.tab, this.includeNonProject);
+    this.quickPick.title = renderTabs(this.tab, this.includeNonProject, this.tabs);
     this.quickPick.buttons = this.tab === 'text' ? [this.nonProjectButton(), this.findInFilesButton] : [this.nonProjectButton()];
   }
 
@@ -279,7 +295,7 @@ export class SearchEverywhere implements vscode.Disposable {
     try {
       let items = await this.itemsFor(this.tab, raw, query, cancellation.token);
       // IntelliJ: nothing in the project, so look in libraries and build output too.
-      if (!this.includeNonProject && this.tab !== 'actions' && raw.trim() !== '' && !hasResults(items)) {
+      if (!this.includeNonProject && this.tab !== 'actions' && this.tab !== 'endpoints' && raw.trim() !== '' && !hasResults(items)) {
         this.includeNonProject = true;
         this.autoIncluded = true;
         items = await this.itemsFor(this.tab, raw, query, cancellation.token);
@@ -344,6 +360,8 @@ export class SearchEverywhere implements vscode.Disposable {
           return e.kind === 'symbol' && CLASS_KINDS.has(e.symbolKind ?? -1);
         case 'symbols':
           return e.kind === 'symbol';
+        case 'endpoints':
+          return false;
         case 'actions':
           return e.kind === 'action';
         case 'text':
@@ -392,7 +410,7 @@ export class SearchEverywhere implements vscode.Disposable {
 
   /** IntelliJ's "results may be incomplete" while the index is built or checked against the disk. */
   private indexingRow(raw: string): SearchItem[] {
-    if (!this.projectIndex?.available || this.projectIndex.complete || raw.trim() === '' || this.tab === 'actions' || this.tab === 'text') {
+    if (!this.projectIndex?.available || this.projectIndex.complete || raw.trim() === '' || this.tab === 'actions' || this.tab === 'text' || this.tab === 'endpoints') {
       return [];
     }
     return [{ label: `$(sync~spin) ${t('Indexing…')}`, description: t('Results may be incomplete until indexing is done'), run: () => undefined }];
@@ -400,7 +418,7 @@ export class SearchEverywhere implements vscode.Disposable {
 
   /** Last row: include libraries and build output, when they are not already searched. */
   private footer(raw: string): SearchItem[] {
-    if (this.includeNonProject || this.tab === 'actions' || raw.trim() === '') {
+    if (this.includeNonProject || this.tab === 'actions' || this.tab === 'endpoints' || raw.trim() === '') {
       return [];
     }
     return [{ label: `$(library) ${t('Include non-project items')}`, description: t('compiled classes, libraries, build output'), run: () => this.setNonProject(true) }];
@@ -438,6 +456,8 @@ export class SearchEverywhere implements vscode.Disposable {
         return this.paged(await this.symbolItems(query, true, limit + 1), limit);
       case 'symbols':
         return this.paged(await this.symbolItems(query, false, limit + 1), limit);
+      case 'endpoints':
+        return this.paged(this.endpointItems(raw), limit);
       case 'actions':
         return this.actionItems(raw, LIMITS.tab);
       case 'text':
@@ -466,6 +486,8 @@ export class SearchEverywhere implements vscode.Disposable {
       [t('Classes'), this.paged(classes, limit)],
       [t('Files'), this.paged(files.filter((f) => !recentUris.has(f.description + f.label)), limit + 3)],
       [t('Symbols'), this.paged(symbols.filter((s) => !shownClasses.some((c) => c.label === s.label && c.description === s.description)), limit)],
+      // Only for something that looks like a URL: any word would find some.
+      [t('Endpoints'), raw.includes('/') ? this.paged(this.endpointItems(raw), limit) : []],
       [t('Actions'), this.actionItems(raw, LIMITS.all)],
     ];
     const found = sections.flatMap(([label, items]) => (items.length === 0 ? [] : [{ label, kind: vscode.QuickPickItemKind.Separator }, ...items]));
@@ -663,6 +685,21 @@ export class SearchEverywhere implements vscode.Disposable {
       this.symbolCache.delete(query);
       total -= entry.symbols.length;
     }
+  }
+
+  private endpointItems(raw: string): SearchItem[] {
+    const multiRoot = (vscode.workspace.workspaceFolders?.length ?? 0) > 1;
+    return (this.endpoints?.current ?? [])
+      .map((endpoint) => ({ endpoint, score: matchEndpoint(raw, endpoint) }))
+      .filter((e): e is typeof e & { score: number } => e.score !== undefined)
+      .sort((a, b) => b.score - a.score || a.endpoint.path.localeCompare(b.endpoint.path))
+      .map(({ endpoint }) => ({
+        label: [endpoint.methods.join(', '), endpoint.path].filter(Boolean).join(' '),
+        description: `${endpoint.className}.${endpoint.method} — ${vscode.workspace.asRelativePath(endpoint.uri, multiRoot)}`,
+        iconPath: new vscode.ThemeIcon('globe'),
+        buttons: [OPEN_TO_SIDE],
+        open: (toSide) => openLocation(endpoint.uri, toSide, new vscode.Position(endpoint.line, endpoint.character)),
+      }));
   }
 
   private actionItems(raw: string, limit: number): SearchItem[] {
