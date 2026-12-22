@@ -4,6 +4,7 @@ import { BranchWidget } from './branchWidget';
 import { registerChangeActions } from './changeActions';
 import { CommitView } from './commitView';
 import { Conflicts } from './conflicts';
+import { Patches } from './patches';
 import { GitLogView } from './gitLogView';
 import { NativeScmViews } from './scmViews';
 import { UnusedImports } from './unusedImports';
@@ -11,6 +12,7 @@ import { VcsService } from './vcsService';
 
 export interface Vcs {
   service: VcsService;
+  patches: Patches;
   commitView: CommitView;
   gitLog: GitLogView;
   disposables: vscode.Disposable[];
@@ -23,15 +25,18 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
   const service = new VcsService(context.workspaceState);
   const nativeScmViews = new NativeScmViews(context.globalState, log);
   const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible());
+  const patches = new Patches(service, log);
   const branches = new Branches(service, context.workspaceState, log);
   const gitLog = new GitLogView(context, service, log);
   return {
     service,
+    patches,
     commitView,
     gitLog,
     restoreNativeViews: () => nativeScmViews.restore(),
     disposables: [
       gitLog,
+      patches,
       new Conflicts(service, log, context.extensionUri),
       service,
       commitView,

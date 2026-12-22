@@ -240,6 +240,46 @@ suite('Version control', function () {
       assert.deepStrictEqual(conflictNames(), []);
     });
 
+    test('patches: made from local changes or a commit, applied, merged when the file has moved on', async () => {
+      const { patches } = api;
+      const patch = `${root}.patch`;
+      commitFile('old name.txt', '1\n2\n3\n', 'File to rename');
+      const latin1 = Buffer.from([0xe9, 0x0a]);
+      writeFileSync(file('b.txt'), latin1);
+      writeFileSync(file('é new.txt'), 'new\n');
+      writeFileSync(file('a.txt'), 'left out\n');
+      git('mv', 'old name.txt', 'new name.txt');
+      git('add', 'a.txt');
+      const status = git('status', '--porcelain');
+      try {
+        await patches.writeChanges([file('b.txt'), file('é new.txt'), file('new name.txt')], patch);
+        assert.strictEqual(git('status', '--porcelain'), status, 'the staging area is untouched');
+        git('reset', '--hard');
+        rmSync(file('é new.txt'), { force: true });
+        await patches.apply(patch);
+        assert.deepStrictEqual(readFileSync(file('b.txt')), latin1);
+        assert.strictEqual(readFileSync(file('é new.txt'), 'utf8'), 'new\n');
+        assert.ok(existsSync(file('new name.txt')) && !existsSync(file('old name.txt')));
+        assert.ok(!readFileSync(file('a.txt'), 'utf8').includes('left out'));
+        git('reset', '--hard');
+        for (const name of ['é new.txt', 'new name.txt']) {
+          rmSync(file(name), { force: true });
+        }
+
+        commitFile('a.txt', 'from the commit\n', 'Change a');
+        await patches.writeCommit('HEAD', patch);
+        git('reset', '--hard', 'HEAD~1');
+        commitFile('a.txt', 'meanwhile\n', 'Another change');
+        await patches.apply(patch);
+        await stoppedOn(undefined, ['a.txt']);
+        git('reset', '--hard');
+        writeFileSync(patch, readFileSync(patch, 'utf8').replace('index ', 'index 1111111'));
+        await assert.rejects(patches.apply(patch));
+      } finally {
+        rmSync(patch, { force: true });
+      }
+    });
+
     test('a merge with a file deleted on one side: taking the deletion removes the file', async () => {
       git('checkout', '-b', 'deleter', 'base');
       git('rm', 'b.txt');
