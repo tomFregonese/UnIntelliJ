@@ -89,6 +89,7 @@ export const MENUS = {
       ['unintellij.commit.rollback', '2_delete@1'],
     ]),
     ...commitMenu('changelist', [['unintellij.commit.rollback', '2_changes@1']]),
+    ...logMenu([['unintellij.git.showAtRevision', '2_branch@0']]),
     ...commitMenu(
       'changelist',
       [

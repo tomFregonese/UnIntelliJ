@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { registerRepositoryAtRevision } from './repositoryAtRevision';
 import { Branches } from './branches';
 import { BranchWidget } from './branchWidget';
 import { registerChangeActions } from './changeActions';
@@ -46,6 +47,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       vscode.commands.registerCommand('unintellij.vcsOperations', () => branches.vcsOperations()),
       vscode.commands.registerCommand('unintellij.branches', () => branches.showBranches()),
       vscode.commands.registerCommand('unintellij.newBranch', () => branches.newBranch()),
+      registerRepositoryAtRevision(service, log),
       vscode.commands.registerCommand('unintellij.git.showNativeScmViews', () => nativeScmViews.show()),
     ],
   };
