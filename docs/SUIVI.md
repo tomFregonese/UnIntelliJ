@@ -140,6 +140,7 @@ Cocher et dater quand c'est réglé.
   - choisir par cases à cocher les bases affichées (pas forcément toutes) ;
   - pour chaque base, choisir les schémas affichés par clic droit (« N of M », sélection par cases à cocher, comme IntelliJ) ;
   - le sélecteur des fichiers `.sql` suit ce choix.
+- [x] **Show Effective POM** et **Open Maven settings.xml** (clic droit sur un projet de la fenêtre Maven, ou Find Action) : le premier passe par `mvn help:effective-pom` (le plugin `help` vient du dépôt Maven configuré, comme pour n'importe quel goal ; Offline respecté) — fait le 2026-12-22.
 - [x] **4. Maven** : tool window Maven comme IntelliJ :
   - Lifecycle (clean, validate, compile, test, package, verify, install…) ;
   - Plugins et Dependencies ;

@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { mavenConfiguration } from '../run/configurations';
 import { MAVEN_RUNS_KEY, MavenRunData, rememberMavenRun } from '../run/runConfigLogic';
+import { EffectivePom, openMavenSettings } from './effectivePom';
 import { findWrapper, wrapperCommand } from './wrapper';
 import { dependencyLabel, KNOWN_GOALS, LIFECYCLE, mavenArgs, Plugin, Pom, Profile, parsePom, projectLabel, splitCommandLine } from './pomLogic';
 import { rememberSideView } from '../appearance/sideView';
@@ -45,6 +46,7 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
   private readonly disposables: vscode.Disposable[] = [];
   private projects: MavenProject[] | undefined;
   private loading: Promise<MavenProject[]> | undefined;
+  private readonly effectivePom = new EffectivePom();
   private lastClick: { key: string; time: number } | undefined;
 
   constructor(private readonly state: vscode.Memento) {
@@ -54,6 +56,7 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
       this.view,
       rememberSideView(state, 'unintellij.maven', this.view),
       this.changed,
+      this.effectivePom,
       watcher,
       watcher.onDidChange(() => this.reload()),
       watcher.onDidCreate(() => this.reload()),
@@ -65,6 +68,8 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
       vscode.commands.registerCommand('unintellij.maven.run', (node?: Node) => this.runNode(node ?? this.view.selection[0])),
       vscode.commands.registerCommand('unintellij.maven.executeGoal', (node?: Node) => this.executeGoal(node ?? this.view.selection[0])),
       vscode.commands.registerCommand('unintellij.maven.openPom', (node?: Node) => this.openPom(node ?? this.view.selection[0])),
+      vscode.commands.registerCommand('unintellij.maven.showEffectivePom', (node?: Node) => this.showEffectivePom(node ?? this.view.selection[0])),
+      vscode.commands.registerCommand('unintellij.maven.openSettings', () => openMavenSettings()),
       vscode.commands.registerCommand('unintellij.maven.toggleOffline', () => this.toggle('offline')),
       vscode.commands.registerCommand('unintellij.maven.toggleOfflineOff', () => this.toggle('offline')),
       vscode.commands.registerCommand('unintellij.maven.toggleSkipTests', () => this.toggle('skipTests')),
@@ -297,18 +302,35 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
     }
   }
 
-  /** Runs goals with the tool window options, as a temporary run configuration of the Run widget. */
-  async run(project: MavenProject, goals: string[]): Promise<void> {
+  private async showEffectivePom(node: Node | undefined): Promise<void> {
+    await this.load();
+    const project = this.projectOf(node);
+    if (!project) {
+      void vscode.window.showInformationMessage(t('No pom.xml in this workspace.'));
+      return;
+    }
+    const { cwd, argsFor } = this.commandLine(project);
+    await this.effectivePom.show({ name: project.pom.artifactId, pom: project.uri, folder: project.folder }, cwd, argsFor);
+  }
+
+  /** How Maven runs for a project, with the tool window options. */
+  private commandLine(project: MavenProject): { cwd: string; executable: string; argsFor: (goals: string[]) => string[] } {
     const { cwd, wrapper } = findWrapper(project.dir, project.folder?.uri.fsPath);
     const executable = wrapperCommand(wrapper);
-    const options = this.options;
-    const args = mavenArgs({ executable, goals, pomFile: path.relative(cwd, project.uri.fsPath).split(path.sep).join('/'), offline: options.offline, skipTests: options.skipTests, profiles: options.profiles });
+    const { offline, skipTests, profiles } = this.options;
+    const pomFile = path.relative(cwd, project.uri.fsPath).split(path.sep).join('/');
+    return { cwd, executable, argsFor: (goals) => mavenArgs({ executable, goals, pomFile, offline, skipTests, profiles }) };
+  }
+
+  /** Runs goals with the tool window options, as a temporary run configuration of the Run widget. */
+  async run(project: MavenProject, goals: string[]): Promise<void> {
+    const { cwd, executable, argsFor } = this.commandLine(project);
     const run: MavenRunData = {
       id: `maven:${project.uri.toString()}:${goals.join(' ')}`,
       name: `${projectLabel(project.pom)} [${goals.join(',')}]`,
       cwd,
       executable,
-      args,
+      args: argsFor(goals),
       folder: project.folder?.uri.toString(),
     };
     await this.state.update(MAVEN_RUNS_KEY, rememberMavenRun(this.state.get<MavenRunData[]>(MAVEN_RUNS_KEY, []), run));

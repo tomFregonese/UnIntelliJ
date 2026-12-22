@@ -144,6 +144,8 @@ export const MENUS = {
     { command: 'unintellij.maven.run', when: 'view == unintellij.maven && viewItem == goal', group: '1_run@1' },
     { command: 'unintellij.maven.executeGoal', when: 'view == unintellij.maven && viewItem =~ /^(project|goal)$/', group: '1_run@2' },
     { command: 'unintellij.maven.openPom', when: 'view == unintellij.maven && viewItem == project', group: '2_open@1' },
+    { command: 'unintellij.maven.showEffectivePom', when: 'view == unintellij.maven && viewItem == project', group: '2_open@2' },
+    { command: 'unintellij.maven.openSettings', when: 'view == unintellij.maven && viewItem == project', group: '2_open@3' },
   ],
 };
 

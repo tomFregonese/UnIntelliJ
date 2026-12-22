@@ -35,6 +35,8 @@
   "command.unintellij.maven.executeGoal": "Execute Maven Goal…",
   "command.unintellij.maven.run": "Run Maven Build",
   "command.unintellij.maven.openPom": "Open pom.xml",
+  "command.unintellij.maven.showEffectivePom": "Show Effective POM",
+  "command.unintellij.maven.openSettings": "Open Maven settings.xml",
   "command.unintellij.maven.click": "Maven Tree Click",
   "command.unintellij.vcs.noRepository": "Version Control (No Repository)",
   "command.unintellij.maven.toggleOffline": "Work Offline",

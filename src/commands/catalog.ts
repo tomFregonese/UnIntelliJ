@@ -57,6 +57,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.maven.executeGoal', title: 'Execute Maven Goal…', icon: '$(terminal)' },
   { command: 'unintellij.maven.run', title: 'Run Maven Build', icon: '$(play)', hidden: true },
   { command: 'unintellij.maven.openPom', title: 'Open pom.xml', hidden: true },
+  { command: 'unintellij.maven.showEffectivePom', title: 'Show Effective POM' },
+  { command: 'unintellij.maven.openSettings', title: 'Open Maven settings.xml' },
   { command: 'unintellij.maven.click', title: 'Maven Tree Click', hidden: true },
   { command: 'unintellij.vcs.noRepository', title: 'Version Control (No Repository)', hidden: true },
   { command: 'unintellij.maven.toggleOffline', title: 'Work Offline', icon: '$(globe)' },
