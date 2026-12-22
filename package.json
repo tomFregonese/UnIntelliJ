@@ -313,6 +313,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.gotoSuperMethod",
+        "title": "%command.unintellij.gotoSuperMethod%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.nextMethod",
         "title": "%command.unintellij.nextMethod%",
         "category": "%command.category%"
@@ -675,6 +680,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.project.jumpToSource",
+        "title": "%command.unintellij.project.jumpToSource%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.project.copyPath",
         "title": "%command.unintellij.project.copyPath%",
         "category": "%command.category%"
@@ -956,6 +966,10 @@
           "when": "false"
         },
         {
+          "command": "unintellij.gotoSuperMethod",
+          "when": "false"
+        },
+        {
           "command": "unintellij.editBreakpoint",
           "when": "false"
         },
@@ -1065,6 +1079,10 @@
         },
         {
           "command": "unintellij.project.paste",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.project.jumpToSource",
           "when": "false"
         },
         {
@@ -1654,6 +1672,26 @@
         "key": "ctrl+u",
         "command": "java.action.navigateToSuperImplementation",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoSuperMethod && (editorTextFocus && editorLangId == 'java' && javaLSReady)"
+      },
+      {
+        "key": "ctrl+u",
+        "command": "unintellij.gotoSuperMethod",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoSuperMethod && (editorTextFocus && editorLangId =~ /^(typescript|javascript)(react)?$/)"
+      },
+      {
+        "key": "f4",
+        "command": "list.select",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.EditSource && (listFocus && !inputFocus)"
+      },
+      {
+        "key": "f4",
+        "command": "unintellij.project.jumpToSource",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.EditSource && (unintellij.project.focused && !inputFocus)"
+      },
+      {
+        "key": "f4",
+        "command": "unintellij.commit.jumpToSource",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.EditSource && (unintellij.focusedView == 'unintellij.commit' && !inputFocus)"
       },
       {
         "key": "ctrl+alt+h",
@@ -2592,6 +2630,26 @@
         "key": "cmd+u",
         "command": "java.action.navigateToSuperImplementation",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoSuperMethod && (editorTextFocus && editorLangId == 'java' && javaLSReady)"
+      },
+      {
+        "key": "cmd+u",
+        "command": "unintellij.gotoSuperMethod",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoSuperMethod && (editorTextFocus && editorLangId =~ /^(typescript|javascript)(react)?$/)"
+      },
+      {
+        "key": "f4",
+        "command": "list.select",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.EditSource && (listFocus && !inputFocus)"
+      },
+      {
+        "key": "f4",
+        "command": "unintellij.project.jumpToSource",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.EditSource && (unintellij.project.focused && !inputFocus)"
+      },
+      {
+        "key": "f4",
+        "command": "unintellij.commit.jumpToSource",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.EditSource && (unintellij.focusedView == 'unintellij.commit' && !inputFocus)"
       },
       {
         "key": "ctrl+alt+h",

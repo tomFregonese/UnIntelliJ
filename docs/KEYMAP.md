@@ -24,6 +24,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Go to Implementation(s) | `Ctrl+Alt+B` | `⌘⌥B` | `GotoImplementation` |
 | Go to Type Declaration | `Ctrl+Shift+B` | `⌘⇧B` | `GotoTypeDeclaration` |
 | Go to Super Method | `Ctrl+U` | `⌘U` | `GotoSuperMethod` |
+| Jump to Source | `F4` | `F4` | `EditSource` |
 | Call Hierarchy | `Ctrl+Alt+H` | `⌃⌥H` | `CallHierarchy` |
 | Type Hierarchy | `Ctrl+H` | `⌃H` | `TypeHierarchy` |
 | Find Usages | `Alt+F7` | `⌥F7` | `FindUsages` |

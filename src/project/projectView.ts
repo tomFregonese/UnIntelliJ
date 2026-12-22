@@ -95,6 +95,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       vscode.commands.registerCommand('unintellij.project.copy', (ctx?: ProjectContext) => this.toClipboard(ctx, false)),
       vscode.commands.registerCommand('unintellij.project.cut', (ctx?: ProjectContext) => this.toClipboard(ctx, true)),
       vscode.commands.registerCommand('unintellij.project.paste', (ctx?: ProjectContext) => this.paste(ctx)),
+      vscode.commands.registerCommand('unintellij.project.jumpToSource', () => this.jumpToSource()),
       vscode.commands.registerCommand('unintellij.project.copyPath', (ctx?: ProjectContext) => this.copyPaths(ctx, false)),
       vscode.commands.registerCommand('unintellij.project.copyRelativePath', (ctx?: ProjectContext) => this.copyPaths(ctx, true)),
       vscode.commands.registerCommand('unintellij.project.revealInOs', (ctx?: ProjectContext) => this.withUri(ctx, (uri) => vscode.commands.executeCommand('revealFileInOS', uri))),
@@ -659,6 +660,14 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     targets.forEach((x) => edit.deleteFile(x.uri, { recursive: true, ignoreIfNotExists: true }));
     await vscode.workspace.applyEdit(edit);
     this.refresh();
+  }
+
+  private async jumpToSource(): Promise<void> {
+    for (const { uri, directory } of this.entries()) {
+      if (!directory) {
+        await vscode.commands.executeCommand('vscode.open', uri, { preview: false });
+      }
+    }
   }
 
   private async copyPaths(ctx: ProjectContext | undefined, relative: boolean): Promise<void> {

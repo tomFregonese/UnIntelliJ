@@ -90,4 +90,29 @@ suite('Keymap and commands', () => {
     await vscode.commands.executeCommand('unintellij.previousMethod');
     assert.strictEqual(editor.selection.active.line, 8, 'findUser again');
   });
+
+  test('Go to Super Method finds the method in the closest parent that declares it', async () => {
+    const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, `.tmp-super-${Date.now()}.ts`);
+    const source = ['interface Shape {', '  area(): number;', '}', 'class Base implements Shape {', '  area() { return 0; }', '  name() { return ""; }', '}', 'class Middle extends Base {}', 'class Square extends Middle {', '  area() { return 1; }', '  name() { return "square"; }', '}', ''];
+    await vscode.workspace.fs.writeFile(uri, Buffer.from(source.join('\n')));
+    try {
+      const editor = await vscode.window.showTextDocument(uri);
+      const from = async (line: number, character: number) => {
+        editor.selection = new vscode.Selection(line, character, line, character);
+        await vscode.commands.executeCommand('unintellij.gotoSuperMethod');
+        return vscode.window.activeTextEditor!.selection.active.line;
+      };
+      for (let i = 0; i < 100 && (await from(9, 4)) === 9; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100)); // The TypeScript server starts.
+      }
+      assert.strictEqual(await from(9, 4), 4, 'through Middle, which does not declare it');
+      assert.strictEqual(await from(10, 20), 5, 'from the body');
+      assert.strictEqual(await from(4, 4), 1, 'in an interface');
+      assert.strictEqual(await from(8, 8), 7, 'the class itself: its parent');
+      assert.strictEqual(await from(1, 4), 1, 'nothing above: the caret stays');
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+      await vscode.workspace.fs.delete(uri);
+    }
+  });
 });

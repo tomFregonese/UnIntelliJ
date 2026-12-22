@@ -472,6 +472,9 @@ window.addEventListener('message', (event: MessageEvent<ToCommitView>) => {
     case 'commitAndPush':
       commit(true);
       break;
+    case 'jumpToSource':
+      vscode.postMessage({ type: 'openSource', paths: [...selection] });
+      break;
     case 'focusMessage':
       document.getElementById('message')?.focus();
       break;

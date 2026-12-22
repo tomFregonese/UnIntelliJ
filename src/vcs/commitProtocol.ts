@@ -54,6 +54,8 @@ export type FromCommitView =
   | { type: 'diff'; path: string }
   /** Single click / arrow keys: diff in the editor, focus stays in the Commit tool window. */
   | { type: 'preview'; path: string }
+  /** Answer to `jumpToSource`. */
+  | { type: 'openSource'; paths: string[] }
   | { type: 'refresh' }
   | { type: 'rollback'; paths: string[] }
   | { type: 'newChangelist' }
@@ -66,6 +68,8 @@ export type ToCommitView =
   | { type: 'amendTargets'; targets: AmendTarget[] }
   | { type: 'committed' }
   | { type: 'focusMessage' }
+  /** F4: the page knows which files are selected. */
+  | { type: 'jumpToSource' }
   /** Same as the Commit and Push button. */
   | { type: 'commitAndPush' }
   | { type: 'busy'; busy: boolean };
