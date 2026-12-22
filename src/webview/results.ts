@@ -6,6 +6,7 @@ import type { FromResultsWebview, ResultsModel, ResultTab, ToResultsWebview } fr
 import { setLanguage, t, type Language } from '../i18n/i18n';
 import { h } from './results/dom';
 import { renderTableFilters } from './results/filterBar';
+import { planTree } from './results/planTree';
 import { afterRender, grid, onKey, pendingBar, pendingCount, toolbarItems } from './results/tableEditor';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
@@ -84,6 +85,8 @@ function render(): void {
       body.push(bar);
     }
     body.push(grid(tab, tab.table ? tab.table.page * tab.table.pageSize : 0, render));
+  } else if (tab.plan?.length) {
+    body.push(planTree(tab, tab.plan, render));
   } else if (tab.columns.length > 0) {
     body.push(
       h(

@@ -568,6 +568,16 @@
         "icon": "$(play)"
       },
       {
+        "command": "unintellij.database.explainPlan",
+        "title": "%command.unintellij.database.explainPlan%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.database.explainAnalyse",
+        "title": "%command.unintellij.database.explainAnalyse%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.database.executeFile",
         "title": "%command.unintellij.database.executeFile%",
         "category": "%command.category%"
@@ -1377,6 +1387,18 @@
         {
           "command": "unintellij.change.copyOriginal",
           "group": "navigation@2"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "unintellij.database.explainPlan",
+          "when": "editorLangId == sql",
+          "group": "1_unintellij_sql@1"
+        },
+        {
+          "command": "unintellij.database.explainAnalyse",
+          "when": "editorLangId == sql",
+          "group": "1_unintellij_sql@2"
         }
       ],
       "editor/title": [

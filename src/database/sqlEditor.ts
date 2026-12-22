@@ -3,8 +3,9 @@ import { t } from '../i18n/i18n';
 import { Connections, DataSourceStore } from './connections';
 import { COLOR_VALUES, DataSource, describeSource, inDatabase, sessionKey, shownDatabases, visibleSchemas } from './dataSourceLogic';
 import { dialectOf } from './dialect';
+import { ExplainMode, explainPrefix } from './explainLogic';
 import { ResultsView } from './resultsView';
-import { isModification, isUnsafeModification, splitStatements, Statement, statementAt } from './sqlLogic';
+import { changesData, isModification, isUnsafeModification, splitStatements, Statement, statementAt } from './sqlLogic';
 
 const ATTACH_KEY = 'database.attachedFiles';
 
@@ -67,6 +68,8 @@ export class SqlEditor implements vscode.Disposable {
       vscode.languages.registerCompletionItemProvider({ language: 'sql' }, { provideCompletionItems: (d) => this.complete(d) }, '.'),
       vscode.commands.registerCommand('unintellij.database.selectSource', () => this.selectSource()),
       vscode.commands.registerCommand('unintellij.database.execute', () => this.executeAtCaret()),
+      vscode.commands.registerCommand('unintellij.database.explainPlan', () => this.executeAtCaret('plan')),
+      vscode.commands.registerCommand('unintellij.database.explainAnalyse', () => this.executeAtCaret('analyse')),
       vscode.commands.registerCommand('unintellij.database.executeFile', () => this.executeFile()),
       vscode.commands.registerCommand('unintellij.database.cancel', () => this.cancel()),
       vscode.commands.registerCommand('unintellij.database.toggleAutoCommit', () => this.toggleAutoCommit()),
@@ -228,7 +231,7 @@ export class SqlEditor implements vscode.Disposable {
     return attached;
   }
 
-  private async executeAtCaret(): Promise<void> {
+  private async executeAtCaret(explain?: ExplainMode): Promise<void> {
     const editor = vscode.window.activeTextEditor;
     if (!editor || !isSql(editor.document)) {
       return;
@@ -240,7 +243,7 @@ export class SqlEditor implements vscode.Disposable {
       ? statementAt(text, document.offsetAt(selection.active))
       : { text: document.getText(selection).trim(), start: document.offsetAt(selection.start), end: document.offsetAt(selection.end) };
     if (statement?.text) {
-      await this.executeStatements(document, selection.isEmpty ? [statement] : splitStatements(statement.text).map((s) => ({ ...s, start: s.start + statement.start, end: s.end + statement.start })));
+      await this.executeStatements(document, selection.isEmpty ? [statement] : splitStatements(statement.text).map((s) => ({ ...s, start: s.start + statement.start, end: s.end + statement.start })), explain);
     }
   }
 
@@ -251,18 +254,25 @@ export class SqlEditor implements vscode.Disposable {
     }
   }
 
-  private async executeStatements(document: vscode.TextDocument, statements: Statement[]): Promise<boolean> {
+  private async executeStatements(document: vscode.TextDocument, statements: Statement[], explain?: ExplainMode): Promise<boolean> {
     const target = await this.target(document);
     if (!target || statements.length === 0) {
       return false;
     }
     this.diagnostics.delete(document.uri);
     for (const statement of statements) {
-      if (target.source.readOnly && isModification(statement.text)) {
+      // Explain Plan runs nothing.
+      if (explain !== 'plan' && target.source.readOnly && isModification(statement.text)) {
         void vscode.window.showErrorMessage(t('{0} is read-only: this statement modifies data.', target.source.name));
         return false;
       }
-      if (isUnsafeModification(statement.text)) {
+      if (explain === 'analyse' && changesData(statement.text)) {
+        const run = t('Execute');
+        const answer = await vscode.window.showWarningMessage(t('Explain Analyse runs the statement: the data will really be changed. Execute anyway?'), { modal: true }, run);
+        if (answer !== run) {
+          return false;
+        }
+      } else if (!explain && isUnsafeModification(statement.text)) {
         const run = t('Execute');
         const answer = await vscode.window.showWarningMessage(t('Unsafe query: {0} without WHERE modifies every row. Execute anyway?', statement.text.trim().split(/\s+/)[0].toUpperCase()), { modal: true }, run);
         if (answer !== run) {
@@ -274,19 +284,23 @@ export class SqlEditor implements vscode.Disposable {
           await this.connections.query(target.source, 'BEGIN');
           this.inTransaction.add(sessionKey(target.source));
         }
-        await this.results.run(target.source, statement.text, target.schema);
+        if (explain) {
+          await this.results.explain(target.source, statement.text, explain, target.schema);
+        } else {
+          await this.results.run(target.source, statement.text, target.schema);
+        }
       } catch (error) {
-        this.reportError(document, statement, error);
+        this.reportError(document, statement, error, explain ? explainPrefix(target.source.driver, explain).length : 0);
         return false;
       }
     }
     return true;
   }
 
-  /** Puts the server error on the failing statement (PostgreSQL gives a 1-based character position). */
-  private reportError(document: vscode.TextDocument, statement: Statement, error: unknown): void {
+  /** Puts the server error on the failing statement (PostgreSQL gives a 1-based character position, in what was sent: `prefix` characters more). */
+  private reportError(document: vscode.TextDocument, statement: Statement, error: unknown, prefix: number): void {
     const message = error instanceof Error ? error.message : String(error);
-    const position = Number((error as { position?: string }).position);
+    const position = Number((error as { position?: string }).position) - prefix;
     const startOffset = statement.start + (Number.isFinite(position) && position > 0 ? position - 1 : 0);
     const start = document.positionAt(startOffset);
     const range = Number.isFinite(position) && position > 0 ? document.getWordRangeAtPosition(start) ?? new vscode.Range(start, start.translate(0, 1)) : new vscode.Range(document.positionAt(statement.start), document.positionAt(statement.end));

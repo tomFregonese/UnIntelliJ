@@ -649,3 +649,27 @@ textarea.cell-editor {
 .completion .kind.keyword {
   color: var(--vscode-symbolIcon-keywordForeground, var(--vscode-foreground));
 }
+
+/* Explain Plan: a tree in the first column. */
+.plan .operation {
+  user-select: none;
+}
+
+.plan .fold {
+  display: inline-block;
+  width: 16px;
+  margin-right: 2px;
+  vertical-align: middle;
+}
+
+.plan .fold.icon {
+  cursor: pointer;
+}
+
+.plan .params {
+  max-width: 640px;
+}
+
+.plan .figure {
+  text-align: right;
+}
