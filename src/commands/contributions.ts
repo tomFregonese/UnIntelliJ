@@ -78,6 +78,7 @@ export const MENUS = {
       ['unintellij.git.dropCommit', '4_history@4'],
     ]),
     ...logMenu([['unintellij.git.cherryPick', '3_change@1']], '(last )?commits?'),
+    { command: 'unintellij.git.compareVersions', when: "webviewId == 'unintellij.gitLog' && comparable", group: '0_compare@1' },
     ...logMenu([['unintellij.git.undoCommit', '4_history@1']], 'last commit'),
     ...logMenu([['unintellij.git.squashCommits', '4_history@3']], 'commits'),
     ...commitMenu('file', [

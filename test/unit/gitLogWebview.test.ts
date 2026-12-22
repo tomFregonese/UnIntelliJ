@@ -74,6 +74,24 @@ describe('Git log webview', () => {
     expect(document.querySelectorAll('.commit.selected').length).toBe(1);
   });
 
+  it('compares two selected commits, until the selection changes', async () => {
+    const row = (i: number) => document.querySelectorAll<HTMLElement>('.commit')[i];
+    const comparable = (i: number) => JSON.parse(row(i).dataset.vscodeContext!).comparable;
+    row(0).click();
+    expect(comparable(0)).toBe(false);
+    row(2).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    expect([0, 1, 2].map(comparable)).toEqual([true, false, true]);
+    const [to, from] = [commits[0].hash, commits[2].hash];
+    const file = { status: 'M', path: 'src/a.ts' };
+    await deliver({ type: 'comparison', comparison: { from, to, files: [file] } });
+    document.querySelector<HTMLElement>('.details .file')!.click();
+    expect(sent.at(-1)).toEqual({ type: 'openDiff', from, hash: to, file });
+    row(1).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    expect(comparable(0)).toBe(false);
+    expect(document.querySelector('.details')!.textContent).toBe('3 commits selected');
+    row(0).click();
+  });
+
   it('edits a message in place: F2, typed text kept by a refresh, Ctrl+Enter, Escape', async () => {
     const press = (el: Element, key: string, init: KeyboardEventInit = {}) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
     const editor = () => document.querySelector<HTMLTextAreaElement>('.message-editor textarea');

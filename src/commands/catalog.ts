@@ -145,6 +145,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.git.dropCommit', title: 'Drop Commit', hidden: true },
   { command: 'unintellij.git.undoCommit', title: 'Undo Commit…' },
   { command: 'unintellij.git.editCommitMessage', title: 'Edit Commit Message…', hidden: true },
+  { command: 'unintellij.git.compareVersions', title: 'Compare Versions', hidden: true },
   { command: 'unintellij.git.squashCommits', title: 'Squash Commits…', hidden: true },
   { command: 'unintellij.git.resetToHere', title: 'Reset Current Branch to Here…', hidden: true },
   // Version control

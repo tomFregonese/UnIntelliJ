@@ -1,7 +1,7 @@
 /** Git tool window (log) UI: filters, commit graph, details. Runs in the webview. */
-import type { CommitDetails, CommitContext, CommitRow, FromGitLog, LogFilters, ToGitLog } from '../vcs/gitLogProtocol';
+import type { CommitDetails, CommitContext, CommitRow, Comparison, FileIcons, FromGitLog, LogFilters, ToGitLog } from '../vcs/gitLogProtocol';
 import { buildBranchTree, filterBranchTree, firstBranch, matchRange, type BranchNode } from '../vcs/branchTreeLogic';
-import type { GraphRow } from '../vcs/logLogic';
+import type { ChangedFile, GraphRow } from '../vcs/logLogic';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
@@ -41,6 +41,8 @@ let rangeEnd: string | undefined;
 /** The message being edited: of one commit, or of the commit that several will become. */
 let editing: { hashes: string[]; message: string; pushed: boolean } | undefined;
 let details: CommitDetails | undefined;
+/** The two selected commits compared, shown as long as they stay the selection. */
+let comparison: Comparison | undefined;
 let unavailable: string | undefined;
 let textTimer: ReturnType<typeof setTimeout> | undefined;
 /** The Branches panel (IntelliJ's): open by default, except in the narrow side bar where it would crowd the log. */
@@ -153,6 +155,7 @@ function commitContext(commit: CommitRow): string {
     webviewSection: several ? 'commits' : isLast ? 'last commit' : 'commit',
     hash: commit.hash,
     hashes: several ? commits.map((c) => c.hash).filter(isSelected) : [commit.hash],
+    comparable: several && alsoSelected.size === 1,
     preventDefaultContextMenuItems: true,
   };
   return JSON.stringify(context);
@@ -396,9 +399,34 @@ function renderMessageEditor({ hashes, message, pushed }: NonNullable<typeof edi
   );
 }
 
+function renderFiles(files: readonly ChangedFile[], icons: FileIcons | undefined, hash: string, from?: string): HTMLElement {
+  return h(
+    'div',
+    { className: 'files' },
+    ...files.map((file) =>
+      h(
+        'div',
+        { className: 'file', title: file.oldPath ? `${file.oldPath} → ${file.path}` : file.path, onClick: () => vscode.postMessage({ type: 'openDiff', from, hash, file }) },
+        ...fileIcons(icons?.[file.path.split('/').pop()!]),
+        h('span', { className: `name status-${file.status}` }, file.path.split('/').pop()!),
+        h('span', { className: 'dir' }, file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : ''),
+      ),
+    ),
+  );
+}
+
 function renderDetails(): HTMLElement {
   if (editing) {
     return renderMessageEditor(editing);
+  }
+  if (comparison && alsoSelected.size === 1 && isSelected(comparison.from) && isSelected(comparison.to)) {
+    const { from, to, files, icons } = comparison;
+    return h(
+      'div',
+      { className: 'details' },
+      files.length > 0 ? renderFiles(files, icons, to, from) : h('div', { className: 'empty' }, t('The two versions are identical')),
+      h('div', { className: 'meta' }, t('Changes from {0} to {1}', from.slice(0, 8), to.slice(0, 8))),
+    );
   }
   if (alsoSelected.size > 0) {
     return h('div', { className: 'details empty' }, t('{0} commits selected', String(alsoSelected.size + 1)));
@@ -413,19 +441,7 @@ function renderDetails(): HTMLElement {
   return h(
     'div',
     { className: 'details' },
-    h(
-      'div',
-      { className: 'files' },
-      ...d.files.map((file) =>
-        h(
-          'div',
-          { className: 'file', title: file.oldPath ? `${file.oldPath} → ${file.path}` : file.path, onClick: () => vscode.postMessage({ type: 'openDiff', hash: d.hash, file }) },
-          ...fileIcons(d.icons?.[file.path.split('/').pop()!]),
-          h('span', { className: `name status-${file.status}` }, file.path.split('/').pop()!),
-          h('span', { className: 'dir' }, file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : ''),
-        ),
-      ),
-    ),
+    renderFiles(d.files, d.icons, d.hash),
     h('div', { className: 'message' }, d.message),
     h('div', { className: 'meta' }, `${d.hash.slice(0, 8)} ${d.author} <${d.email}> on ${d.date}`),
   );
@@ -519,6 +535,9 @@ window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
     document.querySelector<HTMLElement>('.log')?.focus();
   } else if (data.type === 'details') {
     details = data.details;
+    render();
+  } else if (data.type === 'comparison') {
+    comparison = data.comparison;
     render();
   } else if (data.type === 'unavailable') {
     unavailable = data.reason;

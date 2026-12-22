@@ -131,6 +131,22 @@ suite('Version control', function () {
     assert.strictEqual(details.message, 'Commit a and c (amended)');
   });
 
+  test('Git log: two versions compared, with an accented file name', async () => {
+    git('checkout', '-q', '-b', 'compared');
+    git('mv', 'c.txt', 'd.txt');
+    writeFileSync(file('été.txt'), 'x\n');
+    git('add', 'été.txt');
+    git('commit', '-m', 'Summer');
+    const [to, from] = ['HEAD', 'HEAD~2'].map((ref) => git('rev-parse', ref).trim());
+    const compared = async (a: string, b: string) => (await api.vcs.gitLog.compare(a, b)).files.map((f) => `${f.status} ${f.path}`).sort();
+    // c.txt, added then renamed in between, is only an added d.txt.
+    assert.deepStrictEqual(await compared(from, to), ['A d.txt', 'A été.txt', 'M a.txt']);
+    assert.deepStrictEqual(await compared(to, to), []);
+    assert.ok((await api.vcs.gitLog.details(to)).files.some((f) => f.path === 'été.txt'));
+    git('checkout', '-q', 'main');
+    git('branch', '-D', 'compared');
+  });
+
   test('git operations run in the repository and refresh its state', async () => {
     await api.vcs.service.git(['checkout', '-b', 'feature/login']);
     await eventually('branch switched', () => api.vcs.service.repository?.state.HEAD?.name === 'feature/login');
