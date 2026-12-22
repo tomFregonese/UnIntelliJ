@@ -24,6 +24,7 @@ import type { TabId } from './search/searchEverywhere';
 import { registerSettingsCommands } from './settings/commands';
 import { SetupPrompt } from './settings/setupPrompt';
 import { ExtensionPacks, setExtensionsFolder } from './settings/packInstaller';
+import { registerBuildProject } from './run/buildProject';
 import { MavenView } from './maven/mavenView';
 import { revertPreset } from './settings/preset';
 import { applyChanges } from './settings/settingsPanel';
@@ -143,6 +144,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     userKeybindings,
     new RunWidget(context.workspaceState, context.extensionUri),
     new GutterRunner(log),
+    registerBuildProject(),
     registerLaunchFileActions(),
     new StatusDetails(),
     ...registerDatabase(context),

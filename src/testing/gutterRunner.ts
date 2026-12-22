@@ -35,12 +35,15 @@ function findUp(file: vscode.Uri, marker: string): string | undefined {
   return undefined;
 }
 
-/** Runs a shell command (or a prepared execution) as a task in the Run panel; resolves with its exit code. */
-function runTask(name: string, cwd: string, command: string | vscode.ShellExecution, folder: vscode.WorkspaceFolder | undefined): Promise<number | undefined> {
+/**
+ * Runs a shell command (or a prepared execution) as a task in the Run panel; resolves with its exit code.
+ * With a problem matcher it stays in the background: the errors go to Problems.
+ */
+export function runTask(name: string, cwd: string, command: string | vscode.ShellExecution, folder: vscode.WorkspaceFolder | undefined, matcher?: string): Promise<number | undefined> {
   const execution = typeof command === 'string' ? new vscode.ShellExecution(command, { cwd }) : command;
   const definition = { type: 'unintellij-run', command: typeof command === 'string' ? command : name };
-  const task = new vscode.Task(definition, folder ?? vscode.TaskScope.Workspace, name, t('UnIntelliJ'), execution);
-  task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true };
+  const task = new vscode.Task(definition, folder ?? vscode.TaskScope.Workspace, name, t('UnIntelliJ'), execution, matcher);
+  task.presentationOptions = { reveal: matcher ? vscode.TaskRevealKind.Never : vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true };
   return new Promise((resolve, reject) => {
     vscode.tasks.executeTask(task).then((execution) => {
       const listener = vscode.tasks.onDidEndTaskProcess((e) => {

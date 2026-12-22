@@ -86,6 +86,7 @@
   "command.unintellij.run": "Run",
   "command.unintellij.run.editConfigurations": "Edit Configurations…",
   "command.unintellij.debug": "Debug",
+  "command.unintellij.buildProject": "Build Project",
   "command.unintellij.runContext": "Run Context Configuration",
   "command.unintellij.debugContext": "Debug Context Configuration",
   "command.unintellij.stop": "Stop",
