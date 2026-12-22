@@ -16,6 +16,7 @@
   "command.unintellij.previousMethod": "Previous Method",
   "command.unintellij.toggleCase": "Toggle Case",
   "command.unintellij.viewBreakpoints": "View Breakpoints…",
+  "command.unintellij.evaluateExpression": "Evaluate Expression…",
   "command.unintellij.editBreakpoint": "Edit Breakpoint",
   "command.unintellij.showSettings": "Settings…",
   "command.unintellij.showKeymapSettings": "Settings: Keymap",

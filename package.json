@@ -333,6 +333,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.evaluateExpression",
+        "title": "%command.unintellij.evaluateExpression%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.editBreakpoint",
         "title": "%command.unintellij.editBreakpoint%",
         "category": "%command.category%"
@@ -2465,7 +2470,7 @@
       },
       {
         "key": "alt+f8",
-        "command": "editor.debug.action.selectionToRepl",
+        "command": "unintellij.evaluateExpression",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.EvaluateExpression && (inDebugMode)"
       },
       {
@@ -3403,7 +3408,7 @@
       },
       {
         "key": "alt+f8",
-        "command": "editor.debug.action.selectionToRepl",
+        "command": "unintellij.evaluateExpression",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.EvaluateExpression && (inDebugMode)"
       },
       {

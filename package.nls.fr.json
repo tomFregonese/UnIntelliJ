@@ -16,6 +16,7 @@
   "command.unintellij.previousMethod": "Méthode précédente",
   "command.unintellij.toggleCase": "Changer la casse",
   "command.unintellij.viewBreakpoints": "Voir les points d'arrêt…",
+  "command.unintellij.evaluateExpression": "Évaluer une expression…",
   "command.unintellij.editBreakpoint": "Modifier le point d'arrêt",
   "command.unintellij.showSettings": "Paramètres…",
   "command.unintellij.showKeymapSettings": "Paramètres : raccourcis clavier",

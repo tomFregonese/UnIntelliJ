@@ -33,6 +33,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.previousMethod', title: 'Previous Method' },
   { command: 'unintellij.toggleCase', title: 'Toggle Case' },
   { command: 'unintellij.viewBreakpoints', title: 'View Breakpoints…' },
+  { command: 'unintellij.evaluateExpression', title: 'Evaluate Expression…' },
   { command: 'unintellij.editBreakpoint', title: 'Edit Breakpoint', hidden: true },
   // Settings
   { command: 'unintellij.showSettings', title: 'Settings…' },

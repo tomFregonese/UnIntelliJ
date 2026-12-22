@@ -240,7 +240,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'SmartStepInto', name: 'Smart Step Into', category: 'Run and Debug', windows: 'shift+f7', macos: 'shift+f7', command: 'editor.debug.action.stepIntoTargets', when: `${DEBUGGING} && stepIntoTargetsSupported` },
   { id: 'StepOut', name: 'Step Out', category: 'Run and Debug', windows: 'shift+f8', macos: 'shift+f8', command: 'workbench.action.debug.stepOut', when: DEBUGGING },
   { id: 'Resume', name: 'Resume Program', category: 'Run and Debug', windows: 'f9', macos: 'cmd+alt+r', command: 'workbench.action.debug.continue', when: DEBUGGING },
-  { id: 'EvaluateExpression', name: 'Evaluate Expression…', category: 'Run and Debug', windows: 'alt+f8', macos: 'alt+f8', command: 'editor.debug.action.selectionToRepl', when: DEBUGGING },
+  { id: 'EvaluateExpression', name: 'Evaluate Expression…', category: 'Run and Debug', windows: 'alt+f8', macos: 'alt+f8', command: 'unintellij.evaluateExpression', when: DEBUGGING },
   { id: 'QuickEvaluateExpression', name: 'Quick Evaluate Expression', category: 'Run and Debug', windows: 'ctrl+alt+f8', macos: 'cmd+alt+f8', command: 'editor.debug.action.showDebugHover', when: `${DEBUGGING} && editorTextFocus` },
   { id: 'Debugger.AddToWatch', name: 'Add to Watches', category: 'Run and Debug', command: 'editor.debug.action.selectionToWatch', when: DEBUGGING },
   { id: 'RunToCursor', name: 'Run to Cursor', category: 'Run and Debug', windows: 'alt+f9', macos: 'alt+f9', command: 'editor.debug.action.runToCursor', when: DEBUGGING },
