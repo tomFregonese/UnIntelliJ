@@ -22,6 +22,8 @@
   "command.unintellij.inspection.warning": "Warnings in This File",
   "command.unintellij.inspection.error": "Errors in This File",
   "command.unintellij.pdf.zoomIn": "PDF: Zoom In",
+  "command.unintellij.expandWord": "Cyclic Expand Word",
+  "command.unintellij.expandWordBackward": "Cyclic Expand Word (Backward)",
   "command.unintellij.pdf.zoomOut": "PDF: Zoom Out",
   "command.unintellij.pdf.actualSize": "PDF: Actual Size",
   "command.unintellij.pdf.fitWidth": "PDF: Fit Width",
