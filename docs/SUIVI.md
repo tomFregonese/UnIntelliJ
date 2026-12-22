@@ -42,6 +42,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Actions** : les commandes internes de VS Code n'ont pas de titre accessible aux extensions ; l'entrée « All Commands… » ouvre la palette native pour elles.
 - [x] **Java** : Classes/Symbols ne dépendent plus de jdtls pour les classes du projet (index du projet, 2026-12-11) ; jdtls n'apporte plus que les classes des bibliothèques (« Include non-project items »).
 - [ ] **Index du projet** : déclarations lues par nos propres analyseurs (Java, Kotlin, TypeScript/JavaScript, C#, Go, Swift, Python), validés sur le JDK, la bibliothèque Python, nos projets TS et C#. Autres langages (Rust, PHP, C/C++…) : seulement par leur serveur de langage. Fichiers non enregistrés : indexés à l'enregistrement. À essayer au travail sous Windows (gros projet Angular + Spring).
+- [x] **Select In…** (Alt+F1 : vue Project, structure, Git log, explorateur du système, terminal) et **Jump to Navigation Bar** (Alt+Home / ⌘↑ : popup du dossier du fichier, où l'on se déplace) — fait le 2026-12-22.
 
 ## Lot 6 — Fenêtre Settings
 

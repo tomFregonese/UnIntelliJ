@@ -35,7 +35,8 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Next Highlighted Error | `F2` | `F2` | `GotoNextError` |
 | Previous Highlighted Error | `Shift+F2` | `⇧F2` | `GotoPreviousError` |
 | Related Symbol… | `Ctrl+Alt+HOME` | `⌃⌘↑` | `GotoRelated` |
-| Select In… (Project View) | `Alt+F1` | `⌥F1` | `SelectIn` |
+| Select In… | `Alt+F1` | `⌥F1` | `SelectIn` |
+| Jump to Navigation Bar | `Alt+HOME` | `⌘↑` | `ShowNavBar` |
 | Find | `Ctrl+F` | `⌘F` | `Find` |
 | Replace | `Ctrl+R` | `⌘R` | `Replace` |
 | Find in Files | `Ctrl+Shift+F` | `⌘⇧F` | `FindInPath` |

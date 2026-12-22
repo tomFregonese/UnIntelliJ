@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import { jumpToNavigationBar } from './navigationBar';
+import { selectIn } from './selectIn';
 import { t } from '../i18n/i18n';
 import { ProjectIndex } from '../indexing/projectIndex';
 import { ChosenResults } from '../search/chosen';
@@ -50,6 +52,8 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.searchEverywhere.nextTab', () => searchEverywhere.cycleTab(1)),
       vscode.commands.registerCommand('unintellij.searchEverywhere.previousTab', () => searchEverywhere.cycleTab(-1)),
       vscode.commands.registerCommand('unintellij.recentFiles', () => recent.showRecentFiles()),
+      vscode.commands.registerCommand('unintellij.selectIn', selectIn),
+      vscode.commands.registerCommand('unintellij.jumpToNavigationBar', () => jumpToNavigationBar(context.extensionUri)),
       vscode.commands.registerCommand('unintellij.recentLocations', () => recent.showRecentLocations()),
       vscode.commands.registerCommand('unintellij.fileStructure', () => showFileStructure(context.extensionUri)),
       vscode.commands.registerCommand('unintellij.invalidateCaches', () => invalidateCaches(projectIndex)),

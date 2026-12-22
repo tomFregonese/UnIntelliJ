@@ -6,6 +6,8 @@
   "command.unintellij.gotoClass": "Go to Class…",
   "command.unintellij.gotoFile": "Go to File…",
   "command.unintellij.gotoSymbol": "Go to Symbol…",
+  "command.unintellij.selectIn": "Select In…",
+  "command.unintellij.jumpToNavigationBar": "Jump to Navigation Bar",
   "command.unintellij.recentFiles": "Recent Files",
   "command.unintellij.recentLocations": "Recent Locations",
   "command.unintellij.fileStructure": "File Structure",

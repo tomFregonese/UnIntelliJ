@@ -22,6 +22,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.gotoClass', title: 'Go to Class…' },
   { command: 'unintellij.gotoFile', title: 'Go to File…' },
   { command: 'unintellij.gotoSymbol', title: 'Go to Symbol…' },
+  { command: 'unintellij.selectIn', title: 'Select In…' },
+  { command: 'unintellij.jumpToNavigationBar', title: 'Jump to Navigation Bar' },
   { command: 'unintellij.recentFiles', title: 'Recent Files' },
   { command: 'unintellij.recentLocations', title: 'Recent Locations' },
   { command: 'unintellij.fileStructure', title: 'File Structure' },
