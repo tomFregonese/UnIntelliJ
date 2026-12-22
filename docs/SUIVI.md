@@ -34,6 +34,8 @@ Cocher et dater quand c'est réglé.
 
 - [x] **Raccourcis IntelliJ manquants** : une soixantaine d'actions ajoutées le 2026-12-21 (hiérarchies d'appels et de types, Introduce Constant / Field / Parameter, Change Signature, Override / Implement Methods, dernier endroit modifié, Commit and Push, Services…). Introduce Variable lance directement l'extraction en Java et TypeScript.
 
+- [x] **Go to Test** (Ctrl+Shift+T / ⇧⌘T) : fait le 2026-12-21, avec création du test manquant. Décidé par Tom le 2026-12-22 : ce raccourci ne rouvre plus jamais l'onglet fermé.
+
 ## Lot 5 — Search Everywhere et popups
 
 - [ ] **Rendu non vérifié** : les onglets sont affichés dans le titre du popup (`[All]   Classes   Files…`) faute d'API d'onglets ; vérifier que c'est lisible et que l'ordre des résultats est bien le nôtre (propriété `sortByLabel` non documentée).

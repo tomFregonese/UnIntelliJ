@@ -8,6 +8,7 @@ import { RecentPopups, showFileStructure } from '../search/popups';
 import { SearchEverywhere, TabId } from '../search/searchEverywhere';
 import { JavaServer } from '../settings/javaServer';
 import { AngularNavigation } from './angular';
+import { goToTest } from './goToTest';
 import { PopupBridge } from './popupBridge';
 import { Usages } from './usages';
 
@@ -50,6 +51,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.recentFiles', () => recent.showRecentFiles()),
       vscode.commands.registerCommand('unintellij.recentLocations', () => recent.showRecentLocations()),
       vscode.commands.registerCommand('unintellij.fileStructure', () => showFileStructure(context.extensionUri)),
+      vscode.commands.registerCommand('unintellij.goToTest', () => goToTest(context.extensionUri)),
       vscode.commands.registerCommand('unintellij.invalidateCaches', () => invalidateCaches(projectIndex)),
       ...new Usages(context.extensionUri, bridge).register(),
       new AngularNavigation(),

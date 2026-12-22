@@ -323,6 +323,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.goToTest",
+        "title": "%command.unintellij.goToTest%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.toggleCase",
         "title": "%command.unintellij.toggleCase%",
         "category": "%command.category%"
@@ -2500,8 +2505,8 @@
       },
       {
         "key": "ctrl+shift+t",
-        "command": "workbench.action.reopenClosedEditor",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ReopenClosedTab"
+        "command": "unintellij.goToTest",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoTest"
       },
       {
         "key": "shift+f4",
@@ -3433,8 +3438,8 @@
       },
       {
         "key": "cmd+shift+t",
-        "command": "workbench.action.reopenClosedEditor",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ReopenClosedTab"
+        "command": "unintellij.goToTest",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoTest"
       },
       {
         "key": "alt+tab",

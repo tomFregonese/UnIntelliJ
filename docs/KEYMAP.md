@@ -57,6 +57,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Search in Selection Only | `Ctrl+Alt+E` | `⌃⌥E` | `ToggleFindInSelection` |
 | Next Occurrence | `Ctrl+Alt+↓` | `⌘⌥↓` | `NextOccurence` |
 | Previous Occurrence | `Ctrl+Alt+↑` | `⌘⌥↑` | `PreviousOccurence` |
+| Go to Test | `Ctrl+Shift+T` | `⌘⇧T` | `GotoTest` |
 
 ## Editing
 
@@ -216,7 +217,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Select Next Tab | `Ctrl+PAGEDOWN` | `⌘⇧]` | `NextTab` |
 | Select Previous Tab | `Ctrl+PAGEUP` | `⌘⇧[` | `PreviousTab` |
 | Close Tab | `Ctrl+F4` | `⌘W` | `CloseContent` |
-| Reopen Closed Tab | `Ctrl+Shift+T` | `⌘⇧T` | `ReopenClosedTab` |
+| Reopen Closed Tab |  |  | `ReopenClosedTab` |
 | Close All Tabs |  |  | `CloseAllEditors` |
 | Close Other Tabs |  |  | `CloseAllEditorsButActive` |
 | Close Tabs to the Right |  |  | `CloseAllToTheRight` |
