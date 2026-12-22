@@ -9,6 +9,7 @@ import { SearchEverywhere, TabId } from '../search/searchEverywhere';
 import { JavaServer } from '../settings/javaServer';
 import { AngularNavigation } from './angular';
 import { PopupBridge } from './popupBridge';
+import { gotoSuperMethod } from './superMethod';
 import { Usages } from './usages';
 
 export interface Navigation {
@@ -50,6 +51,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.recentFiles', () => recent.showRecentFiles()),
       vscode.commands.registerCommand('unintellij.recentLocations', () => recent.showRecentLocations()),
       vscode.commands.registerCommand('unintellij.fileStructure', () => showFileStructure(context.extensionUri)),
+      vscode.commands.registerCommand('unintellij.gotoSuperMethod', gotoSuperMethod),
       vscode.commands.registerCommand('unintellij.invalidateCaches', () => invalidateCaches(projectIndex)),
       ...new Usages(context.extensionUri, bridge).register(),
       new AngularNavigation(),

@@ -38,7 +38,8 @@ const EDITOR = 'editorTextFocus';
 const EDITOR_WRITABLE = 'editorTextFocus && !editorReadonly';
 const DEBUGGING = 'inDebugMode';
 const JAVA = `${EDITOR_WRITABLE} && editorLangId == 'java'`;
-const TYPESCRIPT = `${EDITOR_WRITABLE} && editorLangId =~ /^(typescript|javascript)(react)?$/`;
+const SCRIPT = 'editorLangId =~ /^(typescript|javascript)(react)?$/';
+const TYPESCRIPT = `${EDITOR_WRITABLE} && ${SCRIPT}`;
 const SEARCH_RESULTS = "hasSearchResult && activeViewlet == 'workbench.view.search'";
 const REFERENCE_RESULTS = "reference-list.hasResult && activeViewlet == 'workbench.view.extension.references-view'";
 
@@ -71,7 +72,9 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'GotoDeclaration', name: 'Go to Declaration or Usages', category: 'Navigation', windows: 'ctrl+b', macos: 'cmd+b', command: 'unintellij.gotoDeclarationOrUsages', when: EDITOR },
   { id: 'GotoImplementation', name: 'Go to Implementation(s)', category: 'Navigation', windows: 'ctrl+alt+b', macos: 'cmd+alt+b', command: 'editor.action.goToImplementation', when: EDITOR },
   { id: 'GotoTypeDeclaration', name: 'Go to Type Declaration', category: 'Navigation', windows: 'ctrl+shift+b', macos: 'cmd+shift+b', command: 'editor.action.goToTypeDefinition', when: EDITOR },
-  { id: 'GotoSuperMethod', name: 'Go to Super Method', category: 'Navigation', windows: 'ctrl+u', macos: 'cmd+u', command: 'java.action.navigateToSuperImplementation', when: "editorTextFocus && editorLangId == 'java' && javaLSReady" },
+  { id: 'GotoSuperMethod', name: 'Go to Super Method', category: 'Navigation', windows: 'ctrl+u', macos: 'cmd+u', command: 'java.action.navigateToSuperImplementation', when: "editorTextFocus && editorLangId == 'java' && javaLSReady", variants: [{ command: 'unintellij.gotoSuperMethod', when: `${EDITOR} && ${SCRIPT}` }] },
+  // Any list or tree of VS Code: Structure, Problems, Find in Files, Find Usages…
+  { id: 'EditSource', name: 'Jump to Source', category: 'Navigation', windows: 'f4', macos: 'f4', command: 'list.select', when: 'listFocus && !inputFocus', variants: [{ command: 'unintellij.project.jumpToSource', when: 'unintellij.project.focused && !inputFocus' }, { command: 'unintellij.commit.jumpToSource', when: `${inView('commit')} && !inputFocus` }] },
   { id: 'CallHierarchy', name: 'Call Hierarchy', category: 'Navigation', windows: 'ctrl+alt+h', macos: 'ctrl+alt+h', command: 'references-view.showCallHierarchy', when: EDITOR },
   { id: 'TypeHierarchy', name: 'Type Hierarchy', category: 'Navigation', windows: 'ctrl+h', macos: 'ctrl+h', command: 'references-view.showTypeHierarchy', when: EDITOR },
   { id: 'FindUsages', name: 'Find Usages', category: 'Navigation', windows: 'alt+f7', macos: 'alt+f7', command: 'references-view.findReferences', when: EDITOR },

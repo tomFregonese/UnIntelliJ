@@ -33,6 +33,7 @@ Cocher et dater quand c'est réglé.
 - [ ] Les raccourcis VS Code par défaut qui n'existent pas dans IntelliJ restent actifs (ex. `Ctrl+Shift+P`) — à décider : les laisser ou les neutraliser.
 
 - [x] **Raccourcis IntelliJ manquants** : une soixantaine d'actions ajoutées le 2026-12-21 (hiérarchies d'appels et de types, Introduce Constant / Field / Parameter, Change Signature, Override / Implement Methods, dernier endroit modifié, Commit and Push, Services…). Introduce Variable lance directement l'extraction en Java et TypeScript.
+- [x] **F4 (Jump to Source)** dans Structure, Problems, Find, Usages, Project et Commit ; **Ctrl+U (Go to Super Method)** aussi en TypeScript et JavaScript (cherche dans les classes et interfaces parentes).
 
 ## Lot 5 — Search Everywhere et popups
 

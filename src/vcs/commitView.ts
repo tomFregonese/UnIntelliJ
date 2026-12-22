@@ -42,7 +42,10 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       }),
       vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('unintellij') && this.postState()),
       vscode.commands.registerCommand('unintellij.commit.showDiff', (ctx: RowContext) => this.forPaths(ctx, (p) => Promise.all(p.map((x) => this.showDiff(x, false))))),
-      vscode.commands.registerCommand('unintellij.commit.jumpToSource', (ctx: RowContext) => this.forPaths(ctx, (p) => Promise.all(p.map((x) => vscode.window.showTextDocument(vscode.Uri.file(x), { preview: false }))))),
+      vscode.commands.registerCommand('unintellij.commit.jumpToSource', (ctx?: RowContext) =>
+        // From the keyboard: the page answers with the selected files.
+        ctx?.paths ? this.forPaths(ctx, (p) => Promise.all(p.map((x) => vscode.window.showTextDocument(vscode.Uri.file(x), { preview: false })))) : this.post({ type: 'jumpToSource' }),
+      ),
       vscode.commands.registerCommand('unintellij.commit.rollback', (ctx: RowContext) => this.forPaths(ctx, (p) => this.rollback(p))),
       vscode.commands.registerCommand('unintellij.commit.addToVcs', (ctx: RowContext) => this.forPaths(ctx, (p) => this.vcs.addToVcs(p))),
       vscode.commands.registerCommand('unintellij.commit.moveToChangelist', (ctx: RowContext) => this.forPaths(ctx, (p) => this.moveToChangelist(p))),
@@ -152,6 +155,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           break;
         case 'diff':
           await this.showDiff(message.path, false);
+          break;
+        case 'openSource':
+          await vscode.commands.executeCommand('unintellij.commit.jumpToSource', { paths: message.paths });
           break;
         case 'preview':
           await this.showDiff(message.path, true);

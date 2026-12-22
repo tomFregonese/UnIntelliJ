@@ -29,6 +29,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.searchEverywhere.nextTab', title: 'Search Everywhere: Next Tab', hidden: true },
   { command: 'unintellij.searchEverywhere.previousTab', title: 'Search Everywhere: Previous Tab', hidden: true },
   // Editing
+  { command: 'unintellij.gotoSuperMethod', title: 'Go to Super Method', hidden: true },
   { command: 'unintellij.nextMethod', title: 'Next Method' },
   { command: 'unintellij.previousMethod', title: 'Previous Method' },
   { command: 'unintellij.toggleCase', title: 'Toggle Case' },
@@ -100,6 +101,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.project.cut', title: 'Cut', hidden: true },
   { command: 'unintellij.project.copy', title: 'Copy', hidden: true },
   { command: 'unintellij.project.paste', title: 'Paste', hidden: true },
+  { command: 'unintellij.project.jumpToSource', title: 'Jump to Source', hidden: true },
   { command: 'unintellij.project.copyPath', title: 'Copy Absolute Path', hidden: true },
   { command: 'unintellij.project.copyRelativePath', title: 'Copy Path from Content Root', hidden: true },
   { command: 'unintellij.project.rename', title: 'Rename…', hidden: true },
