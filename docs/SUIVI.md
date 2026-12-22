@@ -141,6 +141,7 @@ Cocher et dater quand c'est réglé.
   - pour chaque base, choisir les schémas affichés par clic droit (« N of M », sélection par cases à cocher, comme IntelliJ) ;
   - le sélecteur des fichiers `.sql` suit ce choix.
 - [x] **Complétion dans `pom.xml`** : groupId, artifactId (écrit aussi le groupe) et version, la plus récente d'abord, depuis le dépôt Maven local seulement (aucun accès réseau).
+- [x] **Dépendances transitives dans la fenêtre Maven** : arbre complet avec versions gérées (parents, BOM), conflits, exclusions et portées, calculé depuis les poms du dépôt local (aucun réseau, Maven non lancé). Non gérés : profils, intervalles de versions.
 - [x] **4. Maven** : tool window Maven comme IntelliJ :
   - Lifecycle (clean, validate, compile, test, package, verify, install…) ;
   - Plugins et Dependencies ;

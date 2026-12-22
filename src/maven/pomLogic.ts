@@ -191,10 +191,3 @@ export function splitCommandLine(line: string): string[] {
 export function projectLabel(pom: Pom): string {
   return pom.name ?? pom.artifactId;
 }
-
-/** "groupId:artifactId:version" with the scope when not compile, as in IntelliJ's Dependencies node. */
-export function dependencyLabel(dependency: Dependency): { label: string; description?: string } {
-  const label = `${dependency.groupId}:${dependency.artifactId}${dependency.version ? `:${dependency.version}` : ''}`;
-  const notes = [dependency.scope !== 'compile' ? dependency.scope : '', dependency.optional ? 'optional' : ''].filter(Boolean);
-  return { label, description: notes.length > 0 ? notes.join(', ') : undefined };
-}

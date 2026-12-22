@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { Coordinates, parseRawPom, RawPom } from './dependencyTree';
 import { Artifact, compareMavenVersions } from './pomCompletionLogic';
 
 /** Maven's local repository: `<localRepository>` of ~/.m2/settings.xml, else ~/.m2/repository. */
@@ -17,6 +18,19 @@ export function mavenRepository(): string {
     // No settings: the default repository.
   }
   return path.join(home, '.m2', 'repository');
+}
+
+export function pomPath({ groupId, artifactId, version }: Coordinates): string {
+  return path.join(mavenRepository(), ...groupId.split('.'), artifactId, version, `${artifactId}-${version}.pom`);
+}
+
+/** The pom of an artifact, or undefined when it was never downloaded. */
+export async function readRepositoryPom(coordinates: Coordinates): Promise<RawPom | undefined> {
+  try {
+    return parseRawPom(await readFile(pomPath(coordinates), 'utf8'));
+  } catch {
+    return undefined;
+  }
 }
 
 /** Every artifact of a local repository (`group/parts/artifact/version/*.pom`), its versions latest first. */

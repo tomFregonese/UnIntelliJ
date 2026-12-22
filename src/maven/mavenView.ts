@@ -4,7 +4,9 @@ import { t } from '../i18n/i18n';
 import { mavenConfiguration } from '../run/configurations';
 import { MAVEN_RUNS_KEY, MavenRunData, rememberMavenRun } from '../run/runConfigLogic';
 import { findWrapper, wrapperCommand } from './wrapper';
-import { dependencyLabel, KNOWN_GOALS, LIFECYCLE, mavenArgs, Plugin, Pom, Profile, parsePom, projectLabel, splitCommandLine } from './pomLogic';
+import { Coordinates, DependencyNode, DependencyResolver, nodeLabel, parseRawPom, RawPom } from './dependencyTree';
+import { pomPath, readRepositoryPom } from './localRepository';
+import { KNOWN_GOALS, LIFECYCLE, mavenArgs, Plugin, Pom, Profile, parsePom, projectLabel, splitCommandLine } from './pomLogic';
 import { rememberSideView } from '../appearance/sideView';
 
 export interface MavenProject {
@@ -26,6 +28,7 @@ type Node =
   | { kind: 'plugin'; project: MavenProject; plugin: Plugin }
   | { kind: 'dependencies'; project: MavenProject }
   | { kind: 'goal'; project: MavenProject; goal: string; phase: boolean }
+  | { kind: 'dependency'; project: MavenProject; dependency: DependencyNode }
   | { kind: 'leaf'; label: string; description?: string; icon: string };
 
 const OPTIONS_KEY = 'maven.options';
@@ -45,6 +48,7 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
   private readonly disposables: vscode.Disposable[] = [];
   private projects: MavenProject[] | undefined;
   private loading: Promise<MavenProject[]> | undefined;
+  private resolver: DependencyResolver | undefined;
   private lastClick: { key: string; time: number } | undefined;
 
   constructor(private readonly state: vscode.Memento) {
@@ -98,6 +102,7 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
 
   reload(): void {
     this.projects = undefined;
+    this.resolver = undefined;
     this.loading = undefined;
     this.changed.fire(undefined);
   }
@@ -183,6 +188,23 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
         item.id = `goal:${node.project.uri.toString()}:${node.goal}`;
         return item;
       }
+      case 'dependency': {
+        const { dependency } = node;
+        const { label, notes } = nodeLabel(dependency);
+        const item = new vscode.TreeItem(label, dependency.children.length > 0 ? collapsed : vscode.TreeItemCollapsibleState.None);
+        if (dependency.omittedFor !== undefined) {
+          notes.push(dependency.omittedFor === dependency.version ? t('omitted for duplicate') : t('omitted for conflict with {0}', dependency.omittedFor));
+        } else if (dependency.missing) {
+          notes.push(t('not downloaded'));
+        }
+        item.description = notes.join(', ');
+        item.iconPath = new vscode.ThemeIcon(dependency.missing ? 'warning' : 'library', dependency.omittedFor === undefined ? undefined : new vscode.ThemeColor('disabledForeground'));
+        if (!dependency.missing) {
+          item.command = { command: 'unintellij.maven.click', title: t('Open pom.xml'), arguments: [node] };
+          item.tooltip = t('Double-click to open its pom');
+        }
+        return item;
+      }
       case 'leaf': {
         const item = new vscode.TreeItem(node.label);
         item.description = node.description;
@@ -213,7 +235,8 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
         if (project.pom.plugins.length > 0) {
           nodes.push({ kind: 'plugins', project });
         }
-        if (project.pom.dependencies.length > 0) {
+        // A parent may bring some.
+        if (project.pom.dependencies.length > 0 || project.pom.parent) {
           nodes.push({ kind: 'dependencies', project });
         }
         return [...nodes, ...project.modules.map((module): Node => ({ kind: 'project', project: module }))];
@@ -225,10 +248,38 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
       case 'plugin':
         return (KNOWN_GOALS[node.plugin.prefix] ?? []).map((goal) => ({ kind: 'goal', project: node.project, goal: `${node.plugin.prefix}:${goal}`, phase: false }));
       case 'dependencies':
-        return node.project.pom.dependencies.map((d) => ({ kind: 'leaf', ...dependencyLabel(d), icon: 'library' }));
+        return this.dependencies(node.project);
+      case 'dependency':
+        return node.dependency.children.map((dependency) => ({ kind: 'dependency', project: node.project, dependency }));
       default:
         return [];
     }
+  }
+
+  private async dependencies(project: MavenProject): Promise<Node[]> {
+    this.resolver ??= new DependencyResolver((coordinates) => this.findPom(coordinates));
+    const pom = await readPom(project.uri);
+    const tree = pom ? await this.resolver.tree(pom) : [];
+    return tree.length > 0 ? tree.map((dependency) => ({ kind: 'dependency', project, dependency })) : [{ kind: 'leaf', label: t('No dependencies'), icon: 'info' }];
+  }
+
+  /** The modules of the workspace first, then the local repository: nothing is downloaded. */
+  private async findPom(coordinates: Coordinates): Promise<RawPom | undefined> {
+    const module = this.moduleOf(coordinates);
+    return module ? readPom(module.uri) : readRepositoryPom(coordinates);
+  }
+
+  private moduleOf({ groupId, artifactId, version }: Coordinates): MavenProject | undefined {
+    const search = (projects: readonly MavenProject[]): MavenProject | undefined => {
+      for (const p of projects) {
+        const found = p.pom.artifactId === artifactId && p.pom.groupId === groupId && (p.pom.version === version || version.includes('${')) ? p : search(p.modules);
+        if (found) {
+          return found;
+        }
+      }
+      return undefined;
+    };
+    return search(this.projects ?? []);
   }
 
   private async onProfilesChecked(event: vscode.TreeCheckboxChangeEvent<Node>): Promise<void> {
@@ -245,16 +296,20 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
     this.changed.fire(undefined);
   }
 
-  /** VS Code trees only report single clicks: two on the same goal within 500 ms run it (IntelliJ double-click). */
+  /** VS Code trees only report single clicks: two on the same row within 500 ms run the goal or open the pom (IntelliJ double-click). */
   private async onClick(node: Node): Promise<void> {
-    if (node.kind !== 'goal') {
+    if (node.kind !== 'goal' && node.kind !== 'dependency') {
       return;
     }
-    const key = `${node.project.uri.toString()}:${node.goal}`;
+    const key = `${node.project.uri.toString()}:${node.kind === 'goal' ? node.goal : nodeLabel(node.dependency).label}`;
     const now = Date.now();
     if (this.lastClick?.key === key && now - this.lastClick.time < 500) {
       this.lastClick = undefined;
-      await this.run(node.project, [node.goal]);
+      if (node.kind === 'goal') {
+        await this.run(node.project, [node.goal]);
+      } else {
+        await vscode.window.showTextDocument(this.moduleOf(node.dependency)?.uri ?? vscode.Uri.file(pomPath(node.dependency)));
+      }
     } else {
       this.lastClick = { key, time: now };
     }
@@ -317,5 +372,13 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
 
   dispose(): void {
     this.disposables.forEach((d) => d.dispose());
+  }
+}
+
+async function readPom(uri: vscode.Uri): Promise<RawPom | undefined> {
+  try {
+    return parseRawPom(Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8'));
+  } catch {
+    return undefined;
   }
 }
