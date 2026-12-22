@@ -52,6 +52,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'SearchEverywhere', name: 'Search Everywhere', category: 'Navigation', windows: 'shift shift', macos: 'shift shift', command: 'unintellij.searchEverywhere' },
   { id: 'GotoAction', name: 'Find Action', category: 'Navigation', windows: 'ctrl+shift+a', macos: 'cmd+shift+a', command: 'unintellij.findAction' },
   { id: 'GotoClass', name: 'Go to Class', category: 'Navigation', windows: 'ctrl+n', macos: 'cmd+o', command: 'unintellij.gotoClass' },
+  { id: 'MethodHierarchy', name: 'Method Hierarchy', category: 'Navigation', windows: 'ctrl+shift+h', macos: 'cmd+shift+h', command: 'unintellij.methodHierarchy', when: EDITOR },
   { id: 'GotoFile', name: 'Go to File', category: 'Navigation', windows: 'ctrl+shift+n', macos: 'cmd+shift+o', command: 'unintellij.gotoFile' },
   { id: 'GotoSymbol', name: 'Go to Symbol', category: 'Navigation', windows: 'ctrl+alt+shift+n', macos: 'cmd+alt+o', command: 'unintellij.gotoSymbol' },
   { id: 'RecentFiles', name: 'Recent Files', category: 'Navigation', windows: 'ctrl+e', macos: 'cmd+e', command: 'unintellij.recentFiles' },

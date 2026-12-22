@@ -5,6 +5,7 @@ import { ChosenResults } from '../search/chosen';
 import { FileIndex } from '../search/fileIndex';
 import { NavigationHistory } from '../search/history';
 import { RecentPopups, showFileStructure } from '../search/popups';
+import { showMethodHierarchy } from './methodHierarchy';
 import { SearchEverywhere, TabId } from '../search/searchEverywhere';
 import { JavaServer } from '../settings/javaServer';
 import { AngularNavigation } from './angular';
@@ -47,6 +48,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.searchEverywhere.text', open('text')),
       vscode.commands.registerCommand('unintellij.searchEverywhere.nextTab', () => searchEverywhere.cycleTab(1)),
       vscode.commands.registerCommand('unintellij.searchEverywhere.previousTab', () => searchEverywhere.cycleTab(-1)),
+      vscode.commands.registerCommand('unintellij.methodHierarchy', showMethodHierarchy),
       vscode.commands.registerCommand('unintellij.recentFiles', () => recent.showRecentFiles()),
       vscode.commands.registerCommand('unintellij.recentLocations', () => recent.showRecentLocations()),
       vscode.commands.registerCommand('unintellij.fileStructure', () => showFileStructure(context.extensionUri)),

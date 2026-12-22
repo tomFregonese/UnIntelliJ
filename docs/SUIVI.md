@@ -34,6 +34,7 @@ Cocher et dater quand c'est réglé.
 
 ## Lot 5 — Search Everywhere et popups
 
+- [x] **Method Hierarchy** (Ctrl+Shift+H) : les types qui définissent la méthode et ceux qui en héritent, avec l'extension Java ; TypeScript ne fournit pas de hiérarchie de types — fait le 2026-12-22.
 - [x] **Rendu non vérifié** : les onglets sont affichés dans le titre du popup (`[All]   Classes   Files…`) faute d'API d'onglets ; vérifier que c'est lisible et que l'ordre des résultats est bien le nôtre (propriété `sortByLabel` non documentée). — **vu à l'écran, captures du README (relu le 2026-12-22).**
 - [ ] **Surlignage des caractères trouvés** : c'est VS Code qui surligne, avec son propre algorithme, pas toujours les mêmes lettres que notre matcher (pas d'API stable pour fournir les positions).
 - [ ] **Ouvrir à côté** : bouton sur chaque ligne ; pas de `Shift+Enter` (l'API ne transmet pas les modificateurs).

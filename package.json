@@ -415,6 +415,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.methodHierarchy",
+        "title": "%command.unintellij.methodHierarchy%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.installExtensionPack",
         "title": "%command.unintellij.installExtensionPack%",
         "category": "%command.category%"
@@ -1578,6 +1583,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoClass"
       },
       {
+        "key": "ctrl+shift+h",
+        "command": "unintellij.methodHierarchy",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.MethodHierarchy && (editorTextFocus)"
+      },
+      {
         "key": "ctrl+shift+n",
         "command": "unintellij.gotoFile",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoFile"
@@ -2257,6 +2267,11 @@
         "key": "cmd+o",
         "command": "unintellij.gotoClass",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoClass"
+      },
+      {
+        "key": "cmd+shift+h",
+        "command": "unintellij.methodHierarchy",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.MethodHierarchy && (editorTextFocus)"
       },
       {
         "key": "cmd+shift+o",

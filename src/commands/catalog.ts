@@ -52,6 +52,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.gotoDeclarationOrUsages', title: 'Go to Declaration or Usages' },
   { command: 'unintellij.showUsages', title: 'Show Usages' },
   { command: 'unintellij.extensionPacks', title: 'Extension Packs…' },
+  { command: 'unintellij.methodHierarchy', title: 'Method Hierarchy' },
   { command: 'unintellij.installExtensionPack', title: 'Install Extension Pack', hidden: true },
   { command: 'unintellij.maven.reload', title: 'Reload All Maven Projects', icon: '$(refresh)' },
   { command: 'unintellij.maven.executeGoal', title: 'Execute Maven Goal…', icon: '$(terminal)' },
