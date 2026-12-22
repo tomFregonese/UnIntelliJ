@@ -31,6 +31,7 @@ import { ProjectView } from './project/projectView';
 import { reopenSideView } from './appearance/sideView';
 import { RunWidget } from './run/runWidget';
 import { registerLaunchFileActions } from './run/launchFile';
+import { SpringBeans } from './spring/beans';
 import { GutterRunner } from './testing/gutterRunner';
 import { registerVcsCommands } from './vcs/commands';
 import { isRegistered } from './vcs/uninstallLogic';
@@ -146,6 +147,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     registerLaunchFileActions(),
     new StatusDetails(),
     ...registerDatabase(context),
+    new SpringBeans(context.extensionUri, log),
     new PdfEditorProvider(context.extensionUri),
     project,
     new ProjectWidget(),

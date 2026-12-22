@@ -12,7 +12,7 @@ import { covers, ctrlClickTarget, isTestPath, matchRange, Spot, usagesOf } from 
 /** More would make the popup slow to fill and useless to read (IntelliJ also pages them). */
 const MAX_USAGES = 500;
 
-type Located = Spot & { uri: vscode.Uri };
+export type Located = Spot & { uri: vscode.Uri };
 
 function located(location: vscode.Location | vscode.LocationLink): Located {
   const uri = 'targetUri' in location ? location.targetUri : location.uri;
@@ -97,7 +97,7 @@ export class Usages {
       case 'declaration':
         return openLocation(declarations[0].uri, false, new vscode.Position(declarations[0].start.line, declarations[0].start.character));
       case 'choose':
-        return this.pick(declarations, t('Choose Declaration'));
+        return pickLocations(this.extensionUri, declarations, t('Choose Declaration'));
     }
   }
 
@@ -117,7 +117,7 @@ export class Usages {
     if (await this.popup(usages, word)) {
       return;
     }
-    await this.pick(usages, usages.length > MAX_USAGES ? t('Usages of {0} (first {1} of {2})', word, MAX_USAGES, usages.length) : t('Usages of {0} ({1})', word, usages.length));
+    await pickLocations(this.extensionUri, usages, usages.length > MAX_USAGES ? t('Usages of {0} (first {1} of {2})', word, MAX_USAGES, usages.length) : t('Usages of {0} ({1})', word, usages.length));
   }
 
   /**
@@ -177,51 +177,51 @@ export class Usages {
     }
     return data;
   }
+}
 
-  /** The list: file icon, the line's code, then file name and line number, like IntelliJ. */
-  private async pick(spots: readonly Located[], title: string): Promise<void> {
-    const shown = spots.slice(0, MAX_USAGES);
-    const documents = new Map<string, vscode.TextDocument | undefined>();
-    await Promise.all(
-      [...new Set(shown.map((s) => s.path))].map(async (key) => {
-        const uri = shown.find((s) => s.path === key)!.uri;
-        documents.set(key, await Promise.resolve(vscode.workspace.openTextDocument(uri)).catch(() => undefined));
-      }),
-    );
-    type Item = vscode.QuickPickItem & { spot?: Located };
-    const toItem = (spot: Located): Item => {
-      const name = path.posix.basename(spot.uri.path);
-      const line = documents.get(spot.path)?.lineAt(Math.min(spot.start.line, documents.get(spot.path)!.lineCount - 1)).text.trim() ?? '';
-      return {
-        label: line.slice(0, 200) || name,
-        description: `${name} ${spot.start.line + 1}`,
-        iconPath: fileIconPath(this.extensionUri, name),
-        buttons: [OPEN_TO_SIDE],
-        spot,
-      };
+/** A popup of places: file icon, the line's code, then file name and line number, like IntelliJ. */
+export async function pickLocations(extensionUri: vscode.Uri, spots: readonly Located[], title: string): Promise<void> {
+  const shown = spots.slice(0, MAX_USAGES);
+  const documents = new Map<string, vscode.TextDocument | undefined>();
+  await Promise.all(
+    [...new Set(shown.map((s) => s.path))].map(async (key) => {
+      const uri = shown.find((s) => s.path === key)!.uri;
+      documents.set(key, await Promise.resolve(vscode.workspace.openTextDocument(uri)).catch(() => undefined));
+    }),
+  );
+  type Item = vscode.QuickPickItem & { spot?: Located };
+  const toItem = (spot: Located): Item => {
+    const name = path.posix.basename(spot.uri.path);
+    const line = documents.get(spot.path)?.lineAt(Math.min(spot.start.line, documents.get(spot.path)!.lineCount - 1)).text.trim() ?? '';
+    return {
+      label: line.slice(0, 200) || name,
+      description: `${name} ${spot.start.line + 1}`,
+      iconPath: fileIconPath(extensionUri, name),
+      buttons: [OPEN_TO_SIDE],
+      spot,
     };
-    // Test code apart, as IntelliJ shows it on green (a Quick Pick has no row colors).
-    const tests = shown.filter((spot) => isTestPath(spot.uri.path));
-    const items: Item[] = [
-      ...shown.filter((spot) => !isTestPath(spot.uri.path)).map(toItem),
-      ...(tests.length ? [{ label: t('Test code'), kind: vscode.QuickPickItemKind.Separator }, ...tests.map(toItem)] : []),
-    ];
-    const quickPick = vscode.window.createQuickPick<Item>();
-    quickPick.title = title;
-    quickPick.placeholder = t('Type to filter · Enter opens');
-    quickPick.matchOnDescription = true;
-    quickPick.items = items;
-    // Keep the file / line order.
-    (quickPick as unknown as { sortByLabel: boolean }).sortByLabel = false;
-    const open = (item: Item | undefined, toSide: boolean) => {
-      if (item?.spot) {
-        quickPick.hide();
-        void openLocation(item.spot.uri, toSide, new vscode.Position(item.spot.start.line, item.spot.start.character), item.spot.end.line === item.spot.start.line ? item.spot.end.character - item.spot.start.character : 0);
-      }
-    };
-    quickPick.onDidAccept(() => open(quickPick.selectedItems[0] ?? quickPick.activeItems[0], false));
-    quickPick.onDidTriggerItemButton(({ item }) => open(item, true));
-    quickPick.onDidHide(() => quickPick.dispose());
-    quickPick.show();
-  }
+  };
+  // Test code apart, as IntelliJ shows it on green (a Quick Pick has no row colors).
+  const tests = shown.filter((spot) => isTestPath(spot.uri.path));
+  const items: Item[] = [
+    ...shown.filter((spot) => !isTestPath(spot.uri.path)).map(toItem),
+    ...(tests.length ? [{ label: t('Test code'), kind: vscode.QuickPickItemKind.Separator }, ...tests.map(toItem)] : []),
+  ];
+  const quickPick = vscode.window.createQuickPick<Item>();
+  quickPick.title = title;
+  quickPick.placeholder = t('Type to filter · Enter opens');
+  quickPick.matchOnDescription = true;
+  quickPick.items = items;
+  // Keep the file / line order.
+  (quickPick as unknown as { sortByLabel: boolean }).sortByLabel = false;
+  const open = (item: Item | undefined, toSide: boolean) => {
+    if (item?.spot) {
+      quickPick.hide();
+      void openLocation(item.spot.uri, toSide, new vscode.Position(item.spot.start.line, item.spot.start.character), item.spot.end.line === item.spot.start.line ? item.spot.end.character - item.spot.start.character : 0);
+    }
+  };
+  quickPick.onDidAccept(() => open(quickPick.selectedItems[0] ?? quickPick.activeItems[0], false));
+  quickPick.onDidTriggerItemButton(({ item }) => open(item, true));
+  quickPick.onDidHide(() => quickPick.dispose());
+  quickPick.show();
 }
