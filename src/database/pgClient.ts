@@ -1,7 +1,9 @@
 /** node-postgres connection opening, shared by the extension and the tests. Pure: no `vscode` import. */
+import type { Socket } from 'node:net';
 import { Client } from 'pg';
 import { DataSource, sslOption } from './dataSourceLogic';
 import { pgpassPassword } from './pgpass';
+import { SshStream } from './sshStream';
 
 /** Opens a node-postgres client; "prefer" tries SSL first, then a plain connection (libpq behavior). */
 export async function openClient(source: DataSource, password: string | undefined, timeoutMs = 10000): Promise<Client> {
@@ -14,7 +16,9 @@ export async function openClient(source: DataSource, password: string | undefine
       // Called only when the server asks for a password.
       password: password || (() => process.env.PGPASSWORD || pgpassPassword(source)),
       ssl,
-      connectionTimeoutMillis: timeoutMs,
+      // Through a tunnel, host and port are seen from the SSH server. Logging in there takes time too.
+      ...(source.ssh && { stream: () => new SshStream(source.ssh!) as unknown as Socket }),
+      connectionTimeoutMillis: source.ssh ? timeoutMs + 10000 : timeoutMs,
       application_name: 'UnIntelliJ',
     });
     await client.connect();

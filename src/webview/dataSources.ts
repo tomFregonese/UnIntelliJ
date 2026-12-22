@@ -272,6 +272,12 @@ function renderForm(): HTMLElement {
     row(t('Password:'), password, h2 ? t('Stored in the operating system keychain, never in settings files.') : t('Stored in the operating system keychain, never in settings files. Left empty: the one of your pgpass file.')),
     stored && h('div', { className: 'buttons-inline' }, h('button', { className: 'secondary', onClick: () => ((passwords[source.id] = null), delete copiedFrom[source.id], render()) }, t('Forget Password'))),
     !h2 && row(t('SSL mode:'), ssl),
+    !h2 &&
+      row(
+        t('SSH tunnel:'),
+        h('input', { type: 'text', value: source.ssh ?? '', placeholder: t('<none>'), onInput: (e: Event) => update({ ssh: (e.target as HTMLInputElement).value.trim() || undefined }) }),
+        t('user@server, user@server:port or a name of ~/.ssh/config: the host and port above are then seen from this server. Uses the ssh program of the system with your SSH key; no local port is opened.'),
+      ),
     row(t('Color:'), color, t('Tints SQL editors attached to this data source, like IntelliJ (red for production).')),
     h(
       'div',

@@ -39,6 +39,8 @@ export interface DataSource {
   database: string;
   user: string;
   ssl: SslMode;
+  /** PostgreSQL: SSH server to go through, `user@host:port` or an alias of ~/.ssh/config; missing: none. */
+  ssh?: string;
   readOnly: boolean;
   color: SourceColor;
   /** Before 0.4: comma-separated schemas shown for `database`; moved to `schemaFilter` by `normalizeSource`. */
@@ -107,7 +109,18 @@ export function validateDataSource(source: DataSource): string[] {
   if (!source.user.trim()) {
     problems.push('User is required');
   }
+  if (source.ssh && !sshServer(source.ssh)) {
+    problems.push('SSH server must be user@host or user@host:port');
+  }
   return problems;
+}
+
+const SSH_SERVER = /^((?:[^\s@:-][^\s@:]*@)?[^\s@:-][^\s@:]*)(?::(\d{1,5}))?$/;
+
+/** `user@host:port` in its parts; the user and the port are optional, the host may be an alias of ~/.ssh/config. */
+export function sshServer(text: string): { destination: string; port?: string } | undefined {
+  const [, destination, port] = SSH_SERVER.exec(text.trim()) ?? [];
+  return destination ? { destination, port } : undefined;
 }
 
 /** `postgresql://user@host:port/db`, shown next to the name like IntelliJ. */
@@ -115,7 +128,7 @@ export function describeSource(source: DataSource): string {
   if (source.driver === 'h2') {
     return source.url ?? '';
   }
-  return `${source.user}@${source.host}:${source.port}/${source.database}`;
+  return `${source.user}@${source.host}:${source.port}/${source.database}${source.ssh ? ` (ssh ${source.ssh})` : ''}`;
 }
 
 /** Moves the pre-0.4 `schemas` text into `schemaFilter` (stored sources are normalized when read). */
