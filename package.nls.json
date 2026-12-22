@@ -25,6 +25,8 @@
   "command.unintellij.inspection.error": "Errors in This File",
   "command.unintellij.pdf.zoomIn": "PDF: Zoom In",
   "command.unintellij.pdf.zoomOut": "PDF: Zoom Out",
+  "command.unintellij.newScratchFile": "New Scratch File…",
+  "command.unintellij.scratchFiles": "Scratch Files…",
   "command.unintellij.pdf.actualSize": "PDF: Actual Size",
   "command.unintellij.pdf.fitWidth": "PDF: Fit Width",
   "command.unintellij.pdf.find": "PDF: Find",

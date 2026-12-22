@@ -1,4 +1,5 @@
 import { watch } from 'node:fs';
+import { registerScratchFiles } from './editor/scratch';
 import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -135,6 +136,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   context.subscriptions.push(
     javaServer,
     ...navigation.disposables,
+    registerScratchFiles(context.extensionUri),
     ...registerEditorCommands(),
     ...registerTodoHighlight(),
     ...registerSettingsCommands(context, log, setup, packs),

@@ -25,6 +25,8 @@
   "command.unintellij.inspection.error": "Erreurs dans ce fichier",
   "command.unintellij.pdf.zoomIn": "PDF : zoom avant",
   "command.unintellij.pdf.zoomOut": "PDF : zoom arrière",
+  "command.unintellij.newScratchFile": "Nouveau fichier brouillon…",
+  "command.unintellij.scratchFiles": "Fichiers brouillons…",
   "command.unintellij.pdf.actualSize": "PDF : taille réelle",
   "command.unintellij.pdf.fitWidth": "PDF : ajuster à la largeur",
   "command.unintellij.pdf.find": "PDF : rechercher",
