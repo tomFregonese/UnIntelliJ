@@ -90,4 +90,21 @@ suite('Keymap and commands', () => {
     await vscode.commands.executeCommand('unintellij.previousMethod');
     assert.strictEqual(editor.selection.active.line, 8, 'findUser again');
   });
+
+  test('Complete Current Statement: the body, the semicolon, then a new line', async () => {
+    const document = await vscode.workspace.openTextDocument({ language: 'java', content: 'class A {\r\n    void m() {\r\n        if (a\r\n    }\r\n}\r\n' });
+    const editor = await vscode.window.showTextDocument(document, { preview: false });
+    editor.options = { insertSpaces: true, tabSize: 4 };
+    editor.selection = new vscode.Selection(2, 13, 2, 13);
+    const complete = () => vscode.commands.executeCommand('unintellij.completeStatement');
+    await complete();
+    await editor.edit((edit) => edit.insert(editor.selection.active, 'run(b'));
+    await complete();
+    const text = document.getText().replace(/\r\n/g, '\n');
+    assert.strictEqual(text, 'class A {\n    void m() {\n        if (a) {\n            run(b);\n        }\n    }\n}\n');
+    assert.deepStrictEqual([editor.selection.active.line, editor.selection.active.character], [3, 19]);
+    await complete();
+    assert.strictEqual(editor.selection.active.line, 4);
+    await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+  });
 });
