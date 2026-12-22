@@ -420,6 +420,12 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.todo.refresh",
+        "title": "%command.unintellij.todo.refresh%",
+        "category": "%command.category%",
+        "icon": "$(refresh)"
+      },
+      {
         "command": "unintellij.maven.reload",
         "title": "%command.unintellij.maven.reload%",
         "category": "%command.category%",
@@ -977,6 +983,10 @@
           "when": "false"
         },
         {
+          "command": "unintellij.todo.refresh",
+          "when": "false"
+        },
+        {
           "command": "unintellij.maven.run",
           "when": "false"
         },
@@ -1412,6 +1422,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "unintellij.todo.refresh",
+          "when": "view == unintellij.todo",
+          "group": "navigation@1"
+        },
         {
           "command": "unintellij.maven.reload",
           "when": "view == unintellij.maven",
@@ -3008,6 +3023,11 @@
           "icon": "media/git.svg"
         },
         {
+          "id": "unintellij-todo",
+          "title": "%viewContainer.panel.unintellij-todo%",
+          "icon": "media/todo.svg"
+        },
+        {
           "id": "unintellij-services",
           "title": "%viewContainer.panel.unintellij-services%",
           "icon": "media/database.svg"
@@ -3034,6 +3054,12 @@
           "id": "unintellij.maven",
           "name": "%view.unintellij.maven%",
           "when": "unintellij.mavenProjects"
+        }
+      ],
+      "unintellij-todo": [
+        {
+          "id": "unintellij.todo",
+          "name": "%view.unintellij.todo%"
         }
       ],
       "unintellij-services": [

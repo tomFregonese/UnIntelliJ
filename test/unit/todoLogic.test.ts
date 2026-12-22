@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commentSyntax, findTodos } from '../../src/editor/todoLogic';
+import { commentSyntax, findTodos, languageOfFile } from '../../src/editor/todoLogic';
 
 /** The highlighted texts. */
 const todos = (text: string, language: string) => findTodos(text, commentSyntax(language)!).map(([s, e]) => text.slice(s, e));
@@ -35,6 +35,10 @@ describe('TODO highlighting', () => {
 
   it('an unclosed string ends with its line, CRLF is not highlighted', () => {
     expect(todos('String s = "oops\r\n// TODO next line\r\n', 'java')).toEqual(['TODO next line']);
+  });
+
+  it('knows the language of a file from its name', () => {
+    expect(['/a/B.java', '/a/x.spec.ts', '/a/Dockerfile', '/a.b/README.MD', '/a/data.json', '/a.java/noext'].map(languageOfFile)).toEqual(['java', 'typescript', 'dockerfile', 'markdown', undefined, undefined]);
   });
 
   it('unknown languages are left alone', () => {

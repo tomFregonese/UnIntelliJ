@@ -17,6 +17,7 @@ export const VIEW_CONTAINERS = {
   panel: [
     // IntelliJ's Git tool window (log), at the bottom: the log needs the width.
     { id: 'unintellij-git', title: 'Git', icon: 'media/git.svg' },
+    { id: 'unintellij-todo', title: 'TODO', icon: 'media/todo.svg' },
     { id: 'unintellij-services', title: 'Services', icon: 'media/database.svg' },
   ],
 };
@@ -25,6 +26,7 @@ export const VIEWS = {
   'unintellij-project': [{ type: 'webview', id: 'unintellij.project', name: 'Project' }],
   'unintellij-database': [{ type: 'webview', id: 'unintellij.database', name: 'Database' }],
   'unintellij-maven': [{ id: 'unintellij.maven', name: 'Maven', when: 'unintellij.mavenProjects' }],
+  'unintellij-todo': [{ id: 'unintellij.todo', name: 'TODO' }],
   'unintellij-services': [{ type: 'webview', id: 'unintellij.dbResults', name: 'Database' }],
   'unintellij-git': [{ type: 'webview', id: 'unintellij.gitLog', name: 'Log' }],
   // In VS Code's Source Control container, whose native views UnIntelliJ hides (see scmViews.ts).
@@ -115,6 +117,7 @@ export const MENUS = {
     { command: 'unintellij.inspection.error', when: "unintellij.inspection == 'error'", group: 'navigation@-100' },
   ],
   'view/title': [
+    { command: 'unintellij.todo.refresh', when: 'view == unintellij.todo', group: 'navigation@1' },
     { command: 'unintellij.maven.reload', when: 'view == unintellij.maven', group: 'navigation@1' },
     { command: 'unintellij.maven.executeGoal', when: 'view == unintellij.maven', group: 'navigation@2' },
     { command: 'unintellij.maven.toggleOffline', when: 'view == unintellij.maven && !unintellij.maven.offline', group: 'navigation@3' },
