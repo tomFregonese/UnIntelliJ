@@ -50,6 +50,8 @@ export class TodoView implements vscode.TreeDataProvider<Node>, vscode.Disposabl
   getTreeItem(node: Node): vscode.TreeItem {
     if ('items' in node) {
       const item = new vscode.TreeItem(node.uri, vscode.TreeItemCollapsibleState.Expanded);
+      // A row that expands would get the icon of a folder.
+      item.iconPath = vscode.ThemeIcon.File;
       const folder = path.posix.dirname(vscode.workspace.asRelativePath(node.uri));
       item.description = folder === '.' ? String(node.items.length) : `${folder}  ${node.items.length}`;
       return item;
