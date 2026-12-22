@@ -4,6 +4,7 @@ import { Connections, DataSourceStore } from './connections';
 import { DataSourcesPanel } from './dataSourcesPanel';
 import { H2Drivers } from './h2Driver';
 import { DatabaseView, DbNode } from './databaseView';
+import { QueryHistory } from './queryHistory';
 import { ResultsView } from './resultsView';
 import { SqlEditor } from './sqlEditor';
 import { quoteIdent } from './sqlLogic';
@@ -17,8 +18,9 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
   const connections = new Connections(store, h2);
   const panel = new DataSourcesPanel(context.extensionUri, store, connections, h2);
   const view = new DatabaseView(context.extensionUri, store, connections, context.workspaceState);
-  const results = new ResultsView(context.extensionUri, connections);
-  const sql = new SqlEditor(context.workspaceState, store, connections, results);
+  const history = new QueryHistory(context.workspaceState);
+  const results = new ResultsView(context.extensionUri, connections, history);
+  const sql = new SqlEditor(context.workspaceState, store, connections, results, history);
   const replace = async (updated: DataSource): Promise<void> => {
     await store.save(
       store.all.map((s) => (s.id === updated.id ? updated : s)),

@@ -4,6 +4,7 @@ import { language, t } from '../i18n/i18n';
 import { Connections, QueryResult } from './connections';
 import { COLOR_VALUES, DataSource } from './dataSourceLogic';
 import type { FromResultsWebview, ResultTab, RowChange, ToResultsWebview } from './resultsProtocol';
+import type { QueryHistory } from './queryHistory';
 import { formatValue, quoteIdent, toCsv } from './sqlLogic';
 import { dialectOf } from './dialect';
 import { changeStatements, ColumnRow, TableInfo, tableInfo } from './tableEdit';
@@ -41,6 +42,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly connections: Connections,
+    private readonly history: QueryHistory,
   ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(ResultsView.viewId, this, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -82,6 +84,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   /** Runs `sql` on `source` in a new tab (or `reuse`), resolves with the result or rejects with the server error. */
   async run(source: DataSource, sql: string, schema?: string, title?: string): Promise<QueryResult> {
+    this.history.add(source, sql);
     const state = this.newTab(source, sql, schema, title ?? firstLine(sql));
     return this.execute(state);
   }
