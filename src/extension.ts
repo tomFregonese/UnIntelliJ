@@ -24,6 +24,7 @@ import type { TabId } from './search/searchEverywhere';
 import { registerSettingsCommands } from './settings/commands';
 import { SetupPrompt } from './settings/setupPrompt';
 import { ExtensionPacks, setExtensionsFolder } from './settings/packInstaller';
+import { Bookmarks } from './bookmarks/bookmarks';
 import { MavenView } from './maven/mavenView';
 import { revertPreset } from './settings/preset';
 import { applyChanges } from './settings/settingsPanel';
@@ -48,6 +49,8 @@ export interface UnIntelliJApi {
   vcs: { service: VcsService; commitState(): CommitViewState; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
   /** Project tool window (used by tests). */
   project: ProjectView;
+  /** Bookmarks (used by tests). */
+  bookmarks: Bookmarks;
   /** User keybindings written for reassigned shortcuts (used by tests). */
   keymap: { file: string; sync(): Promise<void> };
   /** Settings window operations (used by tests). */
@@ -132,6 +135,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   const setup = new SetupPrompt(context, log);
   const packs = new ExtensionPacks();
   const maven = new MavenView(context.workspaceState);
+  const bookmarks = new Bookmarks(context);
   context.subscriptions.push(
     javaServer,
     ...navigation.disposables,
@@ -150,6 +154,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     project,
     new ProjectWidget(),
     maven,
+    bookmarks,
     new SpringProperties(log),
   );
   // The Maven view exists only once the pom.xml files are found.
@@ -181,6 +186,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     search: (tab, query) => navigation.searchEverywhere.search(tab, query),
     vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
     project,
+    bookmarks,
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
     settings: {
       applyChanges,

@@ -430,6 +430,47 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.bookmarks.toggle",
+        "title": "%command.unintellij.bookmarks.toggle%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.bookmarks.toggleMnemonic",
+        "title": "%command.unintellij.bookmarks.toggleMnemonic%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.bookmarks.show",
+        "title": "%command.unintellij.bookmarks.show%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.bookmarks.toggleDigit",
+        "title": "%command.unintellij.bookmarks.toggleDigit%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.bookmarks.goToDigit",
+        "title": "%command.unintellij.bookmarks.goToDigit%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.bookmarks.activate",
+        "title": "%command.unintellij.bookmarks.activate%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.bookmarks.open",
+        "title": "%command.unintellij.bookmarks.open%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.bookmarks.remove",
+        "title": "%command.unintellij.bookmarks.remove%",
+        "category": "%command.category%",
+        "icon": "$(close)"
+      },
+      {
         "command": "unintellij.maven.reload",
         "title": "%command.unintellij.maven.reload%",
         "category": "%command.category%",
@@ -993,6 +1034,26 @@
         },
         {
           "command": "unintellij.installExtensionPack",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.bookmarks.toggleDigit",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.bookmarks.goToDigit",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.bookmarks.activate",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.bookmarks.open",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.bookmarks.remove",
           "when": "false"
         },
         {
@@ -1561,7 +1622,24 @@
           "group": "navigation@12"
         }
       ],
+      "editor/lineNumber/context": [
+        {
+          "command": "unintellij.bookmarks.toggle",
+          "when": "resourceScheme == file",
+          "group": "2_bookmarks@1"
+        }
+      ],
       "view/item/context": [
+        {
+          "command": "unintellij.bookmarks.remove",
+          "when": "view == unintellij.bookmarks",
+          "group": "inline@1"
+        },
+        {
+          "command": "unintellij.bookmarks.remove",
+          "when": "view == unintellij.bookmarks",
+          "group": "1_bookmark@1"
+        },
         {
           "command": "unintellij.maven.run",
           "when": "view == unintellij.maven && viewItem == goal",
@@ -1649,6 +1727,141 @@
         "key": "ctrl+shift+b",
         "command": "editor.action.goToTypeDefinition",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoTypeDeclaration && (editorTextFocus)"
+      },
+      {
+        "key": "f11",
+        "command": "unintellij.bookmarks.toggle",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark && (editorTextFocus)"
+      },
+      {
+        "key": "ctrl+f11",
+        "command": "unintellij.bookmarks.toggleMnemonic",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmarkWithMnemonic && (editorTextFocus)"
+      },
+      {
+        "key": "shift+f11",
+        "command": "unintellij.bookmarks.show",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ShowBookmarks"
+      },
+      {
+        "key": "ctrl+1",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark1 && (unintellij.bookmark1)",
+        "args": "1"
+      },
+      {
+        "key": "ctrl+shift+1",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark1 && (editorTextFocus)",
+        "args": "1"
+      },
+      {
+        "key": "ctrl+2",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark2 && (unintellij.bookmark2)",
+        "args": "2"
+      },
+      {
+        "key": "ctrl+shift+2",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark2 && (editorTextFocus)",
+        "args": "2"
+      },
+      {
+        "key": "ctrl+3",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark3 && (unintellij.bookmark3)",
+        "args": "3"
+      },
+      {
+        "key": "ctrl+shift+3",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark3 && (editorTextFocus)",
+        "args": "3"
+      },
+      {
+        "key": "ctrl+4",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark4 && (unintellij.bookmark4)",
+        "args": "4"
+      },
+      {
+        "key": "ctrl+shift+4",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark4 && (editorTextFocus)",
+        "args": "4"
+      },
+      {
+        "key": "ctrl+5",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark5 && (unintellij.bookmark5)",
+        "args": "5"
+      },
+      {
+        "key": "ctrl+shift+5",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark5 && (editorTextFocus)",
+        "args": "5"
+      },
+      {
+        "key": "ctrl+6",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark6 && (unintellij.bookmark6)",
+        "args": "6"
+      },
+      {
+        "key": "ctrl+shift+6",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark6 && (editorTextFocus)",
+        "args": "6"
+      },
+      {
+        "key": "ctrl+7",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark7 && (unintellij.bookmark7)",
+        "args": "7"
+      },
+      {
+        "key": "ctrl+shift+7",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark7 && (editorTextFocus)",
+        "args": "7"
+      },
+      {
+        "key": "ctrl+8",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark8 && (unintellij.bookmark8)",
+        "args": "8"
+      },
+      {
+        "key": "ctrl+shift+8",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark8 && (editorTextFocus)",
+        "args": "8"
+      },
+      {
+        "key": "ctrl+9",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark9 && (unintellij.bookmark9)",
+        "args": "9"
+      },
+      {
+        "key": "ctrl+shift+9",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark9 && (editorTextFocus)",
+        "args": "9"
+      },
+      {
+        "key": "ctrl+0",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoBookmark0 && (unintellij.bookmark0)",
+        "args": "0"
+      },
+      {
+        "key": "ctrl+shift+0",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ToggleBookmark0 && (editorTextFocus)",
+        "args": "0"
       },
       {
         "key": "ctrl+u",
@@ -2174,6 +2387,16 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateFindToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.search')"
       },
       {
+        "key": "alt+2",
+        "command": "unintellij.bookmarks.activate",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateBookmarksToolWindow"
+      },
+      {
+        "key": "alt+2",
+        "command": "workbench.action.closeSidebar",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateBookmarksToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.extension.unintellij-bookmarks')"
+      },
+      {
         "key": "alt+4",
         "command": "workbench.debug.action.toggleRepl",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateRunToolWindow"
@@ -2587,6 +2810,141 @@
         "key": "cmd+shift+b",
         "command": "editor.action.goToTypeDefinition",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoTypeDeclaration && (editorTextFocus)"
+      },
+      {
+        "key": "f3",
+        "command": "unintellij.bookmarks.toggle",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark && (editorTextFocus)"
+      },
+      {
+        "key": "alt+f3",
+        "command": "unintellij.bookmarks.toggleMnemonic",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmarkWithMnemonic && (editorTextFocus)"
+      },
+      {
+        "key": "cmd+f3",
+        "command": "unintellij.bookmarks.show",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ShowBookmarks"
+      },
+      {
+        "key": "ctrl+1",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark1 && (unintellij.bookmark1)",
+        "args": "1"
+      },
+      {
+        "key": "ctrl+shift+1",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark1 && (editorTextFocus)",
+        "args": "1"
+      },
+      {
+        "key": "ctrl+2",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark2 && (unintellij.bookmark2)",
+        "args": "2"
+      },
+      {
+        "key": "ctrl+shift+2",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark2 && (editorTextFocus)",
+        "args": "2"
+      },
+      {
+        "key": "ctrl+3",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark3 && (unintellij.bookmark3)",
+        "args": "3"
+      },
+      {
+        "key": "ctrl+shift+3",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark3 && (editorTextFocus)",
+        "args": "3"
+      },
+      {
+        "key": "ctrl+4",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark4 && (unintellij.bookmark4)",
+        "args": "4"
+      },
+      {
+        "key": "ctrl+shift+4",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark4 && (editorTextFocus)",
+        "args": "4"
+      },
+      {
+        "key": "ctrl+5",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark5 && (unintellij.bookmark5)",
+        "args": "5"
+      },
+      {
+        "key": "ctrl+shift+5",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark5 && (editorTextFocus)",
+        "args": "5"
+      },
+      {
+        "key": "ctrl+6",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark6 && (unintellij.bookmark6)",
+        "args": "6"
+      },
+      {
+        "key": "ctrl+shift+6",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark6 && (editorTextFocus)",
+        "args": "6"
+      },
+      {
+        "key": "ctrl+7",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark7 && (unintellij.bookmark7)",
+        "args": "7"
+      },
+      {
+        "key": "ctrl+shift+7",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark7 && (editorTextFocus)",
+        "args": "7"
+      },
+      {
+        "key": "ctrl+8",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark8 && (unintellij.bookmark8)",
+        "args": "8"
+      },
+      {
+        "key": "ctrl+shift+8",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark8 && (editorTextFocus)",
+        "args": "8"
+      },
+      {
+        "key": "ctrl+9",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark9 && (unintellij.bookmark9)",
+        "args": "9"
+      },
+      {
+        "key": "ctrl+shift+9",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark9 && (editorTextFocus)",
+        "args": "9"
+      },
+      {
+        "key": "ctrl+0",
+        "command": "unintellij.bookmarks.goToDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoBookmark0 && (unintellij.bookmark0)",
+        "args": "0"
+      },
+      {
+        "key": "ctrl+shift+0",
+        "command": "unintellij.bookmarks.toggleDigit",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ToggleBookmark0 && (editorTextFocus)",
+        "args": "0"
       },
       {
         "key": "cmd+u",
@@ -3112,6 +3470,16 @@
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateFindToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.search')"
       },
       {
+        "key": "cmd+2",
+        "command": "unintellij.bookmarks.activate",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateBookmarksToolWindow"
+      },
+      {
+        "key": "cmd+2",
+        "command": "workbench.action.closeSidebar",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateBookmarksToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.extension.unintellij-bookmarks')"
+      },
+      {
         "key": "cmd+4",
         "command": "workbench.debug.action.toggleRepl",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateRunToolWindow"
@@ -3528,6 +3896,11 @@
           "icon": "media/project.svg"
         },
         {
+          "id": "unintellij-bookmarks",
+          "title": "%viewContainer.activitybar.unintellij-bookmarks%",
+          "icon": "media/bookmarks.svg"
+        },
+        {
           "id": "unintellij-database",
           "title": "%viewContainer.activitybar.unintellij-database%",
           "icon": "media/database.svg"
@@ -3557,6 +3930,13 @@
           "type": "webview",
           "id": "unintellij.project",
           "name": "%view.unintellij.project%"
+        }
+      ],
+      "unintellij-bookmarks": [
+        {
+          "id": "unintellij.bookmarks",
+          "name": "%view.unintellij.bookmarks%",
+          "when": "unintellij.hasBookmarks"
         }
       ],
       "unintellij-database": [

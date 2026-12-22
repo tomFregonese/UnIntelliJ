@@ -23,6 +23,29 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Go to Declaration or Usages | `Ctrl+B` | `⌘B` | `GotoDeclaration` |
 | Go to Implementation(s) | `Ctrl+Alt+B` | `⌘⌥B` | `GotoImplementation` |
 | Go to Type Declaration | `Ctrl+Shift+B` | `⌘⇧B` | `GotoTypeDeclaration` |
+| Toggle Bookmark | `F11` | `F3` | `ToggleBookmark` |
+| Toggle Bookmark with Mnemonic… | `Ctrl+F11` | `⌥F3` | `ToggleBookmarkWithMnemonic` |
+| Show Bookmarks | `Shift+F11` | `⌘F3` | `ShowBookmarks` |
+| Go to Bookmark 1 | `Ctrl+1` | `⌃1` | `GotoBookmark1` |
+| Toggle Bookmark 1 | `Ctrl+Shift+1` | `⌃⇧1` | `ToggleBookmark1` |
+| Go to Bookmark 2 | `Ctrl+2` | `⌃2` | `GotoBookmark2` |
+| Toggle Bookmark 2 | `Ctrl+Shift+2` | `⌃⇧2` | `ToggleBookmark2` |
+| Go to Bookmark 3 | `Ctrl+3` | `⌃3` | `GotoBookmark3` |
+| Toggle Bookmark 3 | `Ctrl+Shift+3` | `⌃⇧3` | `ToggleBookmark3` |
+| Go to Bookmark 4 | `Ctrl+4` | `⌃4` | `GotoBookmark4` |
+| Toggle Bookmark 4 | `Ctrl+Shift+4` | `⌃⇧4` | `ToggleBookmark4` |
+| Go to Bookmark 5 | `Ctrl+5` | `⌃5` | `GotoBookmark5` |
+| Toggle Bookmark 5 | `Ctrl+Shift+5` | `⌃⇧5` | `ToggleBookmark5` |
+| Go to Bookmark 6 | `Ctrl+6` | `⌃6` | `GotoBookmark6` |
+| Toggle Bookmark 6 | `Ctrl+Shift+6` | `⌃⇧6` | `ToggleBookmark6` |
+| Go to Bookmark 7 | `Ctrl+7` | `⌃7` | `GotoBookmark7` |
+| Toggle Bookmark 7 | `Ctrl+Shift+7` | `⌃⇧7` | `ToggleBookmark7` |
+| Go to Bookmark 8 | `Ctrl+8` | `⌃8` | `GotoBookmark8` |
+| Toggle Bookmark 8 | `Ctrl+Shift+8` | `⌃⇧8` | `ToggleBookmark8` |
+| Go to Bookmark 9 | `Ctrl+9` | `⌃9` | `GotoBookmark9` |
+| Toggle Bookmark 9 | `Ctrl+Shift+9` | `⌃⇧9` | `ToggleBookmark9` |
+| Go to Bookmark 0 | `Ctrl+0` | `⌃0` | `GotoBookmark0` |
+| Toggle Bookmark 0 | `Ctrl+Shift+0` | `⌃⇧0` | `ToggleBookmark0` |
 | Go to Super Method | `Ctrl+U` | `⌘U` | `GotoSuperMethod` |
 | Call Hierarchy | `Ctrl+Alt+H` | `⌃⌥H` | `CallHierarchy` |
 | Type Hierarchy | `Ctrl+H` | `⌃H` | `TypeHierarchy` |
@@ -134,6 +157,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 |---|---|---|---|
 | Project | `Alt+1` | `⌘1` | `ActivateProjectToolWindow` |
 | Find | `Alt+3` | `⌘3` | `ActivateFindToolWindow` |
+| Bookmarks | `Alt+2` | `⌘2` | `ActivateBookmarksToolWindow` |
 | Run | `Alt+4` | `⌘4` | `ActivateRunToolWindow` |
 | Debug | `Alt+5` | `⌘5` | `ActivateDebugToolWindow` |
 | Problems | `Alt+6` | `⌘6` | `ActivateProblemsViewToolWindow` |
