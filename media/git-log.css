@@ -440,6 +440,87 @@ button.more {
   cursor: default;
 }
 
+/* Interactive rebase: the commits to reorder, instead of the log. */
+.rebase {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 10px;
+}
+
+.rebase .title {
+  font-weight: 600;
+}
+
+.rebase .warning {
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.rebase-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.rebase-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: grab;
+}
+
+.rebase-row:hover,
+.rebase-row:focus-within {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.rebase-row.folded {
+  padding-left: 24px;
+}
+
+.rebase-row select {
+  flex: none;
+}
+
+.rebase-row .hash {
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--vscode-editor-font-family);
+}
+
+.rebase-row .subject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rebase-row.drop .subject {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.rebase-row textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  padding: 4px 6px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border));
+  border-radius: 4px;
+  font-family: var(--vscode-editor-font-family);
+}
+
+.rebase-row .tool:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
 /* Narrow (side bar): log above the commit details, author and date hidden (shown in the details). */
 @media (max-width: 700px) {
   .split {

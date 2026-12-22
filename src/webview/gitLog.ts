@@ -1,6 +1,7 @@
 /** Git tool window (log) UI: filters, commit graph, details. Runs in the webview. */
 import type { CommitDetails, CommitContext, CommitRow, Comparison, FileIcons, FromGitLog, LogFilters, ToGitLog } from '../vcs/gitLogProtocol';
 import { buildBranchTree, filterBranchTree, firstBranch, matchRange, type BranchNode } from '../vcs/branchTreeLogic';
+import { isFolded, rebaseProblem, subjectOf, type RebaseAction, type RebaseEntry } from '../vcs/historyRewriteLogic';
 import type { ChangedFile, GraphRow } from '../vcs/logLogic';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 
@@ -40,6 +41,11 @@ let alsoSelected = new Set<string>();
 let rangeEnd: string | undefined;
 /** The message being edited: of one commit, or of the commit that several will become. */
 let editing: { hashes: string[]; message: string; pushed: boolean } | undefined;
+/**
+ * The interactive rebase being prepared, instead of the log. `original` is the order of the branch (empty when
+ * fixups were already moved), `focused` the commit whose row has the focus.
+ */
+let rebasing: { entries: RebaseEntry[]; pushed: boolean; original: string; running?: boolean; focused?: string } | undefined;
 let details: CommitDetails | undefined;
 /** The two selected commits compared, shown as long as they stay the selection. */
 let comparison: Comparison | undefined;
@@ -415,6 +421,104 @@ function renderFiles(files: readonly ChangedFile[], icons: FileIcons | undefined
   );
 }
 
+const REBASE_ACTIONS: RebaseAction[] = ['pick', 'reword', 'squash', 'fixup', 'drop'];
+
+function moveRebaseEntry(hash: string, to: number): void {
+  const { entries } = rebasing!;
+  const from = entries.findIndex((e) => e.hash === hash);
+  if (from >= 0 && to >= 0 && to < entries.length) {
+    entries.splice(to, 0, ...entries.splice(from, 1));
+    rebasing!.focused = hash;
+    render();
+  }
+}
+
+/** IntelliJ's Interactively Rebase from Here: the commits, oldest first, to reorder, reword, squash or drop. */
+function renderRebase(): HTMLElement {
+  const { entries, pushed, original, running } = rebasing!;
+  const cancel = (): void => {
+    rebasing = undefined;
+    render();
+    document.querySelector<HTMLElement>('.log')?.focus();
+  };
+  const problem = rebaseProblem(entries);
+  const problemText = problem && { 'nothing kept': t('At least one commit must be kept.'), 'nothing to fold into': t('The first commit cannot be squashed: there is none before it.'), 'empty message': t('A commit needs a message.') }[problem];
+  const start = h(
+    'button',
+    {
+      className: 'start',
+      disabled: running === true || problem !== undefined || (entries.every((e) => e.action === 'pick') && entries.map((e) => e.hash).join() === original),
+      onClick: () => {
+        rebasing!.running = true;
+        vscode.postMessage({ type: 'rebase', entries: rebasing!.entries });
+        render();
+      },
+    },
+    t('Start Rebasing'),
+  );
+  const labels: Record<RebaseAction, string> = { pick: t('Pick'), reword: t('Reword'), squash: t('Squash'), fixup: t('Fixup'), drop: t('Drop') };
+  const rows = entries.map((entry, index) => {
+    const move = (icon: string, title: string, to: number) => h('button', { className: 'tool', title, disabled: to < 0 || to >= entries.length, onClick: () => moveRebaseEntry(entry.hash, to) }, h('span', { className: `icon icon-${icon}` }));
+    const action = h('select', {
+      title: t('Action'),
+      onChange: (e: Event) => {
+        entry.action = (e.target as HTMLSelectElement).value as RebaseAction;
+        rebasing!.focused = entry.hash;
+        render();
+      },
+    });
+    action.append(...REBASE_ACTIONS.map((a) => h('option', { value: a, selected: a === entry.action }, labels[a])));
+    return h(
+      'div',
+      {
+        className: `rebase-row ${entry.action}${isFolded(entry) ? ' folded' : ''}`,
+        'data-hash': entry.hash,
+        draggable: 'true',
+        onDragstart: (e: DragEvent) => e.dataTransfer?.setData('text/plain', entry.hash),
+        onDragover: (e: DragEvent) => e.preventDefault(),
+        onDrop: (e: DragEvent) => {
+          e.preventDefault();
+          moveRebaseEntry(e.dataTransfer?.getData('text/plain') ?? '', index);
+        },
+        onKeydown: (e: KeyboardEvent) => {
+          if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            e.preventDefault();
+            moveRebaseEntry(entry.hash, index + (e.key === 'ArrowUp' ? -1 : 1));
+          }
+        },
+      },
+      action,
+      h('span', { className: 'hash' }, entry.hash.slice(0, 8)),
+      entry.action === 'reword'
+        ? h(
+            'textarea',
+            {
+              spellcheck: 'false',
+              rows: Math.min(8, entry.message.split('\n').length),
+              // Not rendered again while typing: the caret stays where it is.
+              onInput: (e: Event) => {
+                entry.message = (e.target as HTMLTextAreaElement).value;
+                start.disabled = rebaseProblem(entries) !== undefined;
+              },
+            },
+            entry.message,
+          )
+        : h('span', { className: 'subject', title: entry.message }, subjectOf(entry.message)),
+      move('arrow-up', t('Move Up'), index - 1),
+      move('arrow-down', t('Move Down'), index + 1),
+    );
+  });
+  return h(
+    'div',
+    { className: 'rebase', onKeydown: (e: KeyboardEvent) => e.key === 'Escape' && !running && cancel() },
+    h('div', { className: 'title' }, t('Rebase {0} commits, the oldest first', String(entries.length))),
+    h('div', { className: 'rebase-rows' }, ...rows),
+    problemText && h('div', { className: 'warning' }, problemText),
+    pushed && h('div', { className: 'warning' }, t('It is already pushed: the branch will then need a force push.')),
+    h('div', { className: 'editor-buttons' }, start, h('button', { className: 'secondary', disabled: running === true, onClick: cancel }, t('Cancel'))),
+  );
+}
+
 function renderDetails(): HTMLElement {
   if (editing) {
     return renderMessageEditor(editing);
@@ -479,6 +583,13 @@ function render(): void {
   if (!filters) {
     return;
   }
+  if (rebasing) {
+    const top = document.querySelector('.rebase-rows')?.scrollTop ?? 0;
+    app.replaceChildren(renderRebase());
+    document.querySelector('.rebase-rows')!.scrollTop = top;
+    document.querySelector<HTMLElement>(`.rebase-row[data-hash="${rebasing.focused ?? rebasing.entries[0].hash}"] select`)?.focus();
+    return;
+  }
   const scroll = document.querySelector('.log')?.scrollTop ?? 0;
   const focused = document.activeElement?.classList.contains('log');
   const searchFocused = document.activeElement?.getAttribute('type') === 'search';
@@ -513,6 +624,13 @@ function render(): void {
   }
 }
 
+/** News of the log wait for the end of the rebase being prepared: drawing it again would lose the caret. */
+function renderLog(): void {
+  if (!rebasing) {
+    render();
+  }
+}
+
 window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
   const data = event.data;
   if (data.type === 'log') {
@@ -524,7 +642,7 @@ window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
     }
     const known = new Set(commits.map((c) => c.hash));
     alsoSelected = selected ? new Set([...alsoSelected].filter((c) => known.has(c))) : new Set();
-    render();
+    renderLog();
   } else if (data.type === 'editMessage') {
     editing = { hashes: data.hashes, message: data.message, pushed: data.pushed };
     render();
@@ -533,12 +651,19 @@ window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
     editing = undefined;
     render();
     document.querySelector<HTMLElement>('.log')?.focus();
+  } else if (data.type === 'editRebase') {
+    rebasing = { entries: data.entries, pushed: data.pushed, original: data.entries.every((e) => e.action === 'pick') ? data.entries.map((e) => e.hash).join() : '' };
+    render();
+  } else if (data.type === 'rebased') {
+    rebasing = undefined;
+    render();
+    document.querySelector<HTMLElement>('.log')?.focus();
   } else if (data.type === 'details') {
     details = data.details;
-    render();
+    renderLog();
   } else if (data.type === 'comparison') {
     comparison = data.comparison;
-    render();
+    renderLog();
   } else if (data.type === 'unavailable') {
     unavailable = data.reason;
     render();

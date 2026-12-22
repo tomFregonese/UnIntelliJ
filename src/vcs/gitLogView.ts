@@ -7,7 +7,7 @@ import { CommitContext, CommitDetails, CommitRow, classifyRef, Comparison, DEFAU
 import { validateBranchName } from './branchesLogic';
 import { ChangedFile, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
 import { VcsService } from './vcsService';
-import { squashMessage } from './historyRewriteLogic';
+import { RebaseEntry, rebaseEntries, squashMessage, subjectOf } from './historyRewriteLogic';
 import { fileIconPath } from '../search/fileIcons';
 
 export const GIT_LOG_VIEW = 'unintellij.gitLog';
@@ -71,6 +71,9 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
         // Newest first in the log: the older one goes on the left of the diffs.
         this.guard(async () => this.post({ type: 'comparison', comparison: await this.compare(ctx.hashes[1], ctx.hashes[0]) })),
       ),
+      vscode.commands.registerCommand('unintellij.git.fixupCommit', (ctx: CommitContext) => this.guard(() => this.prepareCommitFor('fixup', ctx.hash))),
+      vscode.commands.registerCommand('unintellij.git.squashInto', (ctx: CommitContext) => this.guard(() => this.prepareCommitFor('squash', ctx.hash))),
+      vscode.commands.registerCommand('unintellij.git.interactiveRebase', (ctx: CommitContext) => this.guard(() => this.startRebase(ctx.hash))),
     );
   }
 
@@ -219,6 +222,9 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
         case 'saveMessage':
           await this.saveMessage(message.hashes, message.message);
           break;
+        case 'rebase':
+          await this.rebase(message.entries);
+          break;
         case 'openDiff':
           await this.openDiff(message.from ?? `${message.hash}^`, message.hash, message.file);
           break;
@@ -314,6 +320,53 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     this.post({ type: 'messageSaved' });
     await this.refresh();
+  }
+
+  /** IntelliJ's Fixup and Squash Into: a message for the next commit, which an interactive rebase then folds into this one. */
+  private async prepareCommitFor(kind: 'fixup' | 'squash', hash: string): Promise<void> {
+    if (await this.cannotRewrite(hash)) {
+      return;
+    }
+    this.offerMessage(`${kind}! ${subjectOf(await this.vcs.git(['show', '--no-patch', '--format=%B', hash], false))}`);
+    await vscode.commands.executeCommand('unintellij.commit');
+  }
+
+  private async cannotRewrite(hash: string): Promise<boolean> {
+    const problem = await this.vcs.rewriteProblem(hash);
+    if (problem) {
+      void vscode.window.showWarningMessage(t('{0} cannot be changed: {1}', short(hash), problem));
+    }
+    return problem !== undefined;
+  }
+
+  /** IntelliJ's Interactively Rebase from Here: opens the list of the commits from this one to HEAD. */
+  private async startRebase(hash: string): Promise<void> {
+    if (await this.cannotRewrite(hash)) {
+      return;
+    }
+    const format = '--format=%H%n%B%x00';
+    const log = (await this.vcs.git(['show', '--no-patch', format, hash], false)) + (await this.vcs.git(['log', '--reverse', format, `${hash}..HEAD`], false));
+    const commits = log
+      .split('\0')
+      .map((record) => record.trim())
+      .filter(Boolean)
+      .map((record) => ({ hash: record.split('\n', 1)[0], message: record.slice(record.indexOf('\n') + 1).trim() }));
+    this.post({ type: 'editRebase', entries: rebaseEntries(commits), pushed: await this.vcs.isPushed(hash) });
+  }
+
+  private async rebase(entries: readonly RebaseEntry[]): Promise<void> {
+    try {
+      const hashes = entries.map((e) => e.hash);
+      const branch = (await this.vcs.git(['rev-list', `-n${hashes.length}`, 'HEAD'], false)).split('\n').filter(Boolean);
+      if (branch.length !== hashes.length || branch.some((hash) => !hashes.includes(hash))) {
+        void vscode.window.showWarningMessage(t('The branch has changed since the list was opened. Nothing was changed.'));
+        return;
+      }
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Rebasing {0} commits', String(entries.length)) }, () => this.vcs.interactiveRebase(branch.at(-1)!, entries));
+    } finally {
+      this.post({ type: 'rebased' });
+      await this.refresh();
+    }
   }
 
   /**

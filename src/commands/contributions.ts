@@ -81,6 +81,11 @@ export const MENUS = {
     { command: 'unintellij.git.compareVersions', when: "webviewId == 'unintellij.gitLog' && comparable", group: '0_compare@1' },
     ...logMenu([['unintellij.git.undoCommit', '4_history@1']], 'last commit'),
     ...logMenu([['unintellij.git.squashCommits', '4_history@3']], 'commits'),
+    ...logMenu([
+      ['unintellij.git.fixupCommit', '4_history@5'],
+      ['unintellij.git.squashInto', '4_history@6'],
+      ['unintellij.git.interactiveRebase', '4_history@7'],
+    ]),
     ...commitMenu('file', [
       ['unintellij.commit.showDiff', '1_diff@1'],
       ['unintellij.commit.jumpToSource', '1_diff@2'],

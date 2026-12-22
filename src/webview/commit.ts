@@ -443,7 +443,7 @@ window.addEventListener('message', (event: MessageEvent<ToCommitView>) => {
       render();
       break;
     case 'setMessage':
-      if (data.onlyIfEmpty && message.trim()) {
+      if (data.onlyIfEmpty && message.trim() && !/^(fixup|squash)! .*$/.test(message.trim())) {
         break;
       }
       message = data.message;

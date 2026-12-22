@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { AMEND_LOG_FORMAT, AMEND_TARGETS, fixupTodo, parseAmendTargets, sequenceEditor } from './amendLogic';
 import type { AmendTarget } from './commitProtocol';
-import { squashTodo } from './historyRewriteLogic';
+import { RebaseEntry, rebaseGroups, rebaseTodo, squashTodo } from './historyRewriteLogic';
 import { getSetting } from '../config/settings';
 import {
   Changelist,
@@ -397,11 +397,40 @@ export class VcsService implements vscode.Disposable {
   }
 
   /**
+   * IntelliJ's Interactively Rebase from Here: `entries` are every commit from the first one rebased to
+   * HEAD, in their new order. Unlike the other rewrites, a rebase stopped on conflicts stays under way:
+   * the Conflicts window takes over. Any other failure undoes it and throws git's output.
+   */
+  async interactiveRebase(from: string, entries: readonly RebaseEntry[]): Promise<void> {
+    const repository = this.requireRepository();
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-rebase-'));
+    try {
+      const messageCommits: (string | undefined)[] = [];
+      for (const { message } of rebaseGroups(entries)) {
+        if (message !== undefined) {
+          await writeFile(path.join(dir, 'MESSAGE'), message);
+        }
+        messageCommits.push(message === undefined ? undefined : (await this.git(['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-F', path.join(dir, 'MESSAGE')], false)).trim());
+      }
+      const todo = path.join(dir, 'git-rebase-todo');
+      await writeFile(todo, rebaseTodo(entries, messageCommits));
+      const failure = await this.rebaseWithTodo(from, todo, true);
+      if (failure !== undefined) {
+        throw new Error(failure);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+      await repository.status();
+      await this.refreshOperation();
+    }
+  }
+
+  /**
    * Rebases from `from`'s parent (the root if none) with our own todo, local changes stashed
    * meanwhile. On failure the rebase is aborted (branch and local changes as before) and git's
-   * output is returned.
+   * output is returned; with `keepConflicts`, one stopped on conflicts is left under way instead.
    */
-  private async rebaseWithTodo(from: string, todo: string): Promise<string | undefined> {
+  private async rebaseWithTodo(from: string, todo: string, keepConflicts = false): Promise<string | undefined> {
     const root = this.requireRepository().rootUri.fsPath;
     const parent = await this.git(['rev-parse', '--verify', '--quiet', `${from}^`], false).then(
       (s) => s.trim(),
@@ -414,6 +443,9 @@ export class VcsService implements vscode.Disposable {
       });
       return undefined;
     } catch (error) {
+      if (keepConflicts && (await this.stoppedOnConflicts())) {
+        return undefined;
+      }
       const rebaseDir = path.resolve(root, (await this.git(['rev-parse', '--git-path', 'rebase-merge'], false)).trim());
       if (await stat(rebaseDir).then(() => true, () => false)) {
         await this.git(['rebase', '--abort'], false);
