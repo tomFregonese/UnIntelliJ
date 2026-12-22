@@ -650,6 +650,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.angular.generate",
+        "title": "%command.unintellij.angular.generate%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.project.cut",
         "title": "%command.unintellij.project.cut%",
         "category": "%command.category%"
@@ -1167,6 +1172,11 @@
           "command": "unintellij.project.newFolder",
           "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
           "group": "1_new@2"
+        },
+        {
+          "command": "unintellij.angular.generate",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/ && unintellij.angularProject",
+          "group": "1_new@3"
         },
         {
           "command": "unintellij.project.cut",

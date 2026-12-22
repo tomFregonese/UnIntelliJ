@@ -72,6 +72,7 @@
   "command.unintellij.project.refresh": "Reload from Disk",
   "command.unintellij.project.newFile": "New File…",
   "command.unintellij.project.newFolder": "New Directory…",
+  "command.unintellij.angular.generate": "New Angular Schematic…",
   "command.unintellij.project.cut": "Cut",
   "command.unintellij.project.copy": "Copy",
   "command.unintellij.project.paste": "Paste",

@@ -95,6 +95,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.project.refresh', title: 'Reload from Disk', icon: '$(refresh)', hidden: true },
   { command: 'unintellij.project.newFile', title: 'New File…', hidden: true },
   { command: 'unintellij.project.newFolder', title: 'New Directory…', hidden: true },
+  { command: 'unintellij.angular.generate', title: 'New Angular Schematic…' },
   { command: 'unintellij.project.cut', title: 'Cut', hidden: true },
   { command: 'unintellij.project.copy', title: 'Copy', hidden: true },
   { command: 'unintellij.project.paste', title: 'Paste', hidden: true },
