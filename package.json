@@ -430,6 +430,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.clipboard.pasteFromHistory",
+        "title": "%command.unintellij.clipboard.pasteFromHistory%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.clipboard.record",
+        "title": "%command.unintellij.clipboard.record%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.maven.reload",
         "title": "%command.unintellij.maven.reload%",
         "category": "%command.category%",
@@ -993,6 +1003,10 @@
         },
         {
           "command": "unintellij.installExtensionPack",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.clipboard.record",
           "when": "false"
         },
         {
@@ -1857,6 +1871,11 @@
         "key": "alt+insert",
         "command": "unintellij.project.newFile",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.NewElement && (unintellij.project.focused && !inputFocus)"
+      },
+      {
+        "key": "ctrl+shift+v",
+        "command": "unintellij.clipboard.pasteFromHistory",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.PasteMultiple && (editorTextFocus && !editorReadonly)"
       },
       {
         "key": "ctrl+x",
@@ -2797,6 +2816,11 @@
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.NewElement && (unintellij.project.focused && !inputFocus)"
       },
       {
+        "key": "cmd+shift+v",
+        "command": "unintellij.clipboard.pasteFromHistory",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.PasteMultiple && (editorTextFocus && !editorReadonly)"
+      },
+      {
         "key": "cmd+x",
         "command": "unintellij.project.cut",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Cut && (unintellij.project.focused && !inputFocus)"
@@ -3460,6 +3484,54 @@
         "key": "cmd+shift+n",
         "command": "workbench.action.files.newUntitledFile",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.NewScratchFile"
+      },
+      {
+        "key": "ctrl+c",
+        "mac": "cmd+c",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "editor.action.clipboardCopyAction",
+            "unintellij.clipboard.record"
+          ]
+        },
+        "when": "editorTextFocus"
+      },
+      {
+        "key": "ctrl+insert",
+        "mac": "ctrl+insert",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "editor.action.clipboardCopyAction",
+            "unintellij.clipboard.record"
+          ]
+        },
+        "when": "editorTextFocus"
+      },
+      {
+        "key": "ctrl+x",
+        "mac": "cmd+x",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "editor.action.clipboardCutAction",
+            "unintellij.clipboard.record"
+          ]
+        },
+        "when": "editorTextFocus && !editorReadonly"
+      },
+      {
+        "key": "shift+delete",
+        "mac": "shift+delete",
+        "command": "runCommands",
+        "args": {
+          "commands": [
+            "editor.action.clipboardCutAction",
+            "unintellij.clipboard.record"
+          ]
+        },
+        "when": "editorTextFocus && !editorReadonly"
       },
       {
         "key": "ctrl+=",

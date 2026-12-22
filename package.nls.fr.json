@@ -33,6 +33,8 @@
   "command.unintellij.showUsages": "Afficher les utilisations",
   "command.unintellij.extensionPacks": "Packs d'extensions…",
   "command.unintellij.installExtensionPack": "Installer un pack d'extensions",
+  "command.unintellij.clipboard.pasteFromHistory": "Coller depuis l'historique…",
+  "command.unintellij.clipboard.record": "Noter le presse-papiers",
   "command.unintellij.maven.reload": "Recharger tous les projets Maven",
   "command.unintellij.maven.executeGoal": "Exécuter un goal Maven…",
   "command.unintellij.maven.run": "Lancer le build Maven",

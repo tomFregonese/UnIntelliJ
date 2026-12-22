@@ -33,6 +33,8 @@
   "command.unintellij.showUsages": "Show Usages",
   "command.unintellij.extensionPacks": "Extension Packs…",
   "command.unintellij.installExtensionPack": "Install Extension Pack",
+  "command.unintellij.clipboard.pasteFromHistory": "Paste from History…",
+  "command.unintellij.clipboard.record": "Record the Clipboard",
   "command.unintellij.maven.reload": "Reload All Maven Projects",
   "command.unintellij.maven.executeGoal": "Execute Maven Goal…",
   "command.unintellij.maven.run": "Run Maven Build",
