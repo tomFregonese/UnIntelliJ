@@ -1,9 +1,9 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import * as os from 'node:os';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import { ASSET_CSS, ASSET_JS, assetsStamp, checksum, checksumKey, injectBlock, PATCH_VERSION, patchedVersion, removeBlock, updateChecksum, WORKBENCH_CANDIDATES } from './patchLogic';
 import { t } from '../i18n/i18n';
+import { DATA_DIR } from '../config/dataDir';
 
 export type PatchStatus = 'clean' | 'patched' | 'outdated' | 'unsupported';
 
@@ -124,7 +124,7 @@ async function guard(file: string, action: () => Promise<void>): Promise<void> {
 }
 
 /** Where the uninstall hook finds the installations Islands+ patched (it has no `vscode` API). */
-export const PATCHED_ROOTS_FILE = path.join(os.homedir(), '.unintellij', 'islands-plus-roots.json');
+export const PATCHED_ROOTS_FILE = path.join(DATA_DIR, 'islands-plus-roots.json');
 
 export async function readPatchedRoots(file = PATCHED_ROOTS_FILE): Promise<string[]> {
   try {
