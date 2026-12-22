@@ -95,6 +95,8 @@ suite('Project view', function () {
     await api.project['onMessage']({ type: 'select', ids: [rootId] });
     await vscode.commands.executeCommand('unintellij.project.collapseAll');
     assert.deepStrictEqual((await snapshot()).open.filter((id) => id.startsWith(rootId)), []);
+    // Again: a page that loads late may have sent its own selection in the meantime.
+    await api.project['onMessage']({ type: 'select', ids: [rootId] });
     await vscode.commands.executeCommand('unintellij.project.expandAll');
     const { open, children } = await snapshot();
     assert.ok(open.includes(uriOf('docs')) && open.includes(uriOf('src/test/java/com/acme')));
