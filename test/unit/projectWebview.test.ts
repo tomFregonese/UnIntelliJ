@@ -120,10 +120,10 @@ describe('Project webview', () => {
     row('pom.xml').click();
     row('notes.txt').dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
     row('notes.txt').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
-    expect(JSON.parse(tree().dataset.vscodeContext!)).toEqual({ webviewSection: 'file', ids: [id('/pom.xml'), id('/notes.txt')], preventDefaultContextMenuItems: true });
+    expect(JSON.parse(tree().dataset.vscodeContext!)).toEqual({ webviewSection: 'file', selectedFiles: 2, ids: [id('/pom.xml'), id('/notes.txt')], preventDefaultContextMenuItems: true });
     // The menu of a row outside the selection is the row's own.
     row('src').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
-    expect(JSON.parse(tree().dataset.vscodeContext!)).toMatchObject({ webviewSection: 'folder', ids: [id('/src')] });
+    expect(JSON.parse(tree().dataset.vscodeContext!)).toMatchObject({ webviewSection: 'folder', selectedFiles: 0, ids: [id('/src')] });
   });
 
   it('tells the extension when it has the keyboard focus (the shortcuts of the view depend on it)', () => {

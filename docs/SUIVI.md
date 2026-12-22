@@ -144,6 +144,7 @@ Cocher et dater quand c'est réglé.
   - choisir par cases à cocher les bases affichées (pas forcément toutes) ;
   - pour chaque base, choisir les schémas affichés par clic droit (« N of M », sélection par cases à cocher, comme IntelliJ) ;
   - le sélecteur des fichiers `.sql` suit ce choix.
+- [x] **Comparer des fichiers** : Ctrl+D (⌘D) dans la vue Project compare les deux fichiers sélectionnés ; menu : Compare With…, Compare File with Editor, Compare with Branch or Tag…, Compare with Revision… (suit les renommages).
 - [x] **4. Maven** : tool window Maven comme IntelliJ :
   - Lifecycle (clean, validate, compile, test, package, verify, install…) ;
   - Plugins et Dependencies ;

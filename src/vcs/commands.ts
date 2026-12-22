@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { Branches } from './branches';
 import { BranchWidget } from './branchWidget';
 import { registerChangeActions } from './changeActions';
+import { registerCompareFile } from './compareFile';
 import { CommitView } from './commitView';
 import { Conflicts } from './conflicts';
 import { GitLogView } from './gitLogView';
@@ -39,6 +40,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       new BranchWidget(service, branches, log),
       new UnusedImports(service, log),
       ...registerChangeActions(service),
+      ...registerCompareFile(service),
       vscode.commands.registerCommand('unintellij.fetch', () => branches.fetch()),
       vscode.commands.registerCommand('unintellij.commit', () => commitView.focus()),
       vscode.commands.registerCommand('unintellij.push', () => branches.push()),

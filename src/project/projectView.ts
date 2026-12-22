@@ -99,6 +99,11 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       vscode.commands.registerCommand('unintellij.project.copyRelativePath', (ctx?: ProjectContext) => this.copyPaths(ctx, true)),
       vscode.commands.registerCommand('unintellij.project.revealInOs', (ctx?: ProjectContext) => this.withUri(ctx, (uri) => vscode.commands.executeCommand('revealFileInOS', uri))),
       vscode.commands.registerCommand('unintellij.project.openInTerminal', (ctx?: ProjectContext) => this.withUri(ctx, (uri, dir) => vscode.window.createTerminal({ cwd: dir ? uri : vscode.Uri.joinPath(uri, '..') }).show())),
+      vscode.commands.registerCommand('unintellij.project.compare', (ctx?: ProjectContext) => this.compare(ctx)),
+      vscode.commands.registerCommand('unintellij.project.compareWith', (ctx?: ProjectContext) => this.compare(ctx)),
+      vscode.commands.registerCommand('unintellij.project.compareWithEditor', (ctx?: ProjectContext) => this.compareWithEditor(ctx)),
+      vscode.commands.registerCommand('unintellij.project.compareWithBranch', (ctx?: ProjectContext) => this.withUri(ctx, (uri) => vscode.commands.executeCommand('unintellij.git.compareWithBranch', uri))),
+      vscode.commands.registerCommand('unintellij.project.compareWithRevision', (ctx?: ProjectContext) => this.withUri(ctx, (uri) => vscode.commands.executeCommand('unintellij.git.compareWithRevision', uri))),
       vscode.commands.registerCommand('unintellij.project.refresh', () => this.refresh()),
       vscode.commands.registerCommand('unintellij.project.collapseAll', () => this.collapseAll()),
       vscode.commands.registerCommand('unintellij.project.expandAll', () => this.expandAll()),
@@ -659,6 +664,30 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     targets.forEach((x) => edit.deleteFile(x.uri, { recursive: true, ignoreIfNotExists: true }));
     await vscode.workspace.applyEdit(edit);
     this.refresh();
+  }
+
+  /** IntelliJ's Compare Files: the two selected files, or the selected one with a file to choose. */
+  private async compare(ctx?: ProjectContext): Promise<void> {
+    const [left, chosen] = this.entries(ctx).filter((e) => !e.directory).map((e) => e.uri);
+    if (!left) {
+      return;
+    }
+    const right = chosen ?? (await vscode.window.showOpenDialog({ title: t('Compare With…'), defaultUri: vscode.Uri.joinPath(left, '..'), openLabel: t('Compare') }))?.[0];
+    if (right) {
+      await this.showDiff(left, right);
+    }
+  }
+
+  private async compareWithEditor(ctx?: ProjectContext): Promise<void> {
+    const file = this.entries(ctx).find((e) => !e.directory)?.uri;
+    const editor = vscode.window.activeTextEditor?.document.uri;
+    if (file && editor) {
+      await this.showDiff(file, editor);
+    }
+  }
+
+  private async showDiff(left: vscode.Uri, right: vscode.Uri): Promise<void> {
+    await vscode.commands.executeCommand('vscode.diff', left, right, `${path.posix.basename(left.path)} ↔ ${path.posix.basename(right.path)}`);
   }
 
   private async copyPaths(ctx: ProjectContext | undefined, relative: boolean): Promise<void> {

@@ -61,5 +61,7 @@ export interface ProjectContext {
   webviewSection: 'file' | 'folder' | 'other';
   /** The rows the command applies to: the selection when the clicked row is part of it. */
   ids: string[];
+  /** How many of them are files (two can be compared). */
+  selectedFiles: number;
   preventDefaultContextMenuItems: true;
 }
