@@ -24,6 +24,7 @@ import {
 import { getGitApi, GitApi, Repository } from './gitApi';
 import { runGit } from './gitCli';
 import { acceptAction, detectOperation, gitSide, OPERATION_MARKERS, OperationAction, OperationKind, operationArgs, rebasedBranch, Side } from './operationLogic';
+import { pullArgs, PullMethod } from './pullLogic';
 import { pickRepository } from './repositoryLogic';
 import { t } from '../i18n/i18n';
 
@@ -442,8 +443,12 @@ export class VcsService implements vscode.Disposable {
    * without conflicts (it then keeps them in the stash).
    */
   async updateCurrentBranch(method: UpdateMethod): Promise<boolean> {
+    return this.pull(this.requireRepository().state.HEAD?.upstream?.remote, '@{upstream}', method);
+  }
+
+  /** Fetches `remote`, then brings the commits of `ref` into the current branch. Same result as `updateCurrentBranch`. */
+  async pull(remote: string | undefined, ref: string, method: PullMethod): Promise<boolean> {
     const repository = this.requireRepository();
-    const remote = repository.state.HEAD?.upstream?.remote;
     // "." is a branch that tracks another local branch.
     if (remote && remote !== '.') {
       await repository.fetch({ remote });
@@ -451,8 +456,7 @@ export class VcsService implements vscode.Disposable {
     const lastStash = () => this.git(['for-each-ref', '--format=%(objectname)', 'refs/stash'], false);
     try {
       const before = await lastStash();
-      const args = method === 'rebase' ? ['rebase', '--autostash'] : ['merge', '--autostash', '--no-edit'];
-      await runGit(this.api!.git.path, repository.rootUri.fsPath, [...args, '@{upstream}'], 300_000);
+      await runGit(this.api!.git.path, repository.rootUri.fsPath, pullArgs(method, ref), 300_000);
       // Git only adds them to the stash list when it could not put them back.
       return (await lastStash()) === before;
     } finally {

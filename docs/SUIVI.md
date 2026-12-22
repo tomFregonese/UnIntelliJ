@@ -184,6 +184,8 @@ Nom conservé : « UnIntelliJ ». Plan validé par Tom :
 
 - [x] Push rejeté (en retard sur le distant) : UnIntelliJ propose Merge ou Rebase (la méthode réglée en premier), puis relance le push, comme IntelliJ. Les autres refus (branche protégée…) restent une erreur.
 
+- [x] Pull… (palette et VCS Operations) : choix de la branche distante, puis Merge, Rebase, avance rapide seulement, commit de fusion forcé, squash ou fusion sans commit. Modifications locales gardées.
+
 - [ ] Merge en conflit : deux notifications UnIntelliJ pour le même conflit (« Merge stopped on conflicts » et « Merge conflicts in 1 file »).
 
 - [x] Redémarrage qui rouvre l'Explorer : c'est VS Code (il ne restaure la barre latérale qu'au rechargement de la fenêtre). UnIntelliJ rouvre maintenant la vue laissée (Projet, Commit, Database, Maven). Vérifié par redémarrages dans VS Code 1.151.1 ; publié en 0.9.9, à confirmer sous Windows. L'Explorer peut apparaître un court instant avant.
