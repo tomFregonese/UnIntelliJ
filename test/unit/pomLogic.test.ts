@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dependencyLabel, mavenArgs, parsePom, pluginPrefix, splitCommandLine } from '../../src/maven/pomLogic';
+import { mavenArgs, parsePom, pluginPrefix, splitCommandLine } from '../../src/maven/pomLogic';
 
 const pom = `<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
@@ -42,7 +42,7 @@ describe('pom.xml', () => {
   });
 
   it('resolves property references in dependencies', () => {
-    expect(parsed.dependencies.map(dependencyLabel)).toEqual([{ label: 'org.mapstruct:mapstruct:1.6.2' }, { label: 'org.junit.jupiter:junit-jupiter', description: 'test' }]);
+    expect(parsed.dependencies.map((d) => [d.artifactId, d.version, d.scope])).toEqual([['mapstruct', '1.6.2', 'compile'], ['junit-jupiter', undefined, 'test']]);
   });
 
   it('lists plugins with their goal prefix and profiles', () => {
