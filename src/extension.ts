@@ -9,6 +9,7 @@ import { registerDatabase } from './database/database';
 import { PdfEditorProvider } from './pdf/pdfEditor';
 import { registerEditorCommands } from './editor/commands';
 import { registerTodoHighlight } from './editor/todoHighlight';
+import { TodoView } from './editor/todoView';
 import { StatusDetails } from './editor/statusDetails';
 import { detectIntegrations, formatIntegrations, IntegrationStatus } from './integrations';
 import { syncDisabledActions } from './keymap/disabledActions';
@@ -48,6 +49,8 @@ export interface UnIntelliJApi {
   vcs: { service: VcsService; commitState(): CommitViewState; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
   /** Project tool window (used by tests). */
   project: ProjectView;
+  /** TODO tool window (used by tests). */
+  todo: TodoView;
   /** User keybindings written for reassigned shortcuts (used by tests). */
   keymap: { file: string; sync(): Promise<void> };
   /** Settings window operations (used by tests). */
@@ -132,11 +135,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   const setup = new SetupPrompt(context, log);
   const packs = new ExtensionPacks();
   const maven = new MavenView(context.workspaceState);
+  const todo = new TodoView();
   context.subscriptions.push(
     javaServer,
     ...navigation.disposables,
     ...registerEditorCommands(),
     ...registerTodoHighlight(),
+    todo,
     ...registerSettingsCommands(context, log, setup, packs),
     ...vcs.disposables,
     syncDisabledActions(),
@@ -181,6 +186,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     search: (tab, query) => navigation.searchEverywhere.search(tab, query),
     vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
     project,
+    todo,
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
     settings: {
       applyChanges,

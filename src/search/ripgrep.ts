@@ -1,4 +1,4 @@
-import { ChildProcess, spawn } from 'node:child_process';
+import { ChildProcess, execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -63,15 +63,35 @@ export async function searchText(options: TextSearchOptions): Promise<TextMatch[
   return results;
 }
 
+const excludeArgs = (globs: readonly string[]): string[] => globs.flatMap((glob) => ['-g', `!${glob.replace(/^\*\*\//, '')}`]);
+
+/** Files of a folder with a match of a regular expression, any case. Ignored and hidden files are left out. */
+export function filesMatching(folder: vscode.Uri, pattern: string, excludeGlobs: readonly string[]): Promise<vscode.Uri[]> {
+  const rg = ripgrepPath();
+  if (!rg || folder.scheme !== 'file') {
+    return Promise.resolve([]);
+  }
+  const args = ['--files-with-matches', '--null', '--ignore-case', '--max-filesize', '2M', ...excludeArgs(excludeGlobs), '--', pattern, '.'];
+  return new Promise((resolve) => {
+    // Exit code 1 means no match; a file that cannot be read must not lose the others.
+    execFile(rg, args, { cwd: folder.fsPath, maxBuffer: 64 * 1024 * 1024 }, (_error, stdout) =>
+      resolve(
+        stdout
+          .split('\0')
+          .filter(Boolean)
+          .map((file) => vscode.Uri.joinPath(folder, file.replace(/^\.[\\/]/, '').replace(/\\/g, '/'))),
+      ),
+    );
+  });
+}
+
 function runRipgrep(rg: string, folder: vscode.Uri, options: TextSearchOptions, results: TextMatch[]): Promise<void> {
   const pattern = wordsPattern(options.query);
   const args = ['--json', ...(pattern ? [] : ['--fixed-strings']), '--smart-case', '--max-columns', '500', '--max-filesize', '2M', '--max-count', '20'];
   if (options.includeIgnored) {
     args.push('--no-ignore', '--hidden');
   }
-  for (const glob of options.excludeGlobs) {
-    args.push('-g', `!${glob.replace(/^\*\*\//, '')}`);
-  }
+  args.push(...excludeArgs(options.excludeGlobs));
   args.push('--', pattern ?? options.query, '.');
 
   return new Promise((resolve) => {

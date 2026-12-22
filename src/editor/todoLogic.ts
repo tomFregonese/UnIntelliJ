@@ -67,6 +67,57 @@ export function commentSyntax(languageId: string): CommentSyntax | undefined {
   return SYNTAX[languageId];
 }
 
+/** Languages of {@link SYNTAX} by file extension (or whole name), for files that are not open. */
+const FILES: Record<string, string[]> = {
+  java: ['java'],
+  kotlin: ['kt', 'kts'],
+  groovy: ['groovy', 'gradle'],
+  scala: ['scala'],
+  c: ['c', 'h'],
+  cpp: ['cpp', 'cc', 'cxx', 'hpp'],
+  csharp: ['cs'],
+  go: ['go'],
+  rust: ['rs'],
+  swift: ['swift'],
+  dart: ['dart'],
+  php: ['php'],
+  javascript: ['js', 'mjs', 'cjs'],
+  javascriptreact: ['jsx'],
+  typescript: ['ts', 'mts', 'cts'],
+  typescriptreact: ['tsx'],
+  jsonc: ['jsonc'],
+  json5: ['json5'],
+  css: ['css'],
+  scss: ['scss'],
+  less: ['less'],
+  sql: ['sql'],
+  python: ['py'],
+  shellscript: ['sh', 'bash', 'zsh'],
+  yaml: ['yaml', 'yml'],
+  dockerfile: ['dockerfile'],
+  makefile: ['makefile'],
+  ruby: ['rb'],
+  perl: ['pl'],
+  r: ['r'],
+  toml: ['toml'],
+  ini: ['ini'],
+  properties: ['properties'],
+  powershell: ['ps1'],
+  bat: ['bat', 'cmd'],
+  html: ['html', 'htm'],
+  xml: ['xml'],
+  vue: ['vue'],
+  svelte: ['svelte'],
+  markdown: ['md'],
+};
+const LANGUAGES = new Map(Object.entries(FILES).flatMap(([language, names]) => names.map((name) => [name, language])));
+
+/** The language of a file whose comments can hold TODOs, from its name. */
+export function languageOfFile(path: string): string | undefined {
+  const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase();
+  return LANGUAGES.get(name.slice(name.lastIndexOf('.') + 1));
+}
+
 const TODO = /\b(?:todo|fixme)\b/i;
 
 /** Offsets [start, end) of the TODO texts of `text`. */
