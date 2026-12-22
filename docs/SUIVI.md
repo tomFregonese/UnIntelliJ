@@ -75,6 +75,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Diff et merge = éditeurs natifs de VS Code** aux couleurs IntelliJ (pas une réimplémentation du diff IntelliJ) ; F7 / Shift+F7 pour naviguer entre les différences.
 - [ ] **Conflits** : « Yours/Theirs » suivent Git (`--ours/--theirs`) ; pendant un rebase le sens est inversé, c'est rappelé dans le dialogue.
 - [x] **Undo Commit, Edit Commit Message (F2), Squash Commits** dans le menu du log, avec sélection de plusieurs commits (Ctrl+clic, Maj+clic, Maj+flèches) — fait le 2026-12-21.
+- [x] **Compare Versions** dans le menu du log avec deux commits sélectionnés : les fichiers qui diffèrent, et leur diff au clic — fait le 2026-12-22.
 - [ ] **Annotate (blame)** = décoration native de VS Code activée depuis VCS Operations (pas la colonne de gouttière d'IntelliJ).
 
 ## Lot 10 — Islands+

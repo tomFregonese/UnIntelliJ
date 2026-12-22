@@ -36,13 +36,24 @@ export interface CommitDetails {
   date: string;
   message: string;
   files: ChangedFile[];
-  /** Webview URIs of the New UI file icons, by file name, for dark and light themes. */
-  icons?: Record<string, { dark: string; light: string }>;
+  icons?: FileIcons;
+}
+
+/** Webview URIs of the New UI file icons, by file name, for dark and light themes. */
+export type FileIcons = Record<string, { dark: string; light: string }>;
+
+/** What changed from one commit to another (Compare Versions). */
+export interface Comparison {
+  from: string;
+  to: string;
+  files: ChangedFile[];
+  icons?: FileIcons;
 }
 
 export type ToGitLog =
   | { type: 'log'; commits: CommitRow[]; graph: GraphRow[]; branches: string[]; remoteBranches: string[]; /** The checked-out branch (none when HEAD is detached). */ current?: string; authors: string[]; filters: LogFilters; hasMore: boolean }
   | { type: 'details'; details: CommitDetails }
+  | { type: 'comparison'; comparison: Comparison }
   /** Opens the message editor: Edit Commit Message (one commit) or Squash Commits (several, newest first). */
   | { type: 'editMessage'; hashes: string[]; message: string; pushed: boolean }
   /** The edited message is applied. */
@@ -53,7 +64,7 @@ export type FromGitLog =
   | { type: 'ready' }
   | { type: 'filter'; filters: LogFilters }
   | { type: 'select'; hash: string }
-  | { type: 'openDiff'; hash: string; file: ChangedFile }
+  | { type: 'openDiff'; /** The parent of `hash` by default. */ from?: string; hash: string; file: ChangedFile }
   | { type: 'loadMore' }
   | { type: 'startEditMessage'; hash: string }
   | { type: 'saveMessage'; hashes: string[]; message: string }
@@ -66,6 +77,8 @@ export interface CommitContext {
   hash: string;
   /** Every selected commit, newest first. */
   hashes: string[];
+  /** Exactly two commits are selected: they can be compared. */
+  comparable: boolean;
   preventDefaultContextMenuItems: true;
 }
 

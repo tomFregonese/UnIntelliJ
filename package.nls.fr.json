@@ -118,6 +118,7 @@
   "command.unintellij.git.dropCommit": "Supprimer le commit",
   "command.unintellij.git.undoCommit": "Annuler le commit…",
   "command.unintellij.git.editCommitMessage": "Modifier le message du commit…",
+  "command.unintellij.git.compareVersions": "Comparer les versions",
   "command.unintellij.git.squashCommits": "Fusionner les commits (squash)…",
   "command.unintellij.git.resetToHere": "Reset de la branche courante ici…",
   "command.unintellij.commit": "Commit…",

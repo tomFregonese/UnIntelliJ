@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
-import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
+import { CommitContext, CommitDetails, CommitRow, classifyRef, Comparison, DEFAULT_FILTERS, FileIcons, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
 import { validateBranchName } from './branchesLogic';
 import { ChangedFile, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
 import { VcsService } from './vcsService';
@@ -67,6 +67,10 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       vscode.commands.registerCommand('unintellij.git.undoCommit', () => this.guard(() => this.undoCommit())),
       vscode.commands.registerCommand('unintellij.git.editCommitMessage', (ctx: CommitContext) => this.guard(() => this.startEditMessage([ctx.hash]))),
       vscode.commands.registerCommand('unintellij.git.squashCommits', (ctx: CommitContext) => this.guard(() => this.startEditMessage(ctx.hashes))),
+      vscode.commands.registerCommand('unintellij.git.compareVersions', (ctx: CommitContext) =>
+        // Newest first in the log: the older one goes on the left of the diffs.
+        this.guard(async () => this.post({ type: 'comparison', comparison: await this.compare(ctx.hashes[1], ctx.hashes[0]) })),
+      ),
     );
   }
 
@@ -161,15 +165,25 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     const [full, author, email, date, ...message] = output.split('\0');
     const nameStatus = await this.vcs.git(['show', '--name-status', '--format=', '-M', '--first-parent', hash], false);
     const files = parseNameStatus(nameStatus);
+    return { hash: full.trim(), author, email, date: formatDate(Number(date)), message: message.join('\0').trim(), files, icons: this.icons(files) };
+  }
+
+  /** The files that differ between two commits, whatever the commits between them. */
+  async compare(from: string, to: string): Promise<Comparison> {
+    const files = parseNameStatus(await this.vcs.git(['diff', '--name-status', '-M', from, to], false));
+    return { from, to, files, icons: this.icons(files) };
+  }
+
+  private icons(files: readonly ChangedFile[]): FileIcons {
     const webview = this.view?.webview;
-    const icons: CommitDetails['icons'] = {};
+    const icons: FileIcons = {};
     for (const name of new Set(files.map((f) => path.posix.basename(f.path)))) {
       if (webview) {
         const { dark, light } = fileIconPath(this.context.extensionUri, name);
         icons[name] = { dark: webview.asWebviewUri(dark).toString(), light: webview.asWebviewUri(light).toString() };
       }
     }
-    return { hash: full.trim(), author, email, date: formatDate(Number(date)), message: message.join('\0').trim(), files, icons };
+    return icons;
   }
 
   private async guard(action: () => Promise<void>): Promise<void> {
@@ -206,13 +220,13 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
           await this.saveMessage(message.hashes, message.message);
           break;
         case 'openDiff':
-          await this.openDiff(message.hash, message.file);
+          await this.openDiff(message.from ?? `${message.hash}^`, message.hash, message.file);
           break;
       }
     });
   }
 
-  private async openDiff(hash: string, file: ChangedFile): Promise<void> {
+  private async openDiff(from: string, hash: string, file: ChangedFile): Promise<void> {
     const api = this.vcs.gitApi;
     const root = this.vcs.repository?.rootUri;
     if (!api || !root) {
@@ -220,13 +234,13 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     const after = vscode.Uri.joinPath(root, file.path);
     const before = vscode.Uri.joinPath(root, file.oldPath ?? file.path);
-    const title = `${path.basename(file.path)} (${short(hash)}^ ↔ ${short(hash)})`;
+    const title = `${path.basename(file.path)} (${from === `${hash}^` ? `${short(hash)}^` : short(from)} ↔ ${short(hash)})`;
     if (file.status === 'A') {
       await vscode.window.showTextDocument(api.toGitUri(after, hash), { preview: true });
     } else if (file.status === 'D') {
-      await vscode.window.showTextDocument(api.toGitUri(before, `${hash}^`), { preview: true });
+      await vscode.window.showTextDocument(api.toGitUri(before, from), { preview: true });
     } else {
-      await vscode.commands.executeCommand('vscode.diff', api.toGitUri(before, `${hash}^`), api.toGitUri(after, hash), title, { preview: true });
+      await vscode.commands.executeCommand('vscode.diff', api.toGitUri(before, from), api.toGitUri(after, hash), title, { preview: true });
     }
   }
 
