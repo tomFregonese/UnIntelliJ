@@ -91,6 +91,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Comment with Line Comment | `Ctrl+/` | `⌘/` | `CommentByLineComment` |
 | Comment with Block Comment | `Ctrl+Shift+/` | `⌘⌥/` | `CommentByBlockComment` |
 | Start New Line | `Shift+Enter` | `⇧↩` | `EditorStartNewLine` |
+| Complete Current Statement | `Ctrl+Shift+Enter` | `⌘⇧↩` | `EditorCompleteStatement` |
 | Start New Line Before Current | `Ctrl+Alt+Enter` | `⌘⌥↩` | `EditorStartNewLineBefore` |
 | Join Lines | `Ctrl+Shift+J` | `⌃⇧J` | `EditorJoinLines` |
 | Toggle Case | `Ctrl+Shift+U` | `⌘⇧U` | `EditorToggleCase` |

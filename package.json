@@ -323,6 +323,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.completeStatement",
+        "title": "%command.unintellij.completeStatement%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.toggleCase",
         "title": "%command.unintellij.toggleCase%",
         "category": "%command.category%"
@@ -1969,6 +1974,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.EditorStartNewLine && (editorTextFocus && !editorReadonly && !suggestWidgetVisible)"
       },
       {
+        "key": "ctrl+shift+enter",
+        "command": "unintellij.completeStatement",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.EditorCompleteStatement && (editorTextFocus && !editorReadonly)"
+      },
+      {
         "key": "ctrl+alt+enter",
         "command": "editor.action.insertLineBefore",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.EditorStartNewLineBefore && (editorTextFocus && !editorReadonly)"
@@ -2905,6 +2915,11 @@
         "key": "shift+enter",
         "command": "editor.action.insertLineAfter",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.EditorStartNewLine && (editorTextFocus && !editorReadonly && !suggestWidgetVisible)"
+      },
+      {
+        "key": "cmd+shift+enter",
+        "command": "unintellij.completeStatement",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.EditorCompleteStatement && (editorTextFocus && !editorReadonly)"
       },
       {
         "key": "cmd+alt+enter",

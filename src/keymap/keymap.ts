@@ -140,6 +140,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'CommentByLineComment', name: 'Comment with Line Comment', category: 'Editing', windows: 'ctrl+/', macos: 'cmd+/', command: 'editor.action.commentLine', when: EDITOR_WRITABLE },
   { id: 'CommentByBlockComment', name: 'Comment with Block Comment', category: 'Editing', windows: 'ctrl+shift+/', macos: 'cmd+alt+/', command: 'editor.action.blockComment', when: EDITOR_WRITABLE },
   { id: 'EditorStartNewLine', name: 'Start New Line', category: 'Editing', windows: 'shift+enter', macos: 'shift+enter', command: 'editor.action.insertLineAfter', when: `${EDITOR_WRITABLE} && !suggestWidgetVisible` },
+  { id: 'EditorCompleteStatement', name: 'Complete Current Statement', category: 'Editing', windows: 'ctrl+shift+enter', macos: 'cmd+shift+enter', command: 'unintellij.completeStatement', when: EDITOR_WRITABLE },
   { id: 'EditorStartNewLineBefore', name: 'Start New Line Before Current', category: 'Editing', windows: 'ctrl+alt+enter', macos: 'cmd+alt+enter', command: 'editor.action.insertLineBefore', when: EDITOR_WRITABLE },
   { id: 'EditorJoinLines', name: 'Join Lines', category: 'Editing', windows: 'ctrl+shift+j', macos: 'ctrl+shift+j', command: 'editor.action.joinLines', when: EDITOR_WRITABLE },
   { id: 'EditorToggleCase', name: 'Toggle Case', category: 'Editing', windows: 'ctrl+shift+u', macos: 'cmd+shift+u', command: 'unintellij.toggleCase', when: EDITOR_WRITABLE },

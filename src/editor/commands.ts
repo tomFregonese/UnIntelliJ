@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import type { Lexer } from '../indexing/lexer';
+import { completeStatement } from './completeStatementLogic';
 import { adjacentMethodLine, toggleCase } from './textLogic';
 
 const METHOD_KINDS = new Set([vscode.SymbolKind.Method, vscode.SymbolKind.Function, vscode.SymbolKind.Constructor]);
@@ -54,6 +56,32 @@ async function toggleCaseCommand(): Promise<void> {
   });
 }
 
+/** Languages whose statements end with a semicolon and whose blocks have braces. */
+const STATEMENT_LEXERS: Readonly<Record<string, Lexer>> = { java: 'java', csharp: 'csharp', typescript: 'ts', typescriptreact: 'ts', javascript: 'ts', javascriptreact: 'ts' };
+
+/** IntelliJ's Complete Current Statement; on a line that is complete already, a new line. */
+async function completeStatementCommand(): Promise<void> {
+  const editor = vscode.window.activeTextEditor;
+  const lexer = editor && STATEMENT_LEXERS[editor.document.languageId];
+  if (editor && lexer) {
+    const { document, options } = editor;
+    const line = editor.selection.active.line;
+    const unit = options.insertSpaces ? ' '.repeat(Number(options.indentSize ?? options.tabSize)) : '\t';
+    const completion = completeStatement(document.getText().replace(/\r\n/g, '\n'), line, lexer, unit);
+    if (completion) {
+      const at = new vscode.Position(line, completion.column);
+      await editor.edit((edit) => edit.insert(at, completion.text));
+      // Counted in lines and columns: the document may use CRLF.
+      const before = completion.text.slice(0, completion.caret).split('\n');
+      const past = completion.caret - completion.text.length; // After the semicolon that was there.
+      const caret = new vscode.Position(line + before.length - 1, (before.length === 1 ? at.character : 0) + before.at(-1)!.length + Math.max(0, past));
+      editor.selection = new vscode.Selection(caret, caret);
+      return;
+    }
+  }
+  await vscode.commands.executeCommand('editor.action.insertLineAfter');
+}
+
 /** VS Code hides its Breakpoints view while there is none: the Debug tool window opens in any case. */
 async function viewBreakpoints(): Promise<void> {
   await vscode.commands.executeCommand('workbench.view.debug');
@@ -76,6 +104,7 @@ export function registerEditorCommands(): vscode.Disposable[] {
   return [
     vscode.commands.registerCommand('unintellij.nextMethod', () => moveToMethod('next')),
     vscode.commands.registerCommand('unintellij.previousMethod', () => moveToMethod('previous')),
+    vscode.commands.registerCommand('unintellij.completeStatement', completeStatementCommand),
     vscode.commands.registerCommand('unintellij.toggleCase', toggleCaseCommand),
     vscode.commands.registerCommand('unintellij.viewBreakpoints', viewBreakpoints),
     vscode.commands.registerCommand('unintellij.editBreakpoint', editBreakpoint),

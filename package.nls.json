@@ -14,6 +14,7 @@
   "command.unintellij.searchEverywhere.previousTab": "Search Everywhere: Previous Tab",
   "command.unintellij.nextMethod": "Next Method",
   "command.unintellij.previousMethod": "Previous Method",
+  "command.unintellij.completeStatement": "Complete Current Statement",
   "command.unintellij.toggleCase": "Toggle Case",
   "command.unintellij.viewBreakpoints": "View Breakpoints…",
   "command.unintellij.editBreakpoint": "Edit Breakpoint",
