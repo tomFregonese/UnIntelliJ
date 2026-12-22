@@ -43,6 +43,10 @@ describe('keymap', () => {
     }
   });
 
+  it('Ctrl+Shift+T only goes to the test, everywhere', () => {
+    expect(KEYMAP.filter((action) => action.windows === 'ctrl+shift+t' || action.macos === 'cmd+shift+t').map((action) => [action.id, action.when])).toEqual([['GotoTest', undefined]]);
+  });
+
   it('never binds the same key twice in the same context', () => {
     for (const os of ['windows', 'macos'] as KeymapOs[]) {
       const seen = new Map<string, string>();

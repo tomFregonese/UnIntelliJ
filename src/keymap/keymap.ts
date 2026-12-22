@@ -251,9 +251,9 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'NextTab', name: 'Select Next Tab', category: 'Tabs and Windows', windows: 'ctrl+pagedown', macos: 'cmd+shift+]', command: 'workbench.action.nextEditor', when: '!terminalFocus' },
   { id: 'PreviousTab', name: 'Select Previous Tab', category: 'Tabs and Windows', windows: 'ctrl+pageup', macos: 'cmd+shift+[', command: 'workbench.action.previousEditor', when: '!terminalFocus' },
   { id: 'CloseContent', name: 'Close Tab', category: 'Tabs and Windows', windows: 'ctrl+f4', macos: 'cmd+w', command: 'workbench.action.closeActiveEditor' },
-  { id: 'ReopenClosedTab', name: 'Reopen Closed Tab', category: 'Tabs and Windows', windows: 'ctrl+shift+t', macos: 'cmd+shift+t', command: 'workbench.action.reopenClosedEditor' },
-  // IntelliJ has no shortcut for Reopen Closed Tab: it keeps this one where there is no test to go to.
-  { id: 'GotoTest', name: 'Go to Test', category: 'Navigation', windows: 'ctrl+shift+t', macos: 'cmd+shift+t', command: 'unintellij.goToTest', when: "editorTextFocus && editorLangId =~ /^(java|kotlin|groovy|scala|(typescript|javascript)(react)?)$/" },
+  { id: 'ReopenClosedTab', name: 'Reopen Closed Tab', category: 'Tabs and Windows', command: 'workbench.action.reopenClosedEditor' },
+  // Without `when`: elsewhere the default shortcut of VS Code (Reopen Closed Tab) would take over.
+  { id: 'GotoTest', name: 'Go to Test', category: 'Navigation', windows: 'ctrl+shift+t', macos: 'cmd+shift+t', command: 'unintellij.goToTest' },
   { id: 'CloseAllEditors', name: 'Close All Tabs', category: 'Tabs and Windows', command: 'workbench.action.closeAllEditors' },
   { id: 'CloseAllEditorsButActive', name: 'Close Other Tabs', category: 'Tabs and Windows', command: 'workbench.action.closeOtherEditors' },
   { id: 'CloseAllToTheRight', name: 'Close Tabs to the Right', category: 'Tabs and Windows', command: 'workbench.action.closeEditorsToTheRight' },
