@@ -444,6 +444,8 @@ export const FR: Record<string, string> = {
   "Show Hidden Files": "Afficher les fichiers masqués",
   "Hide Hidden Files": "Masquer les fichiers masqués",
   "{0} is hidden in the Project view.": "{0} est masqué dans la vue Project.",
+  "Endpoints": "Endpoints",
+  "Go to URL Mapping": "Aller au mapping d’URL",
   "Drop Commit": "Supprimer le commit",
   "Drop": "Supprimer",
   "The first commit of the repository cannot be dropped.": "Le premier commit du dépôt ne peut pas être supprimé.",

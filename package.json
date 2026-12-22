@@ -298,6 +298,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.gotoUrlMapping",
+        "title": "%command.unintellij.gotoUrlMapping%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.searchEverywhere.text",
         "title": "%command.unintellij.searchEverywhere.text%",
         "category": "%command.category%"
@@ -1611,6 +1616,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoSymbol"
       },
       {
+        "key": "ctrl+shift+\\",
+        "command": "unintellij.gotoUrlMapping",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoUrlAction"
+      },
+      {
         "key": "ctrl+alt+shift+e",
         "command": "unintellij.searchEverywhere.text",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.TextSearchAction"
@@ -2547,6 +2557,11 @@
         "key": "cmd+alt+o",
         "command": "unintellij.gotoSymbol",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoSymbol"
+      },
+      {
+        "key": "cmd+shift+\\",
+        "command": "unintellij.gotoUrlMapping",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoUrlAction"
       },
       {
         "key": "cmd+alt+shift+e",

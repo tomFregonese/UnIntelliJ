@@ -63,6 +63,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'GotoClass', name: 'Go to Class', category: 'Navigation', windows: 'ctrl+n', macos: 'cmd+o', command: 'unintellij.gotoClass' },
   { id: 'GotoFile', name: 'Go to File', category: 'Navigation', windows: 'ctrl+shift+n', macos: 'cmd+shift+o', command: 'unintellij.gotoFile' },
   { id: 'GotoSymbol', name: 'Go to Symbol', category: 'Navigation', windows: 'ctrl+alt+shift+n', macos: 'cmd+alt+o', command: 'unintellij.gotoSymbol' },
+  { id: 'GotoUrlAction', name: 'Go to URL Mapping', category: 'Navigation', windows: 'ctrl+shift+\\', macos: 'cmd+shift+\\', command: 'unintellij.gotoUrlMapping' },
   { id: 'TextSearchAction', name: 'Text', category: 'Navigation', windows: 'ctrl+alt+shift+e', macos: 'cmd+alt+shift+e', command: 'unintellij.searchEverywhere.text' },
   { id: 'RecentFiles', name: 'Recent Files', category: 'Navigation', windows: 'ctrl+e', macos: 'cmd+e', command: 'unintellij.recentFiles' },
   { id: 'RecentLocations', name: 'Recent Locations', category: 'Navigation', windows: 'ctrl+shift+e', macos: 'cmd+shift+e', command: 'unintellij.recentLocations' },
