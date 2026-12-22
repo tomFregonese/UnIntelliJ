@@ -565,6 +565,16 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     return ids.map((id) => this.known.get(id)).filter((e): e is Entry => e !== undefined);
   }
 
+  /** What Run Tests applies to: the rows, a package row being the folders of its files. */
+  testTargets(ctx?: ProjectContext): vscode.Uri[] {
+    const ids = ctx?.ids?.length ? ctx.ids : this.selection;
+    const uris = ids.flatMap((id) => {
+      const entry = this.known.get(id);
+      return entry ? [entry.uri] : (this.packages.get(id) ?? []).map((file) => vscode.Uri.joinPath(file, '..'));
+    });
+    return [...new Map(uris.map((uri) => [uri.toString(), uri])).values()];
+  }
+
   private target(ctx?: ProjectContext): Entry | undefined {
     return this.entries(ctx)[0];
   }

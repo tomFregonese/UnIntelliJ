@@ -104,6 +104,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.project.delete', title: 'Delete…', hidden: true },
   { command: 'unintellij.project.revealInOs', title: 'Open in File Manager', hidden: true },
   { command: 'unintellij.project.openInTerminal', title: 'Open in Terminal', hidden: true },
+  { command: 'unintellij.project.runTests', title: 'Run Tests', hidden: true },
+  { command: 'unintellij.project.debugTests', title: 'Debug Tests', hidden: true },
   { command: 'unintellij.run', title: 'Run', icon: '$(play)' },
   { command: 'unintellij.run.editConfigurations', title: 'Edit Configurations…' },
   { command: 'unintellij.debug', title: 'Debug', icon: '$(debug-alt)' },

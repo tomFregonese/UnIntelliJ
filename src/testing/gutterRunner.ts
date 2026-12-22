@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { INTEGRATIONS } from '../integrations';
+import type { ProjectContext } from '../project/projectProtocol';
+import type { ProjectView } from '../project/projectView';
 import { findPackageScripts, startConfiguration } from '../run/configurations';
 import { startLaunchFile } from '../run/launchFile';
 import { parseLaunch } from '../run/eclipseLaunch';
 import { mavenExecution } from '../run/shell';
 import { DEBUG_PORT } from '../run/javaLaunchLogic';
 import { startJavaApp } from '../run/javaRunner';
-import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenTestArgs, packageScripts, Runnable } from './discovery';
+import { freePort, untilListening } from './debugPort';
+import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenDebugArg, mavenTestArgs, packagePattern, packageScripts, relativeTarget, Runnable } from './discovery';
 import { jsResults, resultOf, surefireResults, TestResult } from './results';
 import { t } from '../i18n/i18n';
 
@@ -32,10 +35,13 @@ type JsTest = Extract<Action, { kind: 'jsTest' }>;
 /** What a run reported for a test file, or why there is nothing. */
 interface FileResults {
   tests: TestResult[];
+  /** The run wrote its report without this file: it was left out (abstract class, excluded by the build…). */
+  absent?: boolean;
   error?: string;
 }
 
 const JS_TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
+const NOT_SOURCES = '**/{node_modules,target,dist,build,out,.angular}/**';
 
 /** Nearest ancestor directory of `file` containing `marker`, up to the workspace folder. */
 function findUp(file: vscode.Uri, marker: string): string | undefined {
@@ -52,16 +58,18 @@ function findUp(file: vscode.Uri, marker: string): string | undefined {
 }
 
 /** Runs a shell command (or a prepared execution) as a task in the Run panel; resolves with its exit code. */
-function runTask(name: string, cwd: string, command: string | vscode.ShellExecution, folder: vscode.WorkspaceFolder | undefined): Promise<number | undefined> {
+function runTask(name: string, cwd: string, command: string | vscode.ShellExecution, folder: vscode.WorkspaceFolder | undefined, token: vscode.CancellationToken): Promise<number | undefined> {
   const execution = typeof command === 'string' ? new vscode.ShellExecution(command, { cwd }) : command;
   const definition = { type: 'unintellij-run', command: typeof command === 'string' ? command : name };
   const task = new vscode.Task(definition, folder ?? vscode.TaskScope.Workspace, name, t('UnIntelliJ'), execution);
   task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true };
   return new Promise((resolve, reject) => {
     vscode.tasks.executeTask(task).then((execution) => {
+      const cancel = token.onCancellationRequested(() => execution.terminate());
       const listener = vscode.tasks.onDidEndTaskProcess((e) => {
         if (e.execution === execution) {
           listener.dispose();
+          cancel.dispose();
           resolve(e.exitCode);
         }
       });
@@ -78,19 +86,26 @@ export class GutterRunner implements vscode.Disposable {
   private readonly controller = vscode.tests.createTestController('unintellij.gutter', 'UnIntelliJ');
   private readonly actions = new WeakMap<vscode.TestItem, Action>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
+  /** Files found by a folder run: their tests stay listed when the file is not open. */
+  private readonly kept = new Set<string>();
   private readonly disposables: vscode.Disposable[] = [this.controller];
 
-  constructor(private readonly log: vscode.LogOutputChannel) {
+  constructor(
+    private readonly log: vscode.LogOutputChannel,
+    project: ProjectView,
+  ) {
     this.controller.createRunProfile(t('Run'), vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token, false), true);
     this.controller.createRunProfile(t('Debug'), vscode.TestRunProfileKind.Debug, (request, token) => this.run(request, token, true), true);
     this.disposables.push(
       vscode.workspace.onDidOpenTextDocument((d) => this.schedule(d, 0)),
       vscode.workspace.onDidChangeTextDocument((e) => this.schedule(e.document, 500)),
-      vscode.workspace.onDidCloseTextDocument((d) => this.controller.items.delete(d.uri.toString())),
+      vscode.workspace.onDidCloseTextDocument((d) => !this.kept.has(d.uri.toString()) && this.controller.items.delete(d.uri.toString())),
     );
     vscode.workspace.textDocuments.forEach((d) => this.schedule(d, 0));
     this.disposables.push(
       vscode.commands.registerCommand('unintellij.rerunFailedTests', () => vscode.commands.executeCommand('testing.reRunFailTests')),
+      vscode.commands.registerCommand('unintellij.project.runTests', (ctx?: ProjectContext) => this.runTestsIn(project.testTargets(ctx), false)),
+      vscode.commands.registerCommand('unintellij.project.debugTests', (ctx?: ProjectContext) => this.runTestsIn(project.testTargets(ctx), true)),
       vscode.commands.registerCommand('unintellij.runContext', () => this.runContext(false)),
       vscode.commands.registerCommand('unintellij.debugContext', () => this.runContext(true)),
     );
@@ -139,6 +154,56 @@ export class GutterRunner implements vscode.Disposable {
     }
   }
 
+  /**
+   * IntelliJ's Run / Debug 'Tests in …' of the Project view: every Java and TypeScript/JavaScript
+   * test under these folders and files, with one command per project. Java always goes through Maven.
+   */
+  async runTestsIn(targets: readonly vscode.Uri[], debug: boolean): Promise<void> {
+    const found = await Promise.all(
+      targets.map(async (target) => {
+        if (!statSync(target.fsPath).isDirectory()) {
+          return [target];
+        }
+        const patterns = ['**/*.java', '**/*.{spec,test}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}'];
+        const lists = await Promise.all(patterns.map((pattern) => vscode.workspace.findFiles(new vscode.RelativePattern(target, pattern), NOT_SOURCES)));
+        return lists.flat().filter((uri) => !uri.path.includes('/src/main/') || !uri.path.endsWith('.java'));
+      }),
+    );
+    for (const id of this.kept) {
+      if (!existsSync(vscode.Uri.parse(id).fsPath)) {
+        this.kept.delete(id);
+        this.controller.items.delete(id);
+      }
+    }
+    const files = new Map(found.flat().map((uri) => [uri.toString(), uri]));
+    const open = new Map(vscode.workspace.textDocuments.map((d) => [d.uri.toString(), d]));
+    const items: vscode.TestItem[] = [];
+    for (const [id, uri] of files) {
+      const isTest = JS_TEST_FILE.test(uri.path);
+      const text = open.get(id)?.getText() ?? (isTest || uri.path.endsWith('.java') ? readFileSync(uri.fsPath, 'utf8') : '');
+      if (!isTest && !javaRunnables(text)?.tests.length) {
+        continue;
+      }
+      this.kept.add(id);
+      this.discoverText(uri, text);
+      const item = this.controller.items.get(id);
+      if (item) {
+        items.push(item);
+      }
+    }
+    if (items.length === 0) {
+      const names = targets.map((target) => path.basename(target.fsPath)).join(', ');
+      void vscode.window.showInformationMessage(t('No tests in {0}', names));
+      return;
+    }
+    const source = new vscode.CancellationTokenSource();
+    try {
+      await this.run(new vscode.TestRunRequest(items), source.token, debug, targets.map((target) => target.fsPath));
+    } finally {
+      source.dispose();
+    }
+  }
+
   private schedule(document: vscode.TextDocument, delay: number): void {
     if (document.uri.scheme !== 'file') {
       return;
@@ -162,23 +227,30 @@ export class GutterRunner implements vscode.Disposable {
   }
 
   private discover(document: vscode.TextDocument): void {
-    const uri = document.uri;
+    this.discoverText(document.uri, document.getText(), document.languageId);
+  }
+
+  private discoverText(uri: vscode.Uri, text: string, languageId?: string): void {
     const id = uri.toString();
     const base = path.basename(uri.fsPath);
-    const text = document.getText();
     const children: vscode.TestItem[] = [];
     if (base === 'package.json') {
       for (const script of packageScripts(text)) {
         children.push(this.item(`${id}#script:${script.name}`, script.name, uri, script.line, { kind: 'script', packageJson: uri, script: script.name }));
       }
-    } else if (document.languageId === 'java' || base.endsWith('.java')) {
+    } else if (languageId === 'java' || base.endsWith('.java')) {
       const java = javaRunnables(text);
       // Test Runner for Java draws its own ▶ on tests: avoid two icons on the same line.
       const javaTestExtension = vscode.extensions.getExtension(INTEGRATIONS.javaTest.extensionId) !== undefined;
-      if (java && java.tests.length > 0 && !javaTestExtension) {
+      if (java && java.tests.length > 0 && (!javaTestExtension || this.kept.has(id))) {
         const cls = this.item(`${id}#class`, java.className.split('.').pop()!, uri, java.classLine, { kind: 'javaTest', file: uri, className: java.className, nested: java.nested });
         for (const test of java.tests) {
           cls.children.add(this.item(`${id}#test:${test.name}`, test.name, uri, test.line, { kind: 'javaTest', file: uri, className: java.className, nested: java.nested, method: test.name }));
+        }
+        if (javaTestExtension) {
+          // Listed for a folder run, without a place in the file.
+          cls.range = undefined;
+          cls.children.forEach((test) => (test.range = undefined));
         }
         children.push(cls);
       }
@@ -191,7 +263,7 @@ export class GutterRunner implements vscode.Disposable {
       try {
         if (at >= 0) {
           const launch = parseLaunch(base.slice(0, -'.launch'.length), text);
-          children.push(this.item(`${id}#eclipse`, launch.name, uri, document.positionAt(at).line, { kind: 'eclipse', file: uri }));
+          children.push(this.item(`${id}#eclipse`, launch.name, uri, text.slice(0, at).split('\n').length - 1, { kind: 'eclipse', file: uri }));
         }
       } catch {
         // Not a launch configuration (or being edited): no ▶.
@@ -216,8 +288,11 @@ export class GutterRunner implements vscode.Disposable {
     this.controller.items.add(root);
   }
 
-  private async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, debug: boolean): Promise<void> {
+  private async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, debug: boolean, targets: readonly string[] = []): Promise<void> {
     const run = this.controller.createTestRun(request);
+    // Stop in the Testing view, for a run started by a command.
+    const stop = new vscode.CancellationTokenSource();
+    const listeners = [token, run.token].map((source) => source.onCancellationRequested(() => stop.cancel()));
     const excluded = new Set(request.exclude);
     const others: Selected<Action>[] = [];
     // One command per project: Maven and the JS runners take several tests at once.
@@ -246,11 +321,11 @@ export class GutterRunner implements vscode.Disposable {
     }
     const jobs = [
       ...others.map((other) => ({ items: [other.item], start: () => this.execute(other.action, debug) })),
-      ...[...java].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJavaTests(dir, tests, run, debug) })),
-      ...[...js].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJsTests(dir, tests, run, debug) })),
+      ...[...java].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJavaTests(dir, tests, run, debug, targets, stop.token) })),
+      ...[...js].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJsTests(dir, tests, run, debug, targets, stop.token) })),
     ];
     for (const job of jobs) {
-      if (token.isCancellationRequested) {
+      if (stop.token.isCancellationRequested) {
         break;
       }
       try {
@@ -261,6 +336,8 @@ export class GutterRunner implements vscode.Disposable {
       }
     }
     run.end();
+    listeners.forEach((listener) => listener.dispose());
+    stop.dispose();
   }
 
   private async execute(action: Action, debug: boolean): Promise<void> {
@@ -300,12 +377,13 @@ export class GutterRunner implements vscode.Disposable {
     }
   }
 
-  private async runJavaTests(dir: string, tests: Selected<JavaTest>[], run: vscode.TestRun, debug: boolean): Promise<void> {
+  private async runJavaTests(dir: string, tests: Selected<JavaTest>[], run: vscode.TestRun, debug: boolean, targets: readonly string[], token: vscode.CancellationToken): Promise<void> {
     if (!dir) {
       throw new Error(t('No pom.xml found: install "Test Runner for Java" to run tests of other build tools.'));
     }
-    if (debug) {
-      void vscode.window.showInformationMessage(t('Debugging Java tests needs the "Test Runner for Java" extension; running instead.'));
+    const hasDebugger = vscode.extensions.getExtension(INTEGRATIONS.java.extensionId) && vscode.extensions.getExtension(INTEGRATIONS.javaDebug.extensionId);
+    if (debug && !hasDebugger) {
+      void vscode.window.showInformationMessage(t('Debugging Java tests needs the "Debugger for Java" extension; running instead.'));
     }
     const classes = [...new Set(tests.map((s) => s.action.className))].map((className) => {
       const actions = tests.map((s) => s.action).filter((a) => a.className === className);
@@ -315,24 +393,44 @@ export class GutterRunner implements vscode.Disposable {
     const leaves = this.startLeaves(tests, run);
     const [first] = classes;
     const name = first.className.split('.').pop()!;
-    const label = classes.length > 1 ? t('{0} test classes', classes.length) : first.methods?.length === 1 ? `${name}.${first.methods[0]}` : name;
+    const folderName = targets.length === 1 && classes.length > 1 ? path.basename(targets[0]) : undefined;
+    const label = folderName ? t('Tests in {0}', folderName) : classes.length > 1 ? t('{0} test classes', classes.length) : first.methods?.length === 1 ? `${name}.${first.methods[0]}` : name;
     const started = Date.now();
-    const code = await runTask(label, dir, mavenExecution(dir, mavenTestArgs(classes)), vscode.workspace.getWorkspaceFolder(tests[0].action.file));
-    this.report(run, leaves, code, t('Maven exited with code {0}. See the Run panel for details.', code), (file) => {
+    // A folder is given as a package: naming hundreds of classes would not fit in a Windows command line.
+    const packages = tests.map((s) => targets.map((target) => packagePattern(target, s.action.file.fsPath, s.action.className)).find((pattern) => pattern !== undefined));
+    const args = packages.every((pattern) => pattern !== undefined) ? mavenTestArgs([...new Set(packages)]) : mavenTestArgs(classes);
+    const folder = vscode.workspace.getWorkspaceFolder(tests[0].action.file);
+    const ended = new vscode.CancellationTokenSource();
+    if (debug && hasDebugger) {
+      const port = await freePort();
+      args.push(mavenDebugArg(port));
+      // The JVM of the tests waits for the debugger before running anything.
+      void untilListening(port, ended.token).then((listening) => listening && vscode.debug.startDebugging(folder, { type: 'java', request: 'attach', name: label, hostName: '127.0.0.1', port }));
+    }
+    let code: number | undefined;
+    try {
+      code = await runTask(label, dir, mavenExecution(dir, args), folder, token);
+    } finally {
+      ended.cancel();
+      ended.dispose();
+    }
+    this.report(run, leaves, token.isCancellationRequested ? 'stopped' : code, t('Maven exited with code {0}. See the Run panel for details.', code), (file) => {
       const { className } = tests.find((s) => s.action.file.toString() === file.toString())!.action;
-      return { tests: readSurefireReports(path.join(dir, 'target', 'surefire-reports'), className, started) };
+      const results = readSurefireReports(path.join(dir, 'target', 'surefire-reports'), className, started);
+      return { tests: results ?? [], absent: !results };
     });
   }
 
-  private async runJsTests(dir: string, tests: Selected<JsTest>[], run: vscode.TestRun, debug: boolean): Promise<void> {
+  private async runJsTests(dir: string, tests: Selected<JsTest>[], run: vscode.TestRun, debug: boolean, targets: readonly string[], token: vscode.CancellationToken): Promise<void> {
     if (!dir) {
       throw new Error(t('No package.json found for this test file.'));
     }
     const runner = detectJsRunner(JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')));
-    const files = [...new Set(tests.map((s) => path.relative(dir, s.action.file.fsPath).split(path.sep).join('/')))];
+    const inTargets = targets.map((target) => relativeTarget(dir, target)).filter((target) => target !== undefined);
+    const files = targets.length > 0 ? (inTargets.includes('') ? [] : inTargets) : [...new Set(tests.map((s) => path.relative(dir, s.action.file.fsPath).split(path.sep).join('/')))];
     const blocks = tests.every((s) => s.action.names) ? tests.map((s) => s.action.names!) : [];
     const folder = vscode.workspace.getWorkspaceFolder(tests[0].action.file);
-    const label = tests.length === 1 ? tests[0].item.label : files.length === 1 ? path.basename(files[0]) : t('{0} test files', files.length);
+    const label = targets.length === 1 && tests.length > 1 ? t('Tests in {0}', path.basename(targets[0])) : tests.length === 1 ? tests[0].item.label : files.length === 1 ? path.basename(files[0]) : t('{0} test files', files.length);
     if (debug) {
       const command = jsTestCommand(runner, files, blocks);
       if (command) {
@@ -348,10 +446,13 @@ export class GutterRunner implements vscode.Disposable {
         throw new Error(t('No test runner (Vitest, Jest or Karma) found in package.json.'));
       }
       const leaves = this.startLeaves(tests, run);
-      const code = await runTask(label, dir, command, folder);
+      const code = await runTask(label, dir, command, folder, token);
       this.log.info(`Gutter run '${command}' exited with ${code}`);
       const json = existsSync(reportFile) ? readFileSync(reportFile, 'utf8') : undefined;
-      this.report(run, leaves, code, t('Exited with code {0}. See the Run panel for details.', code), (file) => (json ? jsResults(json, realpathSync(file.fsPath)) : { tests: [] }));
+      this.report(run, leaves, token.isCancellationRequested ? 'stopped' : code, t('Exited with code {0}. See the Run panel for details.', code), (file) => {
+        const results = json ? jsResults(json, realpathSync(file.fsPath)) : { tests: [] };
+        return { ...results, absent: json !== undefined && !results.error && results.tests.length === 0 };
+      });
     } finally {
       rmSync(temporary, { recursive: true, force: true });
     }
@@ -372,20 +473,21 @@ export class GutterRunner implements vscode.Disposable {
   }
 
   /** Marks each test with its own result; those without one (no report, name computed by code) follow the exit code. */
-  private report(run: vscode.TestRun, leaves: Selected<Action>[], code: number | undefined, exitMessage: string, read: (file: vscode.Uri) => FileResults): void {
+  private report(run: vscode.TestRun, leaves: Selected<Action>[], code: number | 'stopped' | undefined, exitMessage: string, read: (file: vscode.Uri) => FileResults): void {
     const files = new Map<string, FileResults>();
+    for (const uri of new Map(leaves.map(({ item }) => [item.uri!.toString(), item.uri!])).values()) {
+      try {
+        files.set(uri.toString(), read(uri));
+      } catch (error) {
+        this.log.warn(`No test results for ${uri.fsPath}: ${String(error)}`);
+        files.set(uri.toString(), { tests: [] });
+      }
+    }
+    // Other tests ran: the exit code says nothing about the files left out.
+    const ran = code === 0 || [...files.values()].some((file) => file.tests.length > 0);
     for (const { item, action } of leaves) {
       const uri = item.uri!;
-      let results = files.get(uri.toString());
-      if (!results) {
-        try {
-          results = read(uri);
-        } catch (error) {
-          this.log.warn(`No test results for ${uri.fsPath}: ${String(error)}`);
-          results = { tests: [] };
-        }
-        files.set(uri.toString(), results);
-      }
+      const results = files.get(uri.toString())!;
       const names = action.kind === 'jsTest' ? action.names : action.kind === 'javaTest' && action.method ? [action.method] : undefined;
       const result = names && resultOf(names, results.tests);
       if (result?.output) {
@@ -399,10 +501,13 @@ export class GutterRunner implements vscode.Disposable {
         const message = new vscode.TestMessage(result.message ?? exitMessage);
         message.expectedOutput = result.expected;
         message.actualOutput = result.actual;
-        message.location = new vscode.Location(uri, result.line === undefined ? item.range! : new vscode.Position(result.line, 0));
+        const place = result.line === undefined ? item.range : new vscode.Position(result.line, 0);
+        message.location = place && new vscode.Location(uri, place);
         run.failed(item, message, result.ms);
       } else if (results.error) {
         run.errored(item, new vscode.TestMessage(results.error));
+      } else if (code === 'stopped' || (results.absent && ran)) {
+        run.skipped(item);
       } else if (code === 0) {
         run.passed(item);
       } else {
@@ -417,11 +522,9 @@ export class GutterRunner implements vscode.Disposable {
   }
 }
 
-/** Surefire's reports of a class and its nested classes, written since `started`. */
-function readSurefireReports(dir: string, className: string, started: number): TestResult[] {
+/** Surefire's reports of a class and its nested classes, written since `started`; undefined when there is none. */
+function readSurefireReports(dir: string, className: string, started: number): TestResult[] | undefined {
   const reports = existsSync(dir) ? readdirSync(dir).filter((name) => name === `TEST-${className}.xml` || (name.startsWith(`TEST-${className}$`) && name.endsWith('.xml'))) : [];
-  return reports
-    .map((name) => path.join(dir, name))
-    .filter((file) => statSync(file).mtimeMs >= started - 1000)
-    .flatMap((file) => surefireResults(readFileSync(file, 'utf8')));
+  const written = reports.map((name) => path.join(dir, name)).filter((file) => statSync(file).mtimeMs >= started - 1000);
+  return written.length === 0 ? undefined : written.flatMap((file) => surefireResults(readFileSync(file, 'utf8')));
 }

@@ -81,6 +81,8 @@
   "command.unintellij.project.delete": "Supprimer…",
   "command.unintellij.project.revealInOs": "Ouvrir dans le gestionnaire de fichiers",
   "command.unintellij.project.openInTerminal": "Ouvrir dans le terminal",
+  "command.unintellij.project.runTests": "Exécuter les tests",
+  "command.unintellij.project.debugTests": "Déboguer les tests",
   "command.unintellij.run": "Exécuter",
   "command.unintellij.run.editConfigurations": "Modifier les configurations…",
   "command.unintellij.debug": "Déboguer",

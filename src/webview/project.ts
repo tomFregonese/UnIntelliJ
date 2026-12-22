@@ -4,6 +4,7 @@
  * color). Only the rows in view are in the page, so "Expand All" on a big project stays fast.
  */
 import type { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode, ToProjectView } from '../project/projectProtocol';
+import { mayHaveTests } from '../project/projectLogic';
 import { click, flatten, folderStatuses, isIgnored, Modifiers, onKey, Row, scrollToShow, TreeState, typeAhead, visibleRange } from '../project/treeLogic';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromProjectView): void };
@@ -302,7 +303,7 @@ tree.addEventListener(
       renderSoon();
     }
     const webviewSection = row.node.kind === 'file' || row.node.kind === 'folder' ? row.node.kind : 'other';
-    tree.dataset.vscodeContext = JSON.stringify({ webviewSection, ids: state.selected, preventDefaultContextMenuItems: true } satisfies ProjectContext);
+    tree.dataset.vscodeContext = JSON.stringify({ webviewSection, mayHaveTests: mayHaveTests(row.node), ids: state.selected, preventDefaultContextMenuItems: true } satisfies ProjectContext);
   },
   true,
 );

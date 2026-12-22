@@ -43,6 +43,11 @@ export function rootKind(relativeToModule: string, name: string): RootKind {
   }
 }
 
+/** Whether Run Tests is offered on a row: folders, packages, spec files and Java files of a test source root. */
+export function mayHaveTests(node: { id: string; name: string; kind: string }): boolean {
+  return node.kind === 'folder' || node.kind === 'package' || (node.kind === 'file' && (/\.(spec|test)\.[cm]?[jt]sx?$/.test(node.name) || /\/src\/\w*test\w*\/.*\.java$/i.test(node.id)));
+}
+
 /** Icon file (in icons/files) for a folder kind. */
 export function folderIcon(kind: RootKind, isModule: boolean): string | undefined {
   if (isModule) {

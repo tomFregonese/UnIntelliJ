@@ -161,19 +161,58 @@ export function jsTestCommand(runner: JsRunner, relativeFiles: readonly string[]
       return `npx jest ${files}${filter}${reportFile ? ` --json --outputFile=${quote(reportFile)}` : ''}`;
     case 'karma':
       // Karma cannot filter by name from the command line: whole spec files run.
-      return `npx ng test --watch=false ${relativeFiles.map((file) => `--include ${quote(file)}`).join(' ')}`;
+      return `npx ng test --watch=false ${relativeFiles.map((file) => `--include ${quote(file.replace(/\/$/, ''))}`).join(' ')}`;
     default:
       return undefined;
   }
 }
 
-/** Maven arguments running test classes, or some methods of them. */
-export function mavenTestArgs(classes: readonly { className: string; nested: boolean; methods?: readonly string[] }[]): string[] {
-  const filter = classes
-    // Surefire leaves nested classes out unless they are named.
-    .flatMap(({ className, nested, methods }) => (nested ? [className, `${className}$*`] : [className]).map((name) => `${name}${methods?.length ? `#${methods.join('+')}` : ''}`))
+/** Maven arguments running packages (`com/acme/**`), or test classes, or some methods of them. */
+export function mavenTestArgs(tests: readonly (string | { className: string; nested: boolean; methods?: readonly string[] })[]): string[] {
+  const filter = tests
+    .flatMap((test) => {
+      if (typeof test === 'string') {
+        return [test];
+      }
+      const { className, nested, methods } = test;
+      // Surefire leaves nested classes out unless they are named.
+      return (nested ? [className, `${className}$*`] : [className]).map((name) => `${name}${methods?.length ? `#${methods.join('+')}` : ''}`);
+    })
     .join(',');
   return ['-q', 'test', `-Dtest=${filter}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
+}
+
+/** Maven argument that makes the JVM of the tests wait for a debugger on a local port. */
+export const mavenDebugArg = (port: number): string => `-Dmaven.surefire.debug=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:${port}`;
+
+const slashes = (file: string): string => file.replace(/\\/g, '/').replace(/\/$/, '');
+
+/**
+ * Surefire pattern of the tests of `file` that are under `folder`: its package and those below, or
+ * all of them when the folder holds the whole source root. Undefined when `folder` is not above the
+ * file, or when the file is not where its package says.
+ */
+export function packagePattern(folder: string, file: string, className: string): string | undefined {
+  const [dir, source] = [slashes(folder), slashes(file)];
+  const inRoot = `/${className.replace(/\./g, '/')}.java`;
+  if (!source.startsWith(`${dir}/`) || !source.endsWith(inRoot)) {
+    return undefined;
+  }
+  const root = source.slice(0, -inRoot.length);
+  return dir.startsWith(`${root}/`) ? `${dir.slice(root.length + 1)}/**` : '**';
+}
+
+/** A folder or test file as a filter for the JS runners in `project`: '' for everything, undefined when it is elsewhere. */
+export function relativeTarget(project: string, target: string): string | undefined {
+  const [root, file] = [slashes(project), slashes(target)];
+  if (root === file || root.startsWith(`${file}/`)) {
+    return '';
+  }
+  if (!file.startsWith(`${root}/`)) {
+    return undefined;
+  }
+  // The slash keeps `src/app2` out of `src/app`.
+  return /\.[cm]?[jt]sx?$/.test(file) ? file.slice(root.length + 1) : `${file.slice(root.length + 1)}/`;
 }
 
 /**

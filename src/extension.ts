@@ -142,7 +142,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     syncDisabledActions(),
     userKeybindings,
     new RunWidget(context.workspaceState, context.extensionUri),
-    new GutterRunner(log),
+    new GutterRunner(log, project),
     registerLaunchFileActions(),
     new StatusDetails(),
     ...registerDatabase(context),

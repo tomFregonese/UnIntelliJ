@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenTestArgs, packageScripts } from '../../src/testing/discovery';
+import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenTestArgs, packagePattern, packageScripts, relativeTarget } from '../../src/testing/discovery';
 
 describe('gutter discovery', () => {
   it('finds package.json scripts with their lines', () => {
@@ -74,5 +74,33 @@ describe('context run', () => {
     expect(itemAtLine([2, 5, 12], 12)).toBe(2);
     expect(itemAtLine([2, 5, 12], 0)).toBe(0);
     expect(itemAtLine([], 3)).toBeUndefined();
+  });
+});
+
+describe('tests of a folder', () => {
+  const file = '/p/mod/src/test/java/com/acme/sub/DeepTest.java';
+  it('gives Surefire the package of the folder', () => {
+    expect(packagePattern('/p/mod/src/test/java/com/acme', file, 'com.acme.sub.DeepTest')).toBe('com/acme/**');
+    expect(packagePattern('/p/mod/src/test/java', file, 'com.acme.sub.DeepTest')).toBe('**');
+    expect(packagePattern('/p/mod', file, 'com.acme.sub.DeepTest')).toBe('**');
+    expect(mavenTestArgs(['com/acme/**', 'org/**'])[2]).toBe('-Dtest=com/acme/**,org/**');
+  });
+  it('reads Windows paths', () => {
+    expect(packagePattern('c:\\p\\src\\test\\java\\com', 'c:\\p\\src\\test\\java\\com\\T.java', 'com.T')).toBe('com/**');
+    expect(relativeTarget('c:\\p', 'c:\\p\\src\\app')).toBe('src/app/');
+  });
+  it('gives none for a file elsewhere, a file given by itself, or a wrong package', () => {
+    expect(packagePattern('/p/mod/src/test/java/com/ac', file, 'com.acme.sub.DeepTest')).toBeUndefined();
+    expect(packagePattern(file, file, 'com.acme.sub.DeepTest')).toBeUndefined();
+    expect(packagePattern('/p/mod', file, 'com.other.DeepTest')).toBeUndefined();
+  });
+  it('gives the JS runners a folder or a file of the project', () => {
+    expect(relativeTarget('/p/front', '/p')).toBe('');
+    expect(relativeTarget('/p/front', '/p/front')).toBe('');
+    expect(relativeTarget('/p/front', '/p/front/src/app')).toBe('src/app/');
+    expect(relativeTarget('/p/front', '/p/front/src/a.spec.ts')).toBe('src/a.spec.ts');
+    expect(relativeTarget('/p/front', '/p/back')).toBeUndefined();
+    expect(jsTestCommand('vitest', ['src/app/'])).toBe('npx vitest run "src/app/"');
+    expect(jsTestCommand('karma', ['src/app/'])).toBe('npx ng test --watch=false --include "src/app"');
   });
 });
