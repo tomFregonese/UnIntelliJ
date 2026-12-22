@@ -400,6 +400,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.moveElementLeft",
+        "title": "%command.unintellij.moveElementLeft%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.moveElementRight",
+        "title": "%command.unintellij.moveElementRight%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.gotoDeclarationOrUsages",
         "title": "%command.unintellij.gotoDeclarationOrUsages%",
         "category": "%command.category%"
@@ -1878,6 +1888,16 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.SelectAllOccurrences && (editorFocus)"
       },
       {
+        "key": "ctrl+alt+shift+left",
+        "command": "unintellij.moveElementLeft",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.MoveElementLeft && (editorTextFocus && !editorReadonly)"
+      },
+      {
+        "key": "ctrl+alt+shift+right",
+        "command": "unintellij.moveElementRight",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.MoveElementRight && (editorTextFocus && !editorReadonly)"
+      },
+      {
         "key": "ctrl+-",
         "command": "editor.fold",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.CollapseRegion && (editorFocus)"
@@ -2557,6 +2577,16 @@
         "key": "ctrl+cmd+g",
         "command": "editor.action.selectHighlights",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.SelectAllOccurrences && (editorFocus)"
+      },
+      {
+        "key": "cmd+alt+shift+left",
+        "command": "unintellij.moveElementLeft",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.MoveElementLeft && (editorTextFocus && !editorReadonly)"
+      },
+      {
+        "key": "cmd+alt+shift+right",
+        "command": "unintellij.moveElementRight",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.MoveElementRight && (editorTextFocus && !editorReadonly)"
       },
       {
         "key": "cmd+-",

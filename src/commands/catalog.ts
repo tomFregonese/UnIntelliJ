@@ -48,6 +48,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.pdf.fitWidth', title: 'PDF: Fit Width', hidden: true },
   { command: 'unintellij.pdf.find', title: 'PDF: Find', hidden: true },
   { command: 'unintellij.toggleReadOnly', title: 'Toggle Read-Only Attribute' },
+  { command: 'unintellij.moveElementLeft', title: 'Move Element Left' },
+  { command: 'unintellij.moveElementRight', title: 'Move Element Right' },
   // Database
   { command: 'unintellij.gotoDeclarationOrUsages', title: 'Go to Declaration or Usages' },
   { command: 'unintellij.showUsages', title: 'Show Usages' },

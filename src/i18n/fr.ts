@@ -530,6 +530,8 @@ export const FR: Record<string, string> = {
   "Previous Difference": "Différence précédente",
   "Previous Highlighted Error": "Erreur précédente",
   "Previous Method": "Méthode précédente",
+  "Move Element Left": "Déplacer l'élément vers la gauche",
+  "Move Element Right": "Déplacer l'élément vers la droite",
   "Previous Page": "Page précédente",
   "Sorted ascending: click to sort descending": "Tri croissant : cliquer pour trier en décroissant",
   "Sorted descending: click to remove the sort": "Tri décroissant : cliquer pour retirer le tri",

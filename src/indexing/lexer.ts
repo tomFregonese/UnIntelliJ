@@ -20,6 +20,11 @@ export interface Token {
   nl: boolean;
 }
 
+export interface PlacedToken extends Token {
+  /** Offset in the text, just after the token. */
+  end: number;
+}
+
 /** Multi-character punctuation kept together; `>>` is not, so generics close one `>` at a time. */
 const MULTI = ['===', '!==', '...', '=>', '->', '::', '?.', '==', '!=', '<=', '&&', '||', '..', '?:', ':='];
 
@@ -40,7 +45,7 @@ function isDigit(c: number): boolean {
   return c >= 48 && c <= 57;
 }
 
-export function tokenize(text: string, lexer: Lexer): Token[] {
+export function tokenize(text: string, lexer: Lexer): PlacedToken[] {
   return new Tokenizer(text, lexer).run();
 }
 
@@ -49,7 +54,7 @@ class Tokenizer {
   private line = 0;
   private lineStart = 0;
   private sawNewline = true;
-  private readonly tokens: Token[] = [];
+  private readonly tokens: PlacedToken[] = [];
   /** Tokens inside string interpolations are skipped, not kept. */
   private quiet = 0;
   private last: Token | undefined;
@@ -60,7 +65,7 @@ class Tokenizer {
     private readonly lexer: Lexer,
   ) {}
 
-  run(): Token[] {
+  run(): PlacedToken[] {
     while (this.pos < this.text.length) {
       this.scanToken();
     }
@@ -81,7 +86,7 @@ class Tokenizer {
   }
 
   private emit(k: Token['k'], startLine: number, startCol: number, t: string): void {
-    const token: Token = { k, t, line: startLine, col: startCol, nl: this.sawNewline };
+    const token: PlacedToken = { k, t, line: startLine, col: startCol, nl: this.sawNewline, end: this.pos };
     this.sawNewline = false;
     this.last = token;
     this.emitted++;
