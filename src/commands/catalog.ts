@@ -27,6 +27,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.invalidateCaches', title: 'Invalidate Caches…' },
   { command: 'unintellij.searchEverywhere.text', title: 'Search Everywhere: Text' },
   { command: 'unintellij.searchEverywhere.nextTab', title: 'Search Everywhere: Next Tab', hidden: true },
+  { command: 'unintellij.gotoRegion', title: 'Custom Folding…' },
   { command: 'unintellij.searchEverywhere.previousTab', title: 'Search Everywhere: Previous Tab', hidden: true },
   // Editing
   { command: 'unintellij.nextMethod', title: 'Next Method' },

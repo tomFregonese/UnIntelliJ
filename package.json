@@ -308,6 +308,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.gotoRegion",
+        "title": "%command.unintellij.gotoRegion%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.searchEverywhere.previousTab",
         "title": "%command.unintellij.searchEverywhere.previousTab%",
         "category": "%command.category%"
@@ -1888,6 +1893,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ExpandRegion && (editorFocus)"
       },
       {
+        "key": "ctrl+alt+.",
+        "command": "unintellij.gotoRegion",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoCustomRegion && (editorFocus)"
+      },
+      {
         "key": "ctrl+shift+-",
         "command": "editor.foldAll",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.CollapseAllRegions && (editorFocus)"
@@ -2567,6 +2577,11 @@
         "key": "cmd+=",
         "command": "editor.unfold",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ExpandRegion && (editorFocus)"
+      },
+      {
+        "key": "cmd+alt+.",
+        "command": "unintellij.gotoRegion",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoCustomRegion && (editorFocus)"
       },
       {
         "key": "cmd+shift+-",

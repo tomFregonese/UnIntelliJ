@@ -118,6 +118,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'SelectAllOccurrences', name: 'Select All Occurrences', category: 'Editing', windows: 'ctrl+alt+shift+j', macos: 'ctrl+cmd+g', command: 'editor.action.selectHighlights', when: 'editorFocus' },
   { id: 'CollapseRegion', name: 'Collapse', category: 'Editing', windows: 'ctrl+-', macos: 'cmd+-', command: 'editor.fold', when: 'editorFocus' },
   { id: 'ExpandRegion', name: 'Expand', category: 'Editing', windows: 'ctrl+=', macos: 'cmd+=', command: 'editor.unfold', when: 'editorFocus' },
+  { id: 'GotoCustomRegion', name: 'Custom Folding…', category: 'Editing', windows: 'ctrl+alt+.', macos: 'cmd+alt+.', command: 'unintellij.gotoRegion', when: 'editorFocus' },
   { id: 'CollapseAllRegions', name: 'Collapse All', category: 'Editing', windows: 'ctrl+shift+-', macos: 'cmd+shift+-', command: 'editor.foldAll', when: 'editorFocus' },
   { id: 'ExpandAllRegions', name: 'Expand All', category: 'Editing', windows: 'ctrl+shift+=', macos: 'cmd+shift+=', command: 'editor.unfoldAll', when: 'editorFocus' },
   { id: 'Redo', name: 'Redo', category: 'Editing', windows: 'ctrl+shift+z', macos: 'cmd+shift+z', command: 'redo', when: EDITOR_WRITABLE },
