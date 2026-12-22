@@ -293,6 +293,17 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.analyzeStackTrace",
+        "title": "%command.unintellij.analyzeStackTrace%",
+        "category": "%command.category%",
+        "icon": "$(clippy)"
+      },
+      {
+        "command": "unintellij.stackTrace.open",
+        "title": "%command.unintellij.stackTrace.open%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.invalidateCaches",
         "title": "%command.unintellij.invalidateCaches%",
         "category": "%command.category%"
@@ -933,6 +944,10 @@
     "menus": {
       "commandPalette": [
         {
+          "command": "unintellij.stackTrace.open",
+          "when": "false"
+        },
+        {
           "command": "unintellij.searchEverywhere.nextTab",
           "when": "false"
         },
@@ -1471,6 +1486,11 @@
           "command": "unintellij.database.newFolder",
           "when": "view == unintellij.database",
           "group": "1_folders@1"
+        },
+        {
+          "command": "unintellij.analyzeStackTrace",
+          "when": "view == unintellij.stackTrace",
+          "group": "navigation@1"
         },
         {
           "command": "unintellij.project.selectMode",
@@ -3011,6 +3031,11 @@
           "id": "unintellij-services",
           "title": "%viewContainer.panel.unintellij-services%",
           "icon": "media/database.svg"
+        },
+        {
+          "id": "unintellij-stack-trace",
+          "title": "%viewContainer.panel.unintellij-stack-trace%",
+          "icon": "$(list-tree)"
         }
       ]
     },
@@ -3041,6 +3066,13 @@
           "type": "webview",
           "id": "unintellij.dbResults",
           "name": "%view.unintellij.dbResults%"
+        }
+      ],
+      "unintellij-stack-trace": [
+        {
+          "id": "unintellij.stackTrace",
+          "name": "%view.unintellij.stackTrace%",
+          "when": "unintellij.stackTrace"
         }
       ],
       "unintellij-git": [

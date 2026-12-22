@@ -187,5 +187,6 @@ Nom conservé : « UnIntelliJ ». Plan validé par Tom :
 - [ ] Merge en conflit : deux notifications UnIntelliJ pour le même conflit (« Merge stopped on conflicts » et « Merge conflicts in 1 file »).
 
 - [x] Redémarrage qui rouvre l'Explorer : c'est VS Code (il ne restaure la barre latérale qu'au rechargement de la fenêtre). UnIntelliJ rouvre maintenant la vue laissée (Projet, Commit, Database, Maven). Vérifié par redémarrages dans VS Code 1.151.1 ; publié en 0.9.9, à confirmer sous Windows. L'Explorer peut apparaître un court instant avant.
+- [x] **Analyze Stack Trace or Thread Dump** (recherche d'actions) : la trace sélectionnée ou copiée s'affiche en arbre dans le panneau du bas ; un clic sur une ligne du projet ouvre le fichier, les lignes des bibliothèques sont repliées — fait le 2026-12-22.
 
 - [ ] Islands+ : erreurs VS Code « insertBefore … not a child of this node » (renderer.log) : déplacer les entrées de la barre d'état vers la barre de titre casse l'ajout des entrées suivantes (le fil d'Ariane et le compteur d'erreurs manquent).

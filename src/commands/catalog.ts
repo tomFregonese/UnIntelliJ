@@ -24,6 +24,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.recentFiles', title: 'Recent Files' },
   { command: 'unintellij.recentLocations', title: 'Recent Locations' },
   { command: 'unintellij.fileStructure', title: 'File Structure' },
+  { command: 'unintellij.analyzeStackTrace', title: 'Analyze Stack Trace or Thread Dump…', icon: '$(clippy)' },
+  { command: 'unintellij.stackTrace.open', title: 'Jump to Source', hidden: true },
   { command: 'unintellij.invalidateCaches', title: 'Invalidate Caches…' },
   { command: 'unintellij.searchEverywhere.text', title: 'Search Everywhere: Text' },
   { command: 'unintellij.searchEverywhere.nextTab', title: 'Search Everywhere: Next Tab', hidden: true },
