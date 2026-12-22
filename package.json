@@ -810,6 +810,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.manageRemotes",
+        "title": "%command.unintellij.git.manageRemotes%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.showFileHistory",
         "title": "%command.unintellij.git.showFileHistory%",
         "category": "%command.category%"

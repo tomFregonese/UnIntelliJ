@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { Branches } from './branches';
+import { registerRemotes } from './remotes';
 import { BranchWidget } from './branchWidget';
 import { registerChangeActions } from './changeActions';
 import { CommitView } from './commitView';
@@ -36,6 +37,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       service,
       commitView,
       branches,
+      registerRemotes(service, log),
       new BranchWidget(service, branches, log),
       new UnusedImports(service, log),
       ...registerChangeActions(service),

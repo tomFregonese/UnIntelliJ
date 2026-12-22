@@ -103,6 +103,7 @@
   "command.unintellij.commit.renameChangelist": "Modifier la changelist…",
   "command.unintellij.commit.deleteChangelist": "Supprimer la changelist",
   "command.unintellij.git.showLog": "Afficher le log Git",
+  "command.unintellij.git.manageRemotes": "Gérer les dépôts distants…",
   "command.unintellij.git.showFileHistory": "Afficher l'historique du fichier courant",
   "command.unintellij.git.resolveConflicts": "Résoudre les conflits…",
   "command.unintellij.git.continueOperation": "Continuer la fusion, le rebase, le cherry-pick ou le revert",
