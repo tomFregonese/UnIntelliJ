@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -11,6 +12,7 @@ import { parseLaunch } from '../run/eclipseLaunch';
 import { mavenExecution } from '../run/shell';
 import { DEBUG_PORT } from '../run/javaLaunchLogic';
 import { startJavaApp } from '../run/javaRunner';
+import { AngularTests, angularTestCommand, angularTests } from './angularTests';
 import { freePort, untilListening } from './debugPort';
 import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenDebugArg, mavenTestArgs, packagePattern, packageScripts, relativeTarget, Runnable } from './discovery';
 import { jsResults, resultOf, surefireResults, TestResult } from './results';
@@ -55,6 +57,28 @@ function findUp(file: vscode.Uri, marker: string): string | undefined {
     }
   }
   return undefined;
+}
+
+/** A JavaScript project: the folder of its package.json, and its Angular project when `ng test` runs its tests. */
+interface JsProject {
+  dir: string;
+  angular: AngularTests | undefined;
+}
+
+function angularOf(dir: string, file: vscode.Uri): AngularTests | undefined {
+  const workspace = path.join(dir, 'angular.json');
+  return dir && existsSync(workspace) ? angularTests(readFileSync(workspace, 'utf8'), path.relative(dir, file.fsPath).split(path.sep).join('/')) : undefined;
+}
+
+/** The options of `ng test` with the installed version of Angular's Vitest builder. */
+function angularTestOptions(dir: string): Set<string> {
+  try {
+    const builder = path.dirname(createRequire(path.join(dir, 'package.json')).resolve('@angular/build/package.json'));
+    const schema = JSON.parse(readFileSync(path.join(builder, 'src', 'builders', 'unit-test', 'schema.json'), 'utf8')) as { properties?: object };
+    return new Set(Object.keys(schema.properties ?? {}));
+  } catch {
+    return new Set(); // Not installed, or a version without this builder.
+  }
 }
 
 /** Runs a shell command (or a prepared execution) as a task in the Run panel; resolves with its exit code. */
@@ -298,6 +322,7 @@ export class GutterRunner implements vscode.Disposable {
     // One command per project: Maven and the JS runners take several tests at once.
     const java = new Map<string, Selected<JavaTest>[]>();
     const js = new Map<string, Selected<JsTest>[]>();
+    const jsProjects = new Map<string, JsProject>();
     const add = (item: vscode.TestItem, asked: boolean): void => {
       const action = this.actions.get(item);
       if (excluded.has(item)) {
@@ -307,9 +332,15 @@ export class GutterRunner implements vscode.Disposable {
         // A whole file, or everything: only the tests, never the scripts and main classes.
         item.children.forEach((child) => add(child, false));
       } else if (action.kind === 'javaTest' || action.kind === 'jsTest') {
-        const dir = findUp(action.file, action.kind === 'javaTest' ? 'pom.xml' : 'package.json') ?? '';
+        let project = findUp(action.file, action.kind === 'javaTest' ? 'pom.xml' : 'package.json') ?? '';
+        if (action.kind === 'jsTest') {
+          const angular = angularOf(project, action.file);
+          const found = { dir: project, angular };
+          project = `${project}\n${angular?.project ?? ''}`;
+          jsProjects.set(project, found);
+        }
         const groups: Map<string, Selected<Action>[]> = action.kind === 'javaTest' ? java : js;
-        groups.set(dir, [...(groups.get(dir) ?? []), { item, action }]);
+        groups.set(project, [...(groups.get(project) ?? []), { item, action }]);
       } else if (asked) {
         others.push({ item, action });
       }
@@ -322,7 +353,7 @@ export class GutterRunner implements vscode.Disposable {
     const jobs = [
       ...others.map((other) => ({ items: [other.item], start: () => this.execute(other.action, debug) })),
       ...[...java].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJavaTests(dir, tests, run, debug, targets, stop.token) })),
-      ...[...js].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJsTests(dir, tests, run, debug, targets, stop.token) })),
+      ...[...js].map(([project, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJsTests(jsProjects.get(project)!, tests, run, debug, targets, stop.token) })),
     ];
     for (const job of jobs) {
       if (stop.token.isCancellationRequested) {
@@ -421,18 +452,19 @@ export class GutterRunner implements vscode.Disposable {
     });
   }
 
-  private async runJsTests(dir: string, tests: Selected<JsTest>[], run: vscode.TestRun, debug: boolean, targets: readonly string[], token: vscode.CancellationToken): Promise<void> {
+  private async runJsTests({ dir, angular }: JsProject, tests: Selected<JsTest>[], run: vscode.TestRun, debug: boolean, targets: readonly string[], token: vscode.CancellationToken): Promise<void> {
     if (!dir) {
       throw new Error(t('No package.json found for this test file.'));
     }
-    const runner = detectJsRunner(JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')));
+    const runner = angular ? undefined : detectJsRunner(JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8')));
     const inTargets = targets.map((target) => relativeTarget(dir, target)).filter((target) => target !== undefined);
     const files = targets.length > 0 ? (inTargets.includes('') ? [] : inTargets) : [...new Set(tests.map((s) => path.relative(dir, s.action.file.fsPath).split(path.sep).join('/')))];
     const blocks = tests.every((s) => s.action.names) ? tests.map((s) => s.action.names!) : [];
     const folder = vscode.workspace.getWorkspaceFolder(tests[0].action.file);
     const label = targets.length === 1 && tests.length > 1 ? t('Tests in {0}', path.basename(targets[0])) : tests.length === 1 ? tests[0].item.label : files.length === 1 ? path.basename(files[0]) : t('{0} test files', files.length);
+    const commandLine = (reportFile?: string) => (angular ? angularTestCommand(angular, files, blocks, angularTestOptions(dir), reportFile) : jsTestCommand(runner, files, blocks, reportFile));
     if (debug) {
-      const command = jsTestCommand(runner, files, blocks);
+      const command = commandLine();
       if (command) {
         await vscode.debug.startDebugging(folder, { type: 'node-terminal', request: 'launch', name: label, command, cwd: dir });
         return;
@@ -441,7 +473,7 @@ export class GutterRunner implements vscode.Disposable {
     const temporary = mkdtempSync(path.join(tmpdir(), 'unintellij-tests-'));
     try {
       const reportFile = path.join(temporary, 'report.json');
-      const command = jsTestCommand(runner, files, blocks, reportFile.split(path.sep).join('/'));
+      const command = commandLine(reportFile.split(path.sep).join('/'));
       if (!command) {
         throw new Error(t('No test runner (Vitest, Jest or Karma) found in package.json.'));
       }

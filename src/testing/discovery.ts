@@ -141,27 +141,29 @@ export function detectJsRunner(packageJson: { dependencies?: Record<string, stri
 }
 
 /** `-t` filter for blocks given by their names from the outermost describe. Jest and older Vitest join them with a space, Vitest 5 with " > ". */
-function namesFilter(blocks: readonly (readonly string[])[]): string {
+export function namesFilter(blocks: readonly (readonly string[])[]): string {
   const names = blocks.map((names) => names.map(namePattern).join('( >)? '));
   return `^${names.length === 1 ? names[0] : `(${names.join('|')})`}`;
 }
+
+/** An argument between double quotes, for the shells VS Code runs tasks in. */
+export const quoted = (s: string): string => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
 
 /**
  * Shell command that runs JS test files, filtered to some tests or describes when `blocks` is given
  * (their names, from the outermost describe). `reportFile`: also writes a JSON report there.
  */
 export function jsTestCommand(runner: JsRunner, relativeFiles: readonly string[], blocks: readonly (readonly string[])[] = [], reportFile?: string): string | undefined {
-  const quote = (s: string) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
-  const files = relativeFiles.map(quote).join(' ');
-  const filter = blocks.length > 0 ? ` -t ${quote(namesFilter(blocks))}` : '';
+  const files = relativeFiles.map(quoted).join(' ');
+  const filter = blocks.length > 0 ? ` -t ${quoted(namesFilter(blocks))}` : '';
   switch (runner) {
     case 'vitest':
-      return `npx vitest run ${files}${filter}${reportFile ? ` --reporter=default --reporter=json --outputFile.json=${quote(reportFile)}` : ''}`;
+      return `npx vitest run ${files}${filter}${reportFile ? ` --reporter=default --reporter=json --outputFile.json=${quoted(reportFile)}` : ''}`;
     case 'jest':
-      return `npx jest ${files}${filter}${reportFile ? ` --json --outputFile=${quote(reportFile)}` : ''}`;
+      return `npx jest ${files}${filter}${reportFile ? ` --json --outputFile=${quoted(reportFile)}` : ''}`;
     case 'karma':
       // Karma cannot filter by name from the command line: whole spec files run.
-      return `npx ng test --watch=false ${relativeFiles.map((file) => `--include ${quote(file.replace(/\/$/, ''))}`).join(' ')}`;
+      return `npx ng test --watch=false ${relativeFiles.map((file) => `--include ${quoted(file.replace(/\/$/, ''))}`).join(' ')}`;
     default:
       return undefined;
   }
