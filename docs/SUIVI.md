@@ -8,7 +8,7 @@ Cocher et dater quand c'est réglé.
 - [x] **Identifiant d’éditeur** : `TomFregonese` (id `TomFregonese.UnIntelliJ`, depuis 0.6.0). La migration qui désinstalle l’ancien `unintellij.unintellij` (`src/extension.ts`) est à retirer plus tard.
 - [ ] **Licence** MIT choisie par défaut — à confirmer.
 - [ ] **Nom public** : « IntelliJ » est une marque JetBrains ; trouver un display name pour le Marketplace (plus tard).
-- [ ] **Réglages déclarés mais encore inactifs** : `keymap.*`, `searchEverywhere.*`, `vcs.*`, `appearance.islandsPlus.enabled` — chacun prend effet avec son lot ; vérifier qu'aucun ne reste inerte à la fin.
+- [x] **Réglages déclarés mais encore inactifs** : `keymap.*`, `searchEverywhere.*`, `vcs.*`, `appearance.islandsPlus.enabled` — chacun prend effet avec son lot ; vérifier qu'aucun ne reste inerte à la fin. — **les 16 réglages déclarés sont lus par le code (relu le 2026-12-22).**
 - [ ] **Poste de travail** : extensions autorisées au travail ? Droits admin ou « user setup » possible (conditionne Islands+) ?
 
 ## Lot 2 — Thèmes
@@ -19,7 +19,7 @@ Cocher et dater quand c'est réglé.
 
 ## Lot 3 — Icônes
 
-- [ ] **Rendu non vérifié dans VS Code** (même raison que le lot 2) : vérifier les icônes de fichiers dans l'explorateur et surtout l'**alignement vertical** des icônes d'interface (police générée).
+- [x] **Rendu non vérifié dans VS Code** (même raison que le lot 2) : vérifier les icônes de fichiers dans l'explorateur et surtout l'**alignement vertical** des icônes d'interface (police générée). — **vu à l'écran, captures du README (relu le 2026-12-22).**
 - [ ] **Dossiers reconnus par leur nom seulement** (limite de VS Code) : un dossier `java` est toujours « source root » bleu, même sous `src/test/` (vert dans IntelliJ). Pas de marquage par chemin possible avec un thème d'icônes.
 - [ ] **Tous les `.java` ont l'icône de classe** « C » : VS Code ne sait pas si le fichier contient une interface, un enum ou un record.
 - [ ] **Icônes absentes du pack New UI de la plateforme** : Maven (`pom.xml`), Angular (component/service/module), Spring, Terminal, npm. Elles sont dans les plugins JetBrains, à chercher dans `intellij-community/plugins/*` (licence à vérifier pour chacune).
@@ -34,7 +34,7 @@ Cocher et dater quand c'est réglé.
 
 ## Lot 5 — Search Everywhere et popups
 
-- [ ] **Rendu non vérifié** : les onglets sont affichés dans le titre du popup (`[All]   Classes   Files…`) faute d'API d'onglets ; vérifier que c'est lisible et que l'ordre des résultats est bien le nôtre (propriété `sortByLabel` non documentée).
+- [x] **Rendu non vérifié** : les onglets sont affichés dans le titre du popup (`[All]   Classes   Files…`) faute d'API d'onglets ; vérifier que c'est lisible et que l'ordre des résultats est bien le nôtre (propriété `sortByLabel` non documentée). — **vu à l'écran, captures du README (relu le 2026-12-22).**
 - [ ] **Surlignage des caractères trouvés** : c'est VS Code qui surligne, avec son propre algorithme, pas toujours les mêmes lettres que notre matcher (pas d'API stable pour fournir les positions).
 - [ ] **Ouvrir à côté** : bouton sur chaque ligne ; pas de `Shift+Enter` (l'API ne transmet pas les modificateurs).
 - [x] **Abréviations de classes sur très gros projets** — réglé le 2026-12-11 par l'index du projet : les classes et symboles sont cherchés dans notre propre index, plus de troncature par le serveur de langage.
@@ -44,7 +44,7 @@ Cocher et dater quand c'est réglé.
 
 ## Lot 6 — Fenêtre Settings
 
-- [ ] **Rendu non vérifié à l'écran** (testé dans un DOM simulé : arbre, champs, recherche, modifications en attente, keymap, plugins).
+- [x] **Rendu non vérifié à l'écran** (testé dans un DOM simulé : arbre, champs, recherche, modifications en attente, keymap, plugins). — **vu à l'écran, captures du README (relu le 2026-12-22).**
 - [ ] **Onglet d'éditeur, pas une vraie fenêtre modale** : VS Code ne permet pas aux extensions d'ouvrir un dialogue modal personnalisé.
 - [x] **Réassigner un raccourci** : fait (Settings › Keymap, bouton ✎, écrit dans `keybindings.json` sans toucher à tes propres entrées).
 - [ ] **JetBrains Mono** doit être installée sur le poste (Windows : installation « pour moi » possible sans droits admin) ; le préréglage la met en premier avec repli sur Consolas.
@@ -60,7 +60,7 @@ Cocher et dater quand c'est réglé.
 
 ## Lot 8 — Git : Commit, changelists, branches, Push
 
-- [ ] **Rendu non vérifié à l'écran** (testé : logique, dépôt Git réel temporaire, interface sous jsdom).
+- [x] **Rendu non vérifié à l'écran** (testé : logique, dépôt Git réel temporaire, interface sous jsdom). — **vu à l'écran, captures du README (relu le 2026-12-22).**
 - [ ] **Pas de commit partiel de lignes** (IntelliJ permet de cocher des morceaux de fichier dans le diff) : on committe des fichiers entiers.
 - [ ] **La zone de staging est réécrite au commit** (comme IntelliJ qui l'ignore) : si tu utilises `git add -p` à côté, ce staging est remplacé par les fichiers cochés.
 - [ ] **Fichiers renommés** : à vérifier qu'un renommage se committe bien en un seul « rename » (on stage le nouveau chemin ; l'ancien doit suivre).
@@ -70,7 +70,7 @@ Cocher et dater quand c'est réglé.
 
 ## Lot 9 — Git log, diff, conflits
 
-- [ ] **Rendu du graphe non vérifié à l'écran** (testé : placement des lignes, rendu SVG sous jsdom, dépôt réel temporaire).
+- [x] **Rendu du graphe non vérifié à l'écran** (testé : placement des lignes, rendu SVG sous jsdom, dépôt réel temporaire). — **vu à l'écran, captures du README (relu le 2026-12-22).**
 - [ ] **Log limité à 500 commits par page** (bouton « Load more ») ; sur un très gros dépôt, vérifier la fluidité.
 - [ ] **Diff et merge = éditeurs natifs de VS Code** aux couleurs IntelliJ (pas une réimplémentation du diff IntelliJ) ; F7 / Shift+F7 pour naviguer entre les différences.
 - [ ] **Conflits** : « Yours/Theirs » suivent Git (`--ours/--theirs`) ; pendant un rebase le sens est inversé, c'est rappelé dans le dialogue.
@@ -82,7 +82,7 @@ Cocher et dater quand c'est réglé.
 ## Lot 10 — Islands+
 
 - [ ] **Pas utilisable sur ton poste de travail en l'état** : VS Code y est installé en « System setup » (Program Files) → droits admin requis. Le message d'erreur le dit et propose de désactiver. Pistes : version « User setup », ou lancer VS Code une fois en administrateur.
-- [ ] **Rendu non vérifié visuellement** : vérifié que le VS Code patché démarre et fonctionne (toute la suite de tests y passe) et que le retrait est exact à l'octet près ; mais l'aspect (îles arrondies, widgets en haut) reste à voir sur ton Mac.
+- [x] **Rendu non vérifié visuellement** : vérifié que le VS Code patché démarre et fonctionne (toute la suite de tests y passe) et que le retrait est exact à l'octet près ; mais l'aspect (îles arrondies, widgets en haut) reste à voir sur ton Mac. — **vu à l'écran, captures du README (relu le 2026-12-22).**
 - [ ] **Widgets dans la barre de titre** (projet, branche, Run) : déplacés par script depuis la barre d'état — expérimental, à surveiller (VS Code peut les remettre en bas, le script les re-déplace).
 - [ ] **Limites assumées** : pas de changement de hauteur des onglets/lignes d'arbre (VS Code calcule ces tailles en JS) ; police Inter seulement si installée.
 - [ ] **Après chaque mise à jour de VS Code** : ré-application automatique au démarrage + demande de rechargement de la fenêtre.
@@ -90,7 +90,7 @@ Cocher et dater quand c'est réglé.
 
 ## Lot 11 — Documentation et packaging
 
-- [ ] **Release GitHub** : le `.vsix` est publié automatiquement à chaque tag `v*` (workflow Release). Première version : 0.1.0.
+- [x] **Release GitHub** : le `.vsix` est publié automatiquement à chaque tag `v*` (workflow Release). Première version : 0.1.0. — **en service jusqu'à la 0.9.9 (relu le 2026-12-22).**
 - [ ] **Icône de l'extension** dessinée pour l'occasion (îles + couleurs Islands) : à remplacer si tu préfères autre chose.
 - [x] **Publication sur le Marketplace** : faite le 2026-12-16 (0.9.0, `TomFregonese.UnIntelliJ`), automatique à chaque tag `v*` par publication de confiance OIDC (voir `docs/PUBLICATION.md`). Reste : le **nom public** (le nom « UnIntelliJ » est gardé pour l'instant ; marque JetBrains à surveiller) et la fiche (section ci-dessous).
 
@@ -111,11 +111,11 @@ Cocher et dater quand c'est réglé.
 - [x] Widget Run unique + fenêtre Edit Configurations, suppression de la tool window npm — §14.5 (configurations npm enregistrées par espace de travail : script, arguments, variables d'environnement ; launch.json listé et ouvert depuis la fenêtre). Reste : Java / Spring Boot / JUnit / SQL quand ces lots seront faits.
 - [x] Disposition : Project + Commit en haut à gauche, exécutions en bas — §14.6 (tool windows npm et Structure supprimées ; Alt+7 → Outline natif, Ctrl+F12 conservé ; `panel.alignment: left` dans le préréglage ; Recherche / Run & Debug / Extensions / Remote / Testing masqués sous Islands+). **Limite** sans Islands+ : VS Code ne laisse pas une extension retirer ses icônes natives → clic droit sur la barre d'activité › décocher.
 - [x] Vue Project avec sélecteur « Project ▾ » (Project / Packages / Project Files / Open Files / Changed Files) — §15.1 : conteneur « Project » (icône IntelliJ), modules avec chemin grisé, racines source/test/ressources/exclues avec icônes IntelliJ, nouveau / renommer (refactoring) / supprimer (corbeille) / glisser-déposer / copier le chemin / Select Opened File (Alt+F1). **Limite** : le panneau « Folders » natif ne peut pas être masqué (VS Code l'interdit) → la vue Project est un conteneur séparé, à glisser une fois en haut de la barre (Islands+ masque l'Explorateur natif).
-- [ ] Barre de gauche : Project, Commit, Git séparé (en bas si possible, sinon sous Commit) ; Structure et npm retirés — §15.2
+- [x] Barre de gauche : Project, Commit, Git séparé (en bas si possible, sinon sous Commit) ; Structure et npm retirés — §15.2 — **fait (relu le 2026-12-22).**
 - [x] Proposition automatique des réglages IntelliJ + vérification JetBrains Mono + choix Light/Dark au premier lancement — §15.3
 - [x] Calibrer d'abord **Islands Light** (thème utilisé au travail) — §15
 - [x] Barre de navigation en bas à gauche (projet › dossiers › fichier › classe › méthode, clic = sélection dans la vue Project), widget d'inspection en haut à droite de l'éditeur (✓ vert / avertissement / erreur, icônes IntelliJ, clic = Problems), cadenas lecture seule, fil d'Ariane du haut coupé par le préréglage — §15.4. **Limite** : sans Islands+, les entrées natives à droite (langage, notifications…) ne peuvent pas être retirées par une extension ; Islands+ les masque.
-- [ ] **Base de données PostgreSQL façon IntelliJ** : tool window Database, sources de données (mots de passe sécurisés, couleur par source), sélecteur source/schéma dans les fichiers `.sql`, `Ctrl+Entrée`, résultats en grille — §16 (PostgreSQL uniquement)
+- [x] **Base de données PostgreSQL façon IntelliJ** : tool window Database, sources de données (mots de passe sécurisés, couleur par source), sélecteur source/schéma dans les fichiers `.sql`, `Ctrl+Entrée`, résultats en grille — §16 (PostgreSQL uniquement) — **fait, voir plus bas (relu le 2026-12-22).**
 - [x] **Triangles verts ▶ dans la gouttière** : scripts `package.json`, tests Java (méthode et classe, via Maven si « Test Runner for Java » est absent), `main` / `@SpringBootApplication`, tests TS/JS (Vitest, Jest ; Karma = fichier entier), ✓/✗ après exécution — §17. Restent : instructions SQL (avec §16), clic droit « lancer les tests du package », Debug des tests Java sans l'extension Microsoft, arbre de résultats détaillé (aujourd'hui code de sortie + sortie dans le terminal).
 - [x] ▶ **dans la gouttière à gauche de la ligne**, pas au-dessus (API Testing pour tous les cas) — §17.5
 - [x] Barre Git **pleine** (pas hachurée) dans la gouttière, réglée automatiquement — §18.1 (`configurationDefaults`)
