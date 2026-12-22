@@ -890,6 +890,21 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.fixupCommit",
+        "title": "%command.unintellij.git.fixupCommit%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.squashInto",
+        "title": "%command.unintellij.git.squashInto%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.interactiveRebase",
+        "title": "%command.unintellij.git.interactiveRebase%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.squashCommits",
         "title": "%command.unintellij.git.squashCommits%",
         "category": "%command.category%"
@@ -1173,6 +1188,18 @@
           "when": "false"
         },
         {
+          "command": "unintellij.git.fixupCommit",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.git.squashInto",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.git.interactiveRebase",
+          "when": "false"
+        },
+        {
           "command": "unintellij.git.squashCommits",
           "when": "false"
         },
@@ -1359,6 +1386,21 @@
           "command": "unintellij.git.squashCommits",
           "group": "4_history@3",
           "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commits$/"
+        },
+        {
+          "command": "unintellij.git.fixupCommit",
+          "group": "4_history@5",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
+        },
+        {
+          "command": "unintellij.git.squashInto",
+          "group": "4_history@6",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
+        },
+        {
+          "command": "unintellij.git.interactiveRebase",
+          "group": "4_history@7",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
         },
         {
           "command": "unintellij.commit.showDiff",

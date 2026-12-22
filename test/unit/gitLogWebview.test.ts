@@ -198,4 +198,49 @@ describe('Git log webview', () => {
       expect(document.querySelector('.branches')).not.toBeNull();
     });
   });
+
+  it('interactive rebase: reorders, changes actions and starts', async () => {
+    const rows = () => [...document.querySelectorAll<HTMLElement>('.rebase-row')];
+    const start = () => document.querySelector<HTMLButtonElement>('.rebase .start')!;
+    const choose = (i: number, action: string) => {
+      const select = rows()[i].querySelector('select')!;
+      select.value = action;
+      select.dispatchEvent(new Event('change'));
+    };
+    const entries = ['a', 'b', 'c'].map((c) => ({ hash: c.repeat(40), message: `Commit ${c}\n\nBody`, action: 'pick' }));
+    await deliver({ type: 'editRebase', entries, pushed: true });
+    expect(rows().map((r) => r.querySelector('.subject')!.textContent)).toEqual(['Commit a', 'Commit b', 'Commit c']);
+    expect(document.querySelector('.rebase .warning')!.textContent).toContain('force push');
+    expect(start().disabled).toBe(true);
+
+    rows()[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true }));
+    expect(rows().map((r) => r.dataset.hash![0]).join('')).toBe('acb');
+    expect(document.activeElement).toBe(rows()[1].querySelector('select'));
+    choose(0, 'fixup');
+    expect(start().disabled).toBe(true);
+    choose(0, 'reword');
+    // The log changing meanwhile does not disturb the list.
+    const text = rows()[0].querySelector('textarea')!;
+    await deliver(log);
+    expect(rows()[0].querySelector('textarea')).toBe(text);
+    text.value = '';
+    text.dispatchEvent(new Event('input'));
+    expect(start().disabled).toBe(true);
+    text.value = 'Better';
+    text.dispatchEvent(new Event('input'));
+    choose(2, 'drop');
+    start().click();
+    expect(sent.at(-1)).toEqual({
+      type: 'rebase',
+      entries: [
+        { hash: 'a'.repeat(40), message: 'Better', action: 'reword' },
+        { hash: 'c'.repeat(40), message: 'Commit c\n\nBody', action: 'pick' },
+        { hash: 'b'.repeat(40), message: 'Commit b\n\nBody', action: 'drop' },
+      ],
+    });
+    expect(start().disabled).toBe(true);
+    await deliver({ type: 'rebased' });
+    expect(document.querySelector('.rebase')).toBeNull();
+    expect(document.querySelectorAll('.commit')).toHaveLength(3);
+  });
 });

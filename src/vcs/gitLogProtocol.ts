@@ -1,4 +1,5 @@
 /** Messages between the Git tool window (log) webview and the extension. Pure types. */
+import type { RebaseEntry } from './historyRewriteLogic';
 import type { ChangedFile, GraphRow } from './logLogic';
 
 export interface LogFilters {
@@ -58,6 +59,10 @@ export type ToGitLog =
   | { type: 'editMessage'; hashes: string[]; message: string; pushed: boolean }
   /** The edited message is applied. */
   | { type: 'messageSaved' }
+  /** Opens the interactive rebase, oldest commit first. */
+  | { type: 'editRebase'; entries: RebaseEntry[]; pushed: boolean }
+  /** The rebase is over, or stopped on conflicts. */
+  | { type: 'rebased' }
   | { type: 'unavailable'; reason: string };
 
 export type FromGitLog =
@@ -68,6 +73,7 @@ export type FromGitLog =
   | { type: 'loadMore' }
   | { type: 'startEditMessage'; hash: string }
   | { type: 'saveMessage'; hashes: string[]; message: string }
+  | { type: 'rebase'; entries: RebaseEntry[] }
   | { type: 'refresh' };
 
 /** Context of commit rows for VS Code's native webview context menu. */
