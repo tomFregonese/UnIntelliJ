@@ -1,64 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import * as path from 'node:path';
-import { appRootCandidates, assetsStamp, block, checksum, checksumKey, injectBlock, patchedVersion, removeBlock, updateChecksum } from '../../src/islandsPlus/patchLogic';
+import { patchedFiles, patchFileName, patchText } from '../../src/vcs/patchLogic';
 
-const html = '<!DOCTYPE html>\n<html>\n<head></head>\n<body></body>\n<script src="./workbench.js" type="module"></script>\n</html>\n';
-
-describe('workbench.html patching', () => {
-  it('injects the block after VS Code scripts and reports its version', () => {
-    const patched = injectBlock(html, 3);
-    expect(patched.indexOf('workbench.js')).toBeLessThan(patched.indexOf('unintellij-islands.js'));
-    expect(patched.trimEnd().endsWith('</html>')).toBe(true);
-    expect(patchedVersion(patched)).toBe(3);
-    expect(patchedVersion(html)).toBeUndefined();
+describe('patchText', () => {
+  it('wants a patch', () => {
+    expect(patchText('some text\n---\nother')).toBeUndefined();
+    expect(patchText('diff --git a/a b/a\n')).toBe('diff --git a/a b/a\n');
+    expect(patchText('Index: a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-a\n+b')).toBe('Index: a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-a\n+b\n');
   });
 
-  it('is idempotent and replaces an older block', () => {
-    const twice = injectBlock(injectBlock(html, 1), 2);
-    expect(twice.match(/UNINTELLIJ-ISLANDS-START/g)).toHaveLength(1);
-    expect(patchedVersion(twice)).toBe(2);
-  });
-
-  it('removes the block exactly', () => {
-    expect(removeBlock(injectBlock(html))).toBe(html);
-    expect(removeBlock(html)).toBe(html);
-  });
-
-  it('references assets next to workbench.html only (CSP self)', () => {
-    expect(block()).toMatch(/href="\.\/unintellij-islands\.css"/);
-    expect(block()).toMatch(/src="\.\/unintellij-islands\.js"/);
-    // A new stamp at each update: the window does not keep its cached stylesheet.
-    expect(block(4, assetsStamp('a', 'b'))).toMatch(/href="\.\/unintellij-islands\.css\?v=[0-9a-f]{12}"/);
-    expect(assetsStamp('a', 'b')).not.toBe(assetsStamp('a', 'c'));
+  it('undoes converted line ends, and only those', () => {
+    expect(patchText('--- a/a\r\n+++ b/a\r\n-a\r\n+b\r\n')).toBe('--- a/a\n+++ b/a\n-a\n+b\n');
+    expect(patchText('--- a/a\n+++ b/a\n-a\r\n+b\r\n')).toBe('--- a/a\n+++ b/a\n-a\r\n+b\r\n');
   });
 });
 
-describe('checksums', () => {
-  it('uses unpadded base64 SHA-256 like VS Code', () => {
-    expect(checksum('abc')).toBe('ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0');
-  });
-
-  it('updates only an existing checksum and keeps the indentation', () => {
-    const product = '{\n\t"nameShort": "Code",\n\t"checksums": {\n\t\t"vs/code/electron-browser/workbench/workbench.html": "old"\n\t}\n}\n';
-    const updated = updateChecksum(product, 'vs/code/electron-browser/workbench/workbench.html', 'new');
-    expect(JSON.parse(updated).checksums['vs/code/electron-browser/workbench/workbench.html']).toBe('new');
-    expect(updated).toContain('\n\t"nameShort"');
-    expect(updated.endsWith('\n')).toBe(true);
-    expect(updateChecksum(product, 'other', 'x')).toBe(product);
-  });
-
-  it('derives the checksum key from the path under out/', () => {
-    expect(checksumKey('out/vs/code/electron-browser/workbench/workbench.html')).toBe('vs/code/electron-browser/workbench/workbench.html');
-  });
+it('patchedFiles reads names as they are', () => {
+  expect(patchedFiles('1\t2\tsrc/é a.ts\0-\t-\tlogo.png\0')).toEqual(['src/é a.ts', 'logo.png']);
 });
 
-describe('uninstall hook', () => {
-  it('finds the app folder next to the executable on every OS', () => {
-    const p = path.posix;
-    const win = appRootCandidates('/vs/Code.exe', p.join, p.dirname, () => ['1a2b3c']);
-    expect(win).toContain('/vs/resources/app');
-    expect(win).toContain('/vs/1a2b3c/resources/app');
-    const mac = appRootCandidates('/Applications/Code.app/Contents/MacOS/Code', p.join, p.dirname, () => []);
-    expect(mac).toContain('/Applications/Code.app/Contents/Resources/app');
-  });
+it('patchFileName makes a file name', () => {
+  expect(patchFileName('Fix the total (again): a/b')).toBe('Fix_the_total_again_a_b.patch');
+  expect(patchFileName('…')).toBe('changes.patch');
 });

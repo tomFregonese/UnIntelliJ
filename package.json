@@ -840,6 +840,36 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.createPatch",
+        "title": "%command.unintellij.git.createPatch%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.copyPatch",
+        "title": "%command.unintellij.git.copyPatch%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.applyPatch",
+        "title": "%command.unintellij.git.applyPatch%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.applyPatchFromClipboard",
+        "title": "%command.unintellij.git.applyPatchFromClipboard%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.createCommitPatch",
+        "title": "%command.unintellij.git.createCommitPatch%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.copyCommitPatch",
+        "title": "%command.unintellij.git.copyCommitPatch%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.copyRevision",
         "title": "%command.unintellij.git.copyRevision%",
         "category": "%command.category%"
@@ -1117,6 +1147,14 @@
           "when": "false"
         },
         {
+          "command": "unintellij.git.createCommitPatch",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.git.copyCommitPatch",
+          "when": "false"
+        },
+        {
           "command": "unintellij.git.copyRevision",
           "when": "false"
         },
@@ -1267,6 +1305,46 @@
           "command": "unintellij.database.removeFolder",
           "when": "webviewId == 'unintellij.database' && webviewSection == 'group'",
           "group": "4_folder@4"
+        },
+        {
+          "command": "unintellij.git.createCommitPatch",
+          "group": "1_patch@1",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+        },
+        {
+          "command": "unintellij.git.copyCommitPatch",
+          "group": "1_patch@2",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+        },
+        {
+          "command": "unintellij.git.createPatch",
+          "group": "3_patch@1",
+          "when": "webviewId == 'unintellij.commit' && webviewSection == 'file'"
+        },
+        {
+          "command": "unintellij.git.copyPatch",
+          "group": "3_patch@2",
+          "when": "webviewId == 'unintellij.commit' && webviewSection == 'file'"
+        },
+        {
+          "command": "unintellij.git.createPatch",
+          "group": "3_patch@1",
+          "when": "webviewId == 'unintellij.commit' && webviewSection == 'unversioned'"
+        },
+        {
+          "command": "unintellij.git.copyPatch",
+          "group": "3_patch@2",
+          "when": "webviewId == 'unintellij.commit' && webviewSection == 'unversioned'"
+        },
+        {
+          "command": "unintellij.git.createPatch",
+          "group": "3_patch@1",
+          "when": "webviewId == 'unintellij.commit' && webviewSection == 'changelist'"
+        },
+        {
+          "command": "unintellij.git.copyPatch",
+          "group": "3_patch@2",
+          "when": "webviewId == 'unintellij.commit' && webviewSection == 'changelist'"
         },
         {
           "command": "unintellij.git.copyRevision",

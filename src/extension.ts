@@ -34,6 +34,7 @@ import { registerLaunchFileActions } from './run/launchFile';
 import { GutterRunner } from './testing/gutterRunner';
 import { registerVcsCommands } from './vcs/commands';
 import { isRegistered } from './vcs/uninstallLogic';
+import type { Patches } from './vcs/patches';
 import type { CommitViewState } from './vcs/commitProtocol';
 import type { GitLogView } from './vcs/gitLogView';
 import type { VcsService } from './vcs/vcsService';
@@ -42,6 +43,8 @@ export interface UnIntelliJApi {
   integrations(): IntegrationStatus[];
   /** Resolves once pending appearance synchronizations are done (used by tests). */
   appearanceIdle(): Promise<void>;
+  /** Create Patch / Apply Patch (used by tests). */
+  patches: Patches;
   /** Search Everywhere results for a tab and query, without UI (used by tests). */
   search(tab: TabId, query: string): Promise<vscode.QuickPickItem[]>;
   /** Version control service and Commit tool window (used by tests). */
@@ -177,6 +180,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
 
   return {
     integrations: detectIntegrations,
+    patches: vcs.patches,
     appearanceIdle: () => themeSync.idle(),
     search: (tab, query) => navigation.searchEverywhere.search(tab, query),
     vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },

@@ -68,6 +68,16 @@ export const MENUS = {
     { command: 'unintellij.database.renameFolder', when: "webviewId == 'unintellij.database' && webviewSection == 'group'", group: '4_folder@3' },
     { command: 'unintellij.database.removeFolder', when: "webviewId == 'unintellij.database' && webviewSection == 'group'", group: '4_folder@4' },
     ...logMenu([
+      ['unintellij.git.createCommitPatch', '1_patch@1'],
+      ['unintellij.git.copyCommitPatch', '1_patch@2'],
+    ]),
+    ...['file', 'unversioned', 'changelist'].flatMap((section) =>
+      commitMenu(section, [
+        ['unintellij.git.createPatch', '3_patch@1'],
+        ['unintellij.git.copyPatch', '3_patch@2'],
+      ]),
+    ),
+    ...logMenu([
       ['unintellij.git.copyRevision', '1_copy@1'],
       ['unintellij.git.checkoutRevision', '2_branch@1'],
       ['unintellij.git.newBranchHere', '2_branch@2'],
