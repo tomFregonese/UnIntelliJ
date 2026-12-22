@@ -269,7 +269,7 @@ function renderForm(): HTMLElement {
           row(t('Database:'), input('database', source.database, 'postgres'), t('Connection database. Other databases and the schemas shown are chosen in the Database tool window: right-click › Choose Databases… / Choose Schemas…')),
         ]),
     row(t('User:'), input('user', source.user, h2 ? 'sa' : 'postgres')),
-    row(t('Password:'), password, t('Stored in the operating system keychain, never in settings files.')),
+    row(t('Password:'), password, h2 ? t('Stored in the operating system keychain, never in settings files.') : t('Stored in the operating system keychain, never in settings files. Left empty: the one of your pgpass file.')),
     stored && h('div', { className: 'buttons-inline' }, h('button', { className: 'secondary', onClick: () => ((passwords[source.id] = null), delete copiedFrom[source.id], render()) }, t('Forget Password'))),
     !h2 && row(t('SSL mode:'), ssl),
     row(t('Color:'), color, t('Tints SQL editors attached to this data source, like IntelliJ (red for production).')),

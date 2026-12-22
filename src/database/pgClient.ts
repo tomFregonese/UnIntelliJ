@@ -1,6 +1,7 @@
 /** node-postgres connection opening, shared by the extension and the tests. Pure: no `vscode` import. */
 import { Client } from 'pg';
 import { DataSource, sslOption } from './dataSourceLogic';
+import { pgpassPassword } from './pgpass';
 
 /** Opens a node-postgres client; "prefer" tries SSL first, then a plain connection (libpq behavior). */
 export async function openClient(source: DataSource, password: string | undefined, timeoutMs = 10000): Promise<Client> {
@@ -10,7 +11,8 @@ export async function openClient(source: DataSource, password: string | undefine
       port: source.port,
       database: source.database,
       user: source.user,
-      password: password ?? undefined,
+      // Called only when the server asks for a password.
+      password: password || (() => process.env.PGPASSWORD || pgpassPassword(source)),
       ssl,
       connectionTimeoutMillis: timeoutMs,
       application_name: 'UnIntelliJ',
