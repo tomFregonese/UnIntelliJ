@@ -15,6 +15,7 @@ import { syncDisabledActions } from './keymap/disabledActions';
 import { UserKeybindings } from './keymap/userKeybindings';
 import { offerIntelliJDialogs } from './appearance/dialogStyle';
 import { IslandsPlus } from './islandsPlus/islandsPlus';
+import { registerProjectActions } from './project/projectActions';
 import { ProjectWidget } from './project/projectWidget';
 import { SpringProperties } from './spring/springProperties';
 import { registerNavigationCommands } from './navigation/commands';
@@ -149,6 +150,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     new PdfEditorProvider(context.extensionUri),
     project,
     new ProjectWidget(),
+    ...registerProjectActions(),
     maven,
     new SpringProperties(log),
   );

@@ -36,6 +36,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.editBreakpoint', title: 'Edit Breakpoint', hidden: true },
   // Settings
   { command: 'unintellij.showSettings', title: 'Settings…' },
+  { command: 'unintellij.projectStructure', title: 'Project Structure…' },
+  { command: 'unintellij.reloadAll', title: 'Reload All from Disk' },
   { command: 'unintellij.showKeymapSettings', title: 'Settings: Keymap' },
   { command: 'unintellij.applyRecommendedSettings', title: 'Set Up IntelliJ-like Settings (Theme, Fonts)…' },
   // Run
