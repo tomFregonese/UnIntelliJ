@@ -81,10 +81,12 @@ export function collectActions(): ActionEntry[] {
 
   // UnIntelliJ's own commands: their package.json titles are %key% placeholders.
   for (const c of COMMANDS) {
-    if (c.hidden || seen.has(`${c.command}|undefined`)) {
+    const known = seen.has(`${c.command}|undefined`);
+    // Hidden ones are marked as seen too, or the list of all extensions below would show them.
+    seen.add(`${c.command}|undefined`);
+    if (c.hidden || known) {
       continue;
     }
-    seen.add(`${c.command}|undefined`);
     const label = `UnIntelliJ: ${t(c.title)}`;
     entries.push({ label, description: shortcutFor(c.command), searchText: `${label} ${c.title}`, run: () => vscode.commands.executeCommand(c.command) });
   }

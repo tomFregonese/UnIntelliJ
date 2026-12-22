@@ -685,6 +685,41 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.project.compare",
+        "title": "%command.unintellij.project.compare%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.project.compareWith",
+        "title": "%command.unintellij.project.compareWith%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.project.compareWithEditor",
+        "title": "%command.unintellij.project.compareWithEditor%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.project.compareWithBranch",
+        "title": "%command.unintellij.project.compareWithBranch%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.project.compareWithRevision",
+        "title": "%command.unintellij.project.compareWithRevision%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.compareWithBranch",
+        "title": "%command.unintellij.git.compareWithBranch%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.compareWithRevision",
+        "title": "%command.unintellij.git.compareWithRevision%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.project.rename",
         "title": "%command.unintellij.project.rename%",
         "category": "%command.category%"
@@ -1076,6 +1111,26 @@
           "when": "false"
         },
         {
+          "command": "unintellij.project.compare",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.project.compareWith",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.project.compareWithEditor",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.project.compareWithBranch",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.project.compareWithRevision",
+          "when": "false"
+        },
+        {
           "command": "unintellij.project.rename",
           "when": "false"
         },
@@ -1215,6 +1270,31 @@
           "command": "unintellij.project.copyRelativePath",
           "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
           "group": "2_copy@2"
+        },
+        {
+          "command": "unintellij.project.compare",
+          "when": "webviewId == 'unintellij.project' && webviewSection == 'file' && selectedFiles == 2",
+          "group": "2_diff@1"
+        },
+        {
+          "command": "unintellij.project.compareWith",
+          "when": "webviewId == 'unintellij.project' && webviewSection == 'file' && selectedFiles == 1",
+          "group": "2_diff@1"
+        },
+        {
+          "command": "unintellij.project.compareWithEditor",
+          "when": "webviewId == 'unintellij.project' && webviewSection == 'file' && selectedFiles == 1 && editorIsOpen",
+          "group": "2_diff@2"
+        },
+        {
+          "command": "unintellij.project.compareWithBranch",
+          "when": "webviewId == 'unintellij.project' && webviewSection == 'file' && selectedFiles == 1 && gitOpenRepositoryCount != 0",
+          "group": "2_diff@3"
+        },
+        {
+          "command": "unintellij.project.compareWithRevision",
+          "when": "webviewId == 'unintellij.project' && webviewSection == 'file' && selectedFiles == 1 && gitOpenRepositoryCount != 0",
+          "group": "2_diff@4"
         },
         {
           "command": "unintellij.project.rename",
@@ -1872,6 +1952,11 @@
         "key": "ctrl+v",
         "command": "unintellij.project.paste",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.$Paste && (unintellij.project.focused && !inputFocus)"
+      },
+      {
+        "key": "ctrl+d",
+        "command": "unintellij.project.compare",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.CompareTwoFiles && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "delete",
@@ -2810,6 +2895,11 @@
         "key": "cmd+v",
         "command": "unintellij.project.paste",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.$Paste && (unintellij.project.focused && !inputFocus)"
+      },
+      {
+        "key": "cmd+d",
+        "command": "unintellij.project.compare",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.CompareTwoFiles && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "cmd+backspace",

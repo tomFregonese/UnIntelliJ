@@ -304,8 +304,9 @@ tree.addEventListener(
       setSelection({ selected: [row.node.id], anchor: row.node.id, focus: row.node.id });
       renderSoon();
     }
+    const selectedFiles = rows.filter((r) => r.node.kind === 'file' && state.selected.includes(r.node.id)).length;
     const webviewSection = row.node.kind === 'file' || row.node.kind === 'folder' ? row.node.kind : 'other';
-    tree.dataset.vscodeContext = JSON.stringify({ webviewSection, ids: state.selected, preventDefaultContextMenuItems: true } satisfies ProjectContext);
+    tree.dataset.vscodeContext = JSON.stringify({ webviewSection, selectedFiles, ids: state.selected, preventDefaultContextMenuItems: true } satisfies ProjectContext);
   },
   true,
 );

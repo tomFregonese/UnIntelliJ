@@ -45,6 +45,7 @@ const CHANGELISTS_ON = ' && config.unintellij.vcs.changelists.enabled';
 const logMenu = (entries: [string, string][]) => entries.map(([command, group]) => ({ command, group, when: "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'" }));
 
 const PROJECT_ITEM = "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/";
+const PROJECT_FILE = "webviewId == 'unintellij.project' && webviewSection == 'file'";
 
 export const MENUS = {
   'webview/context': [
@@ -55,6 +56,11 @@ export const MENUS = {
     { command: 'unintellij.project.paste', when: PROJECT_ITEM, group: '2_clipboard@3' },
     { command: 'unintellij.project.copyPath', when: PROJECT_ITEM, group: '2_copy@1' },
     { command: 'unintellij.project.copyRelativePath', when: PROJECT_ITEM, group: '2_copy@2' },
+    { command: 'unintellij.project.compare', when: `${PROJECT_FILE} && selectedFiles == 2`, group: '2_diff@1' },
+    { command: 'unintellij.project.compareWith', when: `${PROJECT_FILE} && selectedFiles == 1`, group: '2_diff@1' },
+    { command: 'unintellij.project.compareWithEditor', when: `${PROJECT_FILE} && selectedFiles == 1 && editorIsOpen`, group: '2_diff@2' },
+    { command: 'unintellij.project.compareWithBranch', when: `${PROJECT_FILE} && selectedFiles == 1 && gitOpenRepositoryCount != 0`, group: '2_diff@3' },
+    { command: 'unintellij.project.compareWithRevision', when: `${PROJECT_FILE} && selectedFiles == 1 && gitOpenRepositoryCount != 0`, group: '2_diff@4' },
     { command: 'unintellij.project.rename', when: PROJECT_ITEM, group: '3_modify@1' },
     { command: 'unintellij.project.delete', when: PROJECT_ITEM, group: '3_modify@2' },
     { command: 'unintellij.project.revealInOs', when: PROJECT_ITEM, group: '4_os@1' },

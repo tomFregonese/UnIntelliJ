@@ -121,6 +121,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: '$Cut', name: 'Cut (Project View)', category: 'Editing', windows: 'ctrl+x', macos: 'cmd+x', command: 'unintellij.project.cut', when: "unintellij.project.focused && !inputFocus" },
   { id: '$Copy', name: 'Copy (Project View)', category: 'Editing', windows: 'ctrl+c', macos: 'cmd+c', command: 'unintellij.project.copy', when: "unintellij.project.focused && !inputFocus" },
   { id: '$Paste', name: 'Paste (Project View)', category: 'Editing', windows: 'ctrl+v', macos: 'cmd+v', command: 'unintellij.project.paste', when: "unintellij.project.focused && !inputFocus" },
+  { id: 'CompareTwoFiles', name: 'Compare Files (Project View)', category: 'Version Control', windows: 'ctrl+d', macos: 'cmd+d', command: 'unintellij.project.compare', when: "unintellij.project.focused && !inputFocus" },
   { id: '$Delete', name: 'Delete (Project View)', category: 'Editing', windows: 'delete', macos: 'cmd+backspace', command: 'unintellij.project.delete', when: "unintellij.project.focused && !inputFocus" },
   { id: 'SurroundWith', name: 'Surround With…', category: 'Editing', windows: 'ctrl+alt+t', macos: 'cmd+alt+t', command: 'editor.action.surroundWithSnippet', when: EDITOR_WRITABLE },
   { id: 'InsertLiveTemplate', name: 'Insert Live Template…', category: 'Editing', windows: 'ctrl+j', macos: 'cmd+j', command: 'editor.action.showSnippets', when: EDITOR_WRITABLE },

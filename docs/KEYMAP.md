@@ -162,6 +162,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 
 | Action | Windows | macOS | ID |
 |---|---|---|---|
+| Compare Files (Project View) | `Ctrl+D` | `⌘D` | `CompareTwoFiles` |
 | Commit… | `Ctrl+K` | `⌘K` | `CheckinProject` |
 | Commit and Push… | `Ctrl+Alt+K` | `⌘⌥K` | `Git.Commit.And.Push.Executor` |
 | Push… | `Ctrl+Shift+K` | `⌘⇧K` | `Vcs.Push` |
