@@ -1,29 +1,15 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
+import { mavenRepository } from '../maven/localRepository';
 import { JdbcBridge } from './jdbcBridge';
 import { compareVersions, H2_DOWNLOAD_VERSION, h2JarVersion } from './h2DriverLogic';
 
 const DRIVERS_DIR = path.join(process.env.UNINTELLIJ_DATA_DIR ?? path.join(os.homedir(), '.unintellij'), 'drivers');
-
-/** Maven's local repository: `<localRepository>` of ~/.m2/settings.xml, else ~/.m2/repository. */
-function mavenRepository(): string {
-  const home = os.homedir();
-  try {
-    const settings = readFileSync(path.join(home, '.m2', 'settings.xml'), 'utf8');
-    const custom = /<localRepository>\s*([^<]+?)\s*<\/localRepository>/.exec(settings)?.[1];
-    if (custom) {
-      return custom.replace(/\$\{user\.home\}/g, home).replace(/^~(?=$|[/\\])/, home);
-    }
-  } catch {
-    // No settings: the default repository.
-  }
-  return path.join(home, '.m2', 'repository');
-}
 
 const list = (dir: string): string[] => {
   try {
