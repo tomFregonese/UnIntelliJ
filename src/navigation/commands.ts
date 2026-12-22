@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
+import { showFilePath } from './filePath';
 import { ProjectIndex } from '../indexing/projectIndex';
 import { ChosenResults } from '../search/chosen';
 import { FileIndex } from '../search/fileIndex';
@@ -43,6 +44,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.gotoClass', open('classes')),
       vscode.commands.registerCommand('unintellij.gotoFile', open('files')),
       vscode.commands.registerCommand('unintellij.gotoSymbol', open('symbols')),
+      vscode.commands.registerCommand('unintellij.showFilePath', () => showFilePath(context.extensionUri)),
       vscode.commands.registerCommand('unintellij.findAction', open('actions')),
       vscode.commands.registerCommand('unintellij.searchEverywhere.text', open('text')),
       vscode.commands.registerCommand('unintellij.searchEverywhere.nextTab', () => searchEverywhere.cycleTab(1)),

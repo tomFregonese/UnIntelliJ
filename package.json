@@ -273,6 +273,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.showFilePath",
+        "title": "%command.unintellij.showFilePath%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.gotoSymbol",
         "title": "%command.unintellij.gotoSymbol%",
         "category": "%command.category%"
@@ -1608,6 +1613,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoLine"
       },
       {
+        "key": "ctrl+alt+f12",
+        "command": "unintellij.showFilePath",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ShowFilePath"
+      },
+      {
         "key": "ctrl+b",
         "command": "unintellij.gotoDeclarationOrUsages",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoDeclaration && (editorTextFocus)"
@@ -2287,6 +2297,11 @@
         "key": "cmd+l",
         "command": "workbench.action.gotoLine",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoLine"
+      },
+      {
+        "key": "cmd+alt+f12",
+        "command": "unintellij.showFilePath",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ShowFilePath"
       },
       {
         "key": "cmd+b",
