@@ -43,6 +43,19 @@ suite('Keymap and commands', () => {
     assert.strictEqual(document.lineAt(0).text, 'const username = 1;');
   });
 
+  test('Unwrap/Remove takes an if away and keeps Windows line ends', async () => {
+    const document = await vscode.workspace.openTextDocument({ language: 'java', content: 'void m() {\n    if (a) {\n        b();\n    }\n}\n' });
+    const editor = await vscode.window.showTextDocument(document);
+    await editor.edit((edit) => edit.setEndOfLine(vscode.EndOfLine.CRLF));
+    editor.selection = new vscode.Selection(2, 9, 2, 9);
+    const done = vscode.commands.executeCommand('unintellij.unwrap');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+    await done;
+    assert.strictEqual(document.getText(), 'void m() {\r\n    b();\r\n}\r\n');
+    assert.deepStrictEqual([editor.selection.active.line, editor.selection.active.character], [1, 5]);
+  });
+
   test('Next/Previous Method move between methods', async () => {
     // A real file: untitled documents reuse URIs and the TypeScript server may answer for a previous one.
     const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0].uri, 'src/app/user/user.service.ts');

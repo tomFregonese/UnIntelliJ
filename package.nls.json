@@ -26,6 +26,7 @@
   "command.unintellij.pdf.actualSize": "PDF: Actual Size",
   "command.unintellij.pdf.fitWidth": "PDF: Fit Width",
   "command.unintellij.pdf.find": "PDF: Find",
+  "command.unintellij.unwrap": "Unwrap/Remove…",
   "command.unintellij.toggleReadOnly": "Toggle Read-Only Attribute",
   "command.unintellij.gotoDeclarationOrUsages": "Go to Declaration or Usages",
   "command.unintellij.showUsages": "Show Usages",

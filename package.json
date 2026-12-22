@@ -395,6 +395,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.unwrap",
+        "title": "%command.unintellij.unwrap%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.toggleReadOnly",
         "title": "%command.unintellij.toggleReadOnly%",
         "category": "%command.category%"
@@ -1868,6 +1873,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.SelectNextOccurrence && (editorFocus)"
       },
       {
+        "key": "ctrl+shift+delete",
+        "command": "unintellij.unwrap",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Unwrap && (editorTextFocus && !editorReadonly)"
+      },
+      {
         "key": "alt+shift+j",
         "command": "cursorUndo",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.UnselectPreviousOccurrence && (editorFocus)"
@@ -2547,6 +2557,11 @@
         "key": "ctrl+g",
         "command": "editor.action.addSelectionToNextFindMatch",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.SelectNextOccurrence && (editorFocus)"
+      },
+      {
+        "key": "cmd+shift+delete",
+        "command": "unintellij.unwrap",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.Unwrap && (editorTextFocus && !editorReadonly)"
       },
       {
         "key": "ctrl+shift+g",

@@ -75,6 +75,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Join Lines | `Ctrl+Shift+J` | `⌃⇧J` | `EditorJoinLines` |
 | Toggle Case | `Ctrl+Shift+U` | `⌘⇧U` | `EditorToggleCase` |
 | Add Selection for Next Occurrence | `Alt+J` | `⌃G` | `SelectNextOccurrence` |
+| Unwrap/Remove… | `Ctrl+Shift+DELETE` | `⌘⇧DELETE` | `Unwrap` |
 | Unselect Occurrence | `Alt+Shift+J` | `⌃⇧G` | `UnselectPreviousOccurrence` |
 | Select All Occurrences | `Ctrl+Alt+Shift+J` | `⌃⌘G` | `SelectAllOccurrences` |
 | Collapse | `Ctrl+-` | `⌘-` | `CollapseRegion` |

@@ -114,6 +114,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'EditorJoinLines', name: 'Join Lines', category: 'Editing', windows: 'ctrl+shift+j', macos: 'ctrl+shift+j', command: 'editor.action.joinLines', when: EDITOR_WRITABLE },
   { id: 'EditorToggleCase', name: 'Toggle Case', category: 'Editing', windows: 'ctrl+shift+u', macos: 'cmd+shift+u', command: 'unintellij.toggleCase', when: EDITOR_WRITABLE },
   { id: 'SelectNextOccurrence', name: 'Add Selection for Next Occurrence', category: 'Editing', windows: 'alt+j', macos: 'ctrl+g', command: 'editor.action.addSelectionToNextFindMatch', when: 'editorFocus' },
+  { id: 'Unwrap', name: 'Unwrap/Remove…', category: 'Editing', windows: 'ctrl+shift+delete', macos: 'cmd+shift+delete', command: 'unintellij.unwrap', when: EDITOR_WRITABLE },
   { id: 'UnselectPreviousOccurrence', name: 'Unselect Occurrence', category: 'Editing', windows: 'alt+shift+j', macos: 'ctrl+shift+g', command: 'cursorUndo', when: 'editorFocus' },
   { id: 'SelectAllOccurrences', name: 'Select All Occurrences', category: 'Editing', windows: 'ctrl+alt+shift+j', macos: 'ctrl+cmd+g', command: 'editor.action.selectHighlights', when: 'editorFocus' },
   { id: 'CollapseRegion', name: 'Collapse', category: 'Editing', windows: 'ctrl+-', macos: 'cmd+-', command: 'editor.fold', when: 'editorFocus' },
