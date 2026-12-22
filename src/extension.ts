@@ -26,6 +26,7 @@ import { SetupPrompt } from './settings/setupPrompt';
 import { ExtensionPacks, setExtensionsFolder } from './settings/packInstaller';
 import { MavenView } from './maven/mavenView';
 import { revertPreset } from './settings/preset';
+import { registerSafeDelete } from './editor/safeDelete';
 import { applyChanges } from './settings/settingsPanel';
 import { ProjectView } from './project/projectView';
 import { reopenSideView } from './appearance/sideView';
@@ -141,6 +142,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...vcs.disposables,
     syncDisabledActions(),
     userKeybindings,
+    registerSafeDelete(),
     new RunWidget(context.workspaceState, context.extensionUri),
     new GutterRunner(log),
     registerLaunchFileActions(),

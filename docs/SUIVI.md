@@ -48,6 +48,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Onglet d'éditeur, pas une vraie fenêtre modale** : VS Code ne permet pas aux extensions d'ouvrir un dialogue modal personnalisé.
 - [x] **Réassigner un raccourci** : fait (Settings › Keymap, bouton ✎, écrit dans `keybindings.json` sans toucher à tes propres entrées).
 - [ ] **JetBrains Mono** doit être installée sur le poste (Windows : installation « pour moi » possible sans droits admin) ; le préréglage la met en premier avec repli sur Consolas.
+- [x] **Safe Delete** (Alt+Suppr) : supprime la classe, méthode ou variable sous le curseur après avoir cherché ses utilisations — fait le 2026-12-22.
 - [x] Sauvegarde auto : le préréglage passe en sauvegarde continue (`afterDelay`, 100 ms), comme ton réglage actuel.
 
 ## Lot 7 — Structure, npm, Run

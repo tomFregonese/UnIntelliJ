@@ -90,6 +90,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 |---|---|---|---|
 | Refactor This… | `Ctrl+Alt+Shift+T` | `⌃T` | `Refactorings.QuickListPopupAction` |
 | Rename… | `Shift+F6` | `⇧F6` | `RenameElement` |
+| Safe Delete… | `Alt+DELETE` | `⌘DELETE` | `SafeDelete` |
 | Rename File… (Project View) | `Shift+F6` | `⇧F6` | `RenameFile` |
 | Extract Method… | `Ctrl+Alt+M` | `⌘⌥M` | `ExtractMethod` |
 | Introduce Variable… | `Ctrl+Alt+V` | `⌘⌥V` | `IntroduceVariable` |
