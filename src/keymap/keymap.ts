@@ -126,6 +126,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   // Refactoring
   { id: 'Refactorings.QuickListPopupAction', name: 'Refactor This…', category: 'Refactoring', windows: 'ctrl+alt+shift+t', macos: 'ctrl+t', command: 'editor.action.refactor', when: EDITOR_WRITABLE },
   { id: 'RenameElement', name: 'Rename…', category: 'Refactoring', windows: 'shift+f6', macos: 'shift+f6', command: 'editor.action.rename', when: EDITOR_WRITABLE },
+  { id: 'SafeDelete', name: 'Safe Delete…', category: 'Refactoring', windows: 'alt+delete', macos: 'cmd+delete', command: 'unintellij.safeDelete', when: EDITOR_WRITABLE },
   { id: 'RenameFile', name: 'Rename File… (Project View)', category: 'Refactoring', windows: 'shift+f6', macos: 'shift+f6', command: 'unintellij.project.rename', when: "unintellij.project.focused && !inputFocus" },
   { id: 'ExtractMethod', name: 'Extract Method…', category: 'Refactoring', windows: 'ctrl+alt+m', macos: 'cmd+alt+m', command: 'editor.action.codeAction', args: { kind: 'refactor.extract.function', apply: 'ifSingle' }, when: EDITOR_WRITABLE },
   { id: 'IntroduceVariable', name: 'Introduce Variable…', category: 'Refactoring', windows: 'ctrl+alt+v', macos: 'cmd+alt+v', command: 'editor.action.codeAction', args: { kind: 'refactor.extract', apply: 'never' }, when: EDITOR_WRITABLE },

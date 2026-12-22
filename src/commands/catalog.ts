@@ -45,6 +45,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.pdf.zoomIn', title: 'PDF: Zoom In', hidden: true },
   { command: 'unintellij.pdf.zoomOut', title: 'PDF: Zoom Out', hidden: true },
   { command: 'unintellij.pdf.actualSize', title: 'PDF: Actual Size', hidden: true },
+  { command: 'unintellij.safeDelete', title: 'Safe Delete…' },
   { command: 'unintellij.pdf.fitWidth', title: 'PDF: Fit Width', hidden: true },
   { command: 'unintellij.pdf.find', title: 'PDF: Find', hidden: true },
   { command: 'unintellij.toggleReadOnly', title: 'Toggle Read-Only Attribute' },

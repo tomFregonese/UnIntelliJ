@@ -385,6 +385,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.safeDelete",
+        "title": "%command.unintellij.safeDelete%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.pdf.fitWidth",
         "title": "%command.unintellij.pdf.fitWidth%",
         "category": "%command.category%"
@@ -1918,6 +1923,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.RenameElement && (editorTextFocus && !editorReadonly)"
       },
       {
+        "key": "alt+delete",
+        "command": "unintellij.safeDelete",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.SafeDelete && (editorTextFocus && !editorReadonly)"
+      },
+      {
         "key": "shift+f6",
         "command": "unintellij.project.rename",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.RenameFile && (unintellij.project.focused && !inputFocus)"
@@ -2597,6 +2607,11 @@
         "key": "shift+f6",
         "command": "editor.action.rename",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.RenameElement && (editorTextFocus && !editorReadonly)"
+      },
+      {
+        "key": "cmd+delete",
+        "command": "unintellij.safeDelete",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.SafeDelete && (editorTextFocus && !editorReadonly)"
       },
       {
         "key": "shift+f6",

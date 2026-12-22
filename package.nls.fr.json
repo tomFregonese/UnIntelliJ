@@ -24,6 +24,7 @@
   "command.unintellij.pdf.zoomIn": "PDF : zoom avant",
   "command.unintellij.pdf.zoomOut": "PDF : zoom arrière",
   "command.unintellij.pdf.actualSize": "PDF : taille réelle",
+  "command.unintellij.safeDelete": "Suppression sûre…",
   "command.unintellij.pdf.fitWidth": "PDF : ajuster à la largeur",
   "command.unintellij.pdf.find": "PDF : rechercher",
   "command.unintellij.toggleReadOnly": "Basculer la lecture seule",
