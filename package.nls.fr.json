@@ -18,6 +18,8 @@
   "command.unintellij.viewBreakpoints": "Voir les points d'arrêt…",
   "command.unintellij.editBreakpoint": "Modifier le point d'arrêt",
   "command.unintellij.showSettings": "Paramètres…",
+  "command.unintellij.projectStructure": "Structure du projet…",
+  "command.unintellij.reloadAll": "Tout recharger depuis le disque",
   "command.unintellij.showKeymapSettings": "Paramètres : raccourcis clavier",
   "command.unintellij.applyRecommendedSettings": "Configurer les réglages façon IntelliJ (thème, polices)…",
   "command.unintellij.inspection.ok": "Aucun problème détecté",

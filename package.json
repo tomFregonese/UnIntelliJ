@@ -343,6 +343,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.projectStructure",
+        "title": "%command.unintellij.projectStructure%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.reloadAll",
+        "title": "%command.unintellij.reloadAll%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.showKeymapSettings",
         "title": "%command.unintellij.showKeymapSettings%",
         "category": "%command.category%"
@@ -2039,6 +2049,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ExpandRegionRecursively && (editorFocus)"
       },
       {
+        "key": "ctrl+.",
+        "command": "editor.createFoldingRangeFromSelection",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.CollapseSelection && (editorTextFocus && editorHasSelection)"
+      },
+      {
         "key": "ctrl+shift+z",
         "command": "redo",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Redo && (editorTextFocus && !editorReadonly)"
@@ -2297,6 +2312,16 @@
         "key": "ctrl+alt+s",
         "command": "unintellij.showSettings",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ShowSettings"
+      },
+      {
+        "key": "ctrl+alt+shift+s",
+        "command": "unintellij.projectStructure",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ShowProjectStructureSettings"
+      },
+      {
+        "key": "ctrl+alt+y",
+        "command": "unintellij.reloadAll",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Synchronize"
       },
       {
         "key": "ctrl+`",
@@ -2977,6 +3002,11 @@
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ExpandRegionRecursively && (editorFocus)"
       },
       {
+        "key": "cmd+.",
+        "command": "editor.createFoldingRangeFromSelection",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.CollapseSelection && (editorTextFocus && editorHasSelection)"
+      },
+      {
         "key": "cmd+shift+z",
         "command": "redo",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.Redo && (editorTextFocus && !editorReadonly)"
@@ -3235,6 +3265,16 @@
         "key": "cmd+,",
         "command": "unintellij.showSettings",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ShowSettings"
+      },
+      {
+        "key": "cmd+;",
+        "command": "unintellij.projectStructure",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ShowProjectStructureSettings"
+      },
+      {
+        "key": "cmd+alt+y",
+        "command": "unintellij.reloadAll",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.Synchronize"
       },
       {
         "key": "ctrl+`",

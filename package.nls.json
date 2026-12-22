@@ -18,6 +18,8 @@
   "command.unintellij.viewBreakpoints": "View Breakpoints…",
   "command.unintellij.editBreakpoint": "Edit Breakpoint",
   "command.unintellij.showSettings": "Settings…",
+  "command.unintellij.projectStructure": "Project Structure…",
+  "command.unintellij.reloadAll": "Reload All from Disk",
   "command.unintellij.showKeymapSettings": "Settings: Keymap",
   "command.unintellij.applyRecommendedSettings": "Set Up IntelliJ-like Settings (Theme, Fonts)…",
   "command.unintellij.inspection.ok": "No Problems Found",

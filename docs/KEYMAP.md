@@ -67,6 +67,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Type-Matching Completion | `Ctrl+Shift+Space` | `⌃⇧Space` | `SmartTypeCompletion` |
 | Generate… | `Alt+Insert` | `⌘N` | `Generate` |
 | Override Methods… | `Ctrl+O` | `⌃O` | `OverrideMethods` |
+| Delegate Methods… |  |  | `DelegateMethods` |
 | Implement Methods… | `Ctrl+I` | `⌃I` | `ImplementMethods` |
 | New… (Project View) | `Alt+Insert` | `⌘N` | `NewElement` |
 | Cut (Project View) | `Ctrl+X` | `⌘X` | `$Cut` |
@@ -109,6 +110,12 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Collapse Recursively | `Ctrl+Alt+-` | `⌘⌥-` | `CollapseRegionRecursively` |
 | Expand Recursively | `Ctrl+Alt+=` | `⌘⌥=` | `ExpandRegionRecursively` |
 | Collapse Doc Comments |  |  | `CollapseDocComments` |
+| Fold Selection | `Ctrl+.` | `⌘.` | `CollapseSelection` |
+| Expand All to Level 1 |  |  | `ExpandAllToLevel1` |
+| Expand All to Level 2 |  |  | `ExpandAllToLevel2` |
+| Expand All to Level 3 |  |  | `ExpandAllToLevel3` |
+| Expand All to Level 4 |  |  | `ExpandAllToLevel4` |
+| Expand All to Level 5 |  |  | `ExpandAllToLevel5` |
 | Redo | `Ctrl+Shift+Z` | `⌘⇧Z` | `Redo` |
 | Copy Absolute Path | `Ctrl+Shift+C` | `⌘⇧C` | `CopyPaths` |
 
@@ -126,6 +133,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Introduce Parameter… | `Ctrl+Alt+P` | `⌘⌥P` | `IntroduceParameter` |
 | Inline… | `Ctrl+Alt+N` | `⌘⌥N` | `Inline` |
 | Move… | `F6` | `F6` | `Move` |
+| Extract Interface… |  |  | `ExtractInterface` |
 | Change Signature… | `Ctrl+F6` | `⌘F6` | `ChangeSignature` |
 
 ## Tool Windows
@@ -151,6 +159,8 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Stretch Tool Window to Top | `Ctrl+Alt+Shift+↑` | `⌃⌥↑` | `ResizeToolWindowUp` |
 | Stretch Tool Window to Bottom | `Ctrl+Alt+Shift+↓` | `⌃⌥↓` | `ResizeToolWindowDown` |
 | Settings… | `Ctrl+Alt+S` | `⌘,` | `ShowSettings` |
+| Project Structure… | `Ctrl+Alt+Shift+S` | `⌘;` | `ShowProjectStructureSettings` |
+| Reload All from Disk | `Ctrl+Alt+Y` | `⌘⌥Y` | `Synchronize` |
 | Quick Switch Scheme… | `Ctrl+`` | `⌃`` | `QuickChangeScheme` |
 | Toggle Distraction Free Mode |  |  | `ToggleDistractionFreeMode` |
 | Increase Font Size in All Editors | `Alt+Shift+.` | `⌃⇧.` | `EditorIncreaseFontSizeGlobal` |

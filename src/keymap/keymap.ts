@@ -115,6 +115,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'SmartTypeCompletion', name: 'Type-Matching Completion', category: 'Editing', windows: 'ctrl+shift+space', macos: 'ctrl+shift+space', command: 'editor.action.triggerSuggest', when: EDITOR_WRITABLE },
   { id: 'Generate', name: 'Generate…', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'editor.action.sourceAction', when: EDITOR_WRITABLE },
   { id: 'OverrideMethods', name: 'Override Methods…', category: 'Editing', windows: 'ctrl+o', macos: 'ctrl+o', command: 'editor.action.sourceAction', args: { kind: 'source.overrideMethods', apply: 'first' }, when: JAVA },
+  { id: 'DelegateMethods', name: 'Delegate Methods…', category: 'Editing', command: 'editor.action.sourceAction', args: { kind: 'source.generate.delegateMethods', apply: 'first' }, when: JAVA },
   { id: 'ImplementMethods', name: 'Implement Methods…', category: 'Editing', windows: 'ctrl+i', macos: 'ctrl+i', command: 'editor.action.sourceAction', args: { kind: 'source.overrideMethods', apply: 'first' }, when: JAVA },
   { id: 'Console.Jdbc.Execute', name: 'Execute (SQL)', category: 'Database', windows: 'ctrl+enter', macos: 'cmd+enter', command: 'unintellij.database.execute', when: "editorTextFocus && editorLangId == 'sql'" },
   { id: 'NewElement', name: 'New… (Project View)', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'unintellij.project.newFile', when: "unintellij.project.focused && !inputFocus" },
@@ -158,6 +159,10 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'CollapseRegionRecursively', name: 'Collapse Recursively', category: 'Editing', windows: 'ctrl+alt+-', macos: 'cmd+alt+-', command: 'editor.foldRecursively', when: 'editorFocus' },
   { id: 'ExpandRegionRecursively', name: 'Expand Recursively', category: 'Editing', windows: 'ctrl+alt+=', macos: 'cmd+alt+=', command: 'editor.unfoldRecursively', when: 'editorFocus' },
   { id: 'CollapseDocComments', name: 'Collapse Doc Comments', category: 'Editing', command: 'editor.foldAllBlockComments', when: 'editorFocus' },
+  // Only with a selection: without one, VS Code keeps its Quick Fix on this shortcut.
+  { id: 'CollapseSelection', name: 'Fold Selection', category: 'Editing', windows: 'ctrl+.', macos: 'cmd+.', command: 'editor.createFoldingRangeFromSelection', when: `${EDITOR} && editorHasSelection` },
+  // What is below the level gets folded, so everything has to be unfolded first.
+  ...[1, 2, 3, 4, 5].map((level): KeymapAction => ({ id: `ExpandAllToLevel${level}`, name: `Expand All to Level ${level}`, category: 'Editing', command: 'runCommands', args: { commands: ['editor.unfoldAll', `editor.foldLevel${level + 1}`] }, when: 'editorFocus' })),
   { id: 'Redo', name: 'Redo', category: 'Editing', windows: 'ctrl+shift+z', macos: 'cmd+shift+z', command: 'redo', when: EDITOR_WRITABLE },
   { id: 'CopyPaths', name: 'Copy Absolute Path', category: 'Editing', windows: 'ctrl+shift+c', macos: 'cmd+shift+c', command: 'copyFilePath' },
 
@@ -175,6 +180,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'IntroduceParameter', name: 'Introduce Parameter…', category: 'Refactoring', windows: 'ctrl+alt+p', macos: 'cmd+alt+p', command: 'editor.action.codeAction', args: { kind: 'refactor.introduce.parameter', apply: 'ifSingle' }, when: EDITOR_WRITABLE },
   { id: 'Inline', name: 'Inline…', category: 'Refactoring', windows: 'ctrl+alt+n', macos: 'cmd+alt+n', command: 'editor.action.codeAction', args: { kind: 'refactor.inline', apply: 'ifSingle' }, when: EDITOR_WRITABLE },
   { id: 'Move', name: 'Move…', category: 'Refactoring', windows: 'f6', macos: 'f6', command: 'editor.action.codeAction', args: { kind: 'refactor.move', apply: 'never' }, when: EDITOR_WRITABLE },
+  { id: 'ExtractInterface', name: 'Extract Interface…', category: 'Refactoring', command: 'editor.action.codeAction', args: { kind: 'refactor.extract.interface', apply: 'first' }, when: JAVA },
   { id: 'ChangeSignature', name: 'Change Signature…', category: 'Refactoring', windows: 'ctrl+f6', macos: 'cmd+f6', command: 'editor.action.codeAction', args: { kind: 'refactor.change.signature', apply: 'ifSingle' }, when: EDITOR_WRITABLE },
 
   // Tool windows
@@ -198,6 +204,8 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'ResizeToolWindowUp', name: 'Stretch Tool Window to Top', category: 'Tool Windows', windows: 'ctrl+alt+shift+up', macos: 'ctrl+alt+up', command: 'workbench.action.increaseViewSize', when: IN_PANEL },
   { id: 'ResizeToolWindowDown', name: 'Stretch Tool Window to Bottom', category: 'Tool Windows', windows: 'ctrl+alt+shift+down', macos: 'ctrl+alt+down', command: 'workbench.action.decreaseViewSize', when: IN_PANEL },
   { id: 'ShowSettings', name: 'Settings…', category: 'Tool Windows', windows: 'ctrl+alt+s', macos: 'cmd+,', command: 'unintellij.showSettings' },
+  { id: 'ShowProjectStructureSettings', name: 'Project Structure…', category: 'Tool Windows', windows: 'ctrl+alt+shift+s', macos: 'cmd+;', command: 'unintellij.projectStructure' },
+  { id: 'Synchronize', name: 'Reload All from Disk', category: 'Tool Windows', windows: 'ctrl+alt+y', macos: 'cmd+alt+y', command: 'unintellij.reloadAll' },
   { id: 'QuickChangeScheme', name: 'Quick Switch Scheme…', category: 'Tool Windows', windows: 'ctrl+`', macos: 'ctrl+`', command: 'workbench.action.selectTheme' },
   { id: 'ToggleDistractionFreeMode', name: 'Toggle Distraction Free Mode', category: 'Tool Windows', command: 'workbench.action.toggleZenMode' },
   { id: 'EditorIncreaseFontSizeGlobal', name: 'Increase Font Size in All Editors', category: 'Tool Windows', windows: 'alt+shift+.', macos: 'ctrl+shift+.', command: 'editor.action.fontZoomIn' },
