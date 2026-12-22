@@ -7,6 +7,7 @@
   "command.unintellij.gotoSymbol": "Aller au symbole…",
   "command.unintellij.recentFiles": "Fichiers récents",
   "command.unintellij.recentLocations": "Emplacements récents",
+  "command.unintellij.recentChanges": "Modifications récentes",
   "command.unintellij.fileStructure": "Structure du fichier",
   "command.unintellij.invalidateCaches": "Invalider les caches…",
   "command.unintellij.searchEverywhere.text": "Rechercher partout : texte",

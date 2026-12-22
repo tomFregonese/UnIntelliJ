@@ -4,6 +4,7 @@ import { ProjectIndex } from '../indexing/projectIndex';
 import { ChosenResults } from '../search/chosen';
 import { FileIndex } from '../search/fileIndex';
 import { NavigationHistory } from '../search/history';
+import { RecentChanges } from './recentChanges';
 import { RecentPopups, showFileStructure } from '../search/popups';
 import { SearchEverywhere, TabId } from '../search/searchEverywhere';
 import { JavaServer } from '../settings/javaServer';
@@ -38,6 +39,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       fileIndex,
       history,
       chosen,
+      new RecentChanges(context, history),
       searchEverywhere,
       vscode.commands.registerCommand('unintellij.searchEverywhere', open('all')),
       vscode.commands.registerCommand('unintellij.gotoClass', open('classes')),

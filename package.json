@@ -288,6 +288,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.recentChanges",
+        "title": "%command.unintellij.recentChanges%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.fileStructure",
         "title": "%command.unintellij.fileStructure%",
         "category": "%command.category%"
@@ -1598,6 +1603,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.RecentLocations"
       },
       {
+        "key": "alt+shift+c",
+        "command": "unintellij.recentChanges",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.RecentChanges"
+      },
+      {
         "key": "ctrl+f12",
         "command": "unintellij.fileStructure",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.FileStructurePopup"
@@ -2277,6 +2287,11 @@
         "key": "cmd+shift+e",
         "command": "unintellij.recentLocations",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.RecentLocations"
+      },
+      {
+        "key": "alt+shift+c",
+        "command": "unintellij.recentChanges",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.RecentChanges"
       },
       {
         "key": "cmd+f12",

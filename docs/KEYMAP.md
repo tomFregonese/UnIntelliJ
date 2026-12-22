@@ -17,6 +17,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Go to Symbol | `Ctrl+Alt+Shift+N` | `⌘⌥O` | `GotoSymbol` |
 | Recent Files | `Ctrl+E` | `⌘E` | `RecentFiles` |
 | Recent Locations | `Ctrl+Shift+E` | `⌘⇧E` | `RecentLocations` |
+| Recent Changes | `Alt+Shift+C` | `⌥⇧C` | `RecentChanges` |
 | File Structure | `Ctrl+F12` | `⌘F12` | `FileStructurePopup` |
 | Go to Line:Column | `Ctrl+G` | `⌘L` | `GotoLine` |
 | Go to Declaration or Usages | `Ctrl+B` | `⌘B` | `GotoDeclaration` |
