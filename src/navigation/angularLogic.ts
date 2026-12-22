@@ -17,6 +17,8 @@ export interface AngularClass {
   pipeName?: string;
   /** `templateUrl` as written, relative to the class file. */
   templateUrl?: string;
+  /** `styleUrl` or `styleUrls` as written, relative to the class file. */
+  styleUrls: string[];
 }
 
 const DECORATOR = /@(Component|Directive|Pipe)\s*\(\s*\{/g;
@@ -46,6 +48,13 @@ function objectText(text: string, open: number): string {
 
 function stringProperty(object: string, name: string): string | undefined {
   return new RegExp(`\\b${name}\\s*:\\s*(['"\`])((?:(?!\\1)[^\\\\]|\\\\.)*)\\1`).exec(object)?.[2];
+}
+
+/** The strings of `name: 'a'` or `name: ['a', 'b']`. */
+function stringList(object: string, name: string): string[] {
+  const single = stringProperty(object, name);
+  const list = new RegExp(`\\b${name}\\s*:\\s*\\[([^\\]]*)\\]`).exec(object)?.[1] ?? '';
+  return single === undefined ? [...list.matchAll(/(['"`])(.*?)\1/g)].map((m) => m[2]) : [single];
 }
 
 /** `app-user, button[mat-button], [appUser]:not(x)` → its element and attribute names. */
@@ -85,6 +94,7 @@ export function angularClasses(text: string): AngularClass[] {
       attributes: kind === 'pipe' ? [] : selector.attributes,
       pipeName: kind === 'pipe' ? stringProperty(object, 'name') : undefined,
       templateUrl: kind === 'component' ? stringProperty(object, 'templateUrl') : undefined,
+      styleUrls: kind === 'component' ? [...stringList(object, 'styleUrl'), ...stringList(object, 'styleUrls')] : [],
     });
   }
   return result;

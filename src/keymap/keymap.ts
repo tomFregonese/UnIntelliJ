@@ -75,6 +75,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'MethodUp', name: 'Previous Method', category: 'Navigation', windows: 'alt+up', macos: 'ctrl+up', command: 'unintellij.previousMethod', when: EDITOR },
   { id: 'GotoNextError', name: 'Next Highlighted Error', category: 'Navigation', windows: 'f2', macos: 'f2', command: 'editor.action.marker.nextInFiles', when: EDITOR },
   { id: 'GotoPreviousError', name: 'Previous Highlighted Error', category: 'Navigation', windows: 'shift+f2', macos: 'shift+f2', command: 'editor.action.marker.prevInFiles', when: EDITOR },
+  { id: 'GotoRelated', name: 'Related Symbol…', category: 'Navigation', windows: 'ctrl+alt+home', macos: 'ctrl+cmd+up', command: 'unintellij.relatedSymbol', when: EDITOR },
   { id: 'SelectIn', name: 'Select In… (Project View)', category: 'Navigation', windows: 'alt+f1', macos: 'alt+f1', command: 'unintellij.project.selectOpenedFile' },
   { id: 'Find', name: 'Find', category: 'Navigation', windows: 'ctrl+f', macos: 'cmd+f', command: 'actions.find', when: 'editorFocus || editorIsOpen' },
   { id: 'Replace', name: 'Replace', category: 'Navigation', windows: 'ctrl+r', macos: 'cmd+r', command: 'editor.action.startFindReplaceAction', when: 'editorFocus || editorIsOpen' },

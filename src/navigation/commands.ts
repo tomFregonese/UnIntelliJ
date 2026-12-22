@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { ProjectIndex } from '../indexing/projectIndex';
 import { ChosenResults } from '../search/chosen';
+import { registerRelatedSymbol } from './related';
 import { FileIndex } from '../search/fileIndex';
 import { NavigationHistory } from '../search/history';
 import { RecentPopups, showFileStructure } from '../search/popups';
@@ -39,6 +40,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       history,
       chosen,
       searchEverywhere,
+      registerRelatedSymbol(context.extensionUri),
       vscode.commands.registerCommand('unintellij.searchEverywhere', open('all')),
       vscode.commands.registerCommand('unintellij.gotoClass', open('classes')),
       vscode.commands.registerCommand('unintellij.gotoFile', open('files')),

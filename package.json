@@ -258,6 +258,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.relatedSymbol",
+        "title": "%command.unintellij.relatedSymbol%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.findAction",
         "title": "%command.unintellij.findAction%",
         "category": "%command.category%"
@@ -1683,6 +1688,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoPreviousError && (editorTextFocus)"
       },
       {
+        "key": "ctrl+alt+home",
+        "command": "unintellij.relatedSymbol",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.GotoRelated && (editorTextFocus)"
+      },
+      {
         "key": "alt+f1",
         "command": "unintellij.project.selectOpenedFile",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.SelectIn"
@@ -2362,6 +2372,11 @@
         "key": "shift+f2",
         "command": "editor.action.marker.prevInFiles",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoPreviousError && (editorTextFocus)"
+      },
+      {
+        "key": "ctrl+cmd+up",
+        "command": "unintellij.relatedSymbol",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.GotoRelated && (editorTextFocus)"
       },
       {
         "key": "alt+f1",

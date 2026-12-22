@@ -17,6 +17,7 @@ export const COMMAND_CATEGORY = 'UnIntelliJ';
 export const COMMANDS: readonly CommandDefinition[] = [
   // Navigation
   { command: 'unintellij.searchEverywhere', title: 'Search Everywhere' },
+  { command: 'unintellij.relatedSymbol', title: 'Related Symbol…' },
   { command: 'unintellij.findAction', title: 'Find Action…' },
   { command: 'unintellij.gotoClass', title: 'Go to Class…' },
   { command: 'unintellij.gotoFile', title: 'Go to File…' },
