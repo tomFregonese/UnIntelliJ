@@ -24,6 +24,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Go to Type Declaration | `Ctrl+Shift+B` | `⌘⇧B` | `GotoTypeDeclaration` |
 | Find Usages | `Alt+F7` | `⌥F7` | `FindUsages` |
 | Show Usages | `Ctrl+Alt+F7` | `⌘⌥F7` | `ShowUsages` |
+| Find Usages in File | `Ctrl+F7` | `⌘F7` | `FindUsagesInFile` |
 | Highlight Usages in File | `Ctrl+Shift+F7` | `⌘⇧F7` | `HighlightUsagesInFile` |
 | Quick Definition | `Ctrl+Shift+I` | `⌥Space` | `QuickImplementations` |
 | Quick Documentation | `Ctrl+Q` | `F1` | `QuickJavaDoc` |

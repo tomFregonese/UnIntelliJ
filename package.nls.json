@@ -29,6 +29,7 @@
   "command.unintellij.toggleReadOnly": "Toggle Read-Only Attribute",
   "command.unintellij.gotoDeclarationOrUsages": "Go to Declaration or Usages",
   "command.unintellij.showUsages": "Show Usages",
+  "command.unintellij.findUsagesInFile": "Find Usages in File",
   "command.unintellij.extensionPacks": "Extension Packs…",
   "command.unintellij.installExtensionPack": "Install Extension Pack",
   "command.unintellij.maven.reload": "Reload All Maven Projects",
