@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classifyRef } from '../../src/vcs/gitLogProtocol';
-import { layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from '../../src/vcs/logLogic';
+import { hashArgs, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from '../../src/vcs/logLogic';
 
 const commit = (hash: string, parents: string[] = []): LogCommit => ({ hash, parents, author: 'a', email: 'e', date: 0, refs: [], subject: hash });
 
@@ -69,6 +69,16 @@ describe('logArgs', () => {
     expect(args).toEqual(expect.arrayContaining(['main', '--author=Tom', '--since=7.days.ago', '--fixed-strings', '--grep=login']));
     expect(args.slice(-2)).toEqual(['--', 'src/a.ts']);
     expect(args).not.toContain('--all');
+  });
+});
+
+describe('hashArgs', () => {
+  const base = { text: '', branch: 'main', author: 'all', since: 'all', path: '' };
+
+  it('looks for a commit when the text can only be a hash', () => {
+    expect(hashArgs({ ...base, text: ' 3628c635 ' })).toEqual(['log', expect.stringContaining('--format='), '--no-walk', '3628c635', '--']);
+    expect(hashArgs({ ...base, text: 'login' })).toBeUndefined();
+    expect(hashArgs({ ...base, text: 'added' })).toBeUndefined();
   });
 });
 

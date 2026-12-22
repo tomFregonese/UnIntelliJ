@@ -123,6 +123,11 @@ export const MENUS = {
     { command: 'unintellij.inspection.warning', when: "unintellij.inspection == 'warning'", group: 'navigation@-100' },
     { command: 'unintellij.inspection.error', when: "unintellij.inspection == 'error'", group: 'navigation@-100' },
   ],
+  // IntelliJ's Annotate, on a right click in the gutter.
+  'editor/lineNumber/context': [
+    { command: 'unintellij.annotate', when: "resourceScheme == file && !unintellij.annotated && gitOpenRepositoryCount != 0", group: 'unintellij@1' },
+    { command: 'unintellij.closeAnnotations', when: 'unintellij.annotated', group: 'unintellij@1' },
+  ],
   'view/title': [
     { command: 'unintellij.maven.reload', when: 'view == unintellij.maven', group: 'navigation@1' },
     { command: 'unintellij.maven.executeGoal', when: 'view == unintellij.maven', group: 'navigation@2' },

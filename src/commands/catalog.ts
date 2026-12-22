@@ -149,6 +149,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.git.fixupCommit', title: 'Fixup…', hidden: true },
   { command: 'unintellij.git.squashInto', title: 'Squash Into…', hidden: true },
   { command: 'unintellij.git.interactiveRebase', title: 'Interactively Rebase from Here…', hidden: true },
+  { command: 'unintellij.annotate', title: 'Annotate with Git Blame' },
+  { command: 'unintellij.closeAnnotations', title: 'Close Annotations', hidden: true },
   { command: 'unintellij.git.squashCommits', title: 'Squash Commits…', hidden: true },
   { command: 'unintellij.git.resetToHere', title: 'Reset Current Branch to Here…', hidden: true },
   // Version control

@@ -122,6 +122,8 @@
   "command.unintellij.git.fixupCommit": "Fixup…",
   "command.unintellij.git.squashInto": "Squash dans ce commit…",
   "command.unintellij.git.interactiveRebase": "Rebase interactif à partir d'ici…",
+  "command.unintellij.annotate": "Annoter avec Git Blame",
+  "command.unintellij.closeAnnotations": "Fermer les annotations",
   "command.unintellij.git.squashCommits": "Fusionner les commits (squash)…",
   "command.unintellij.git.resetToHere": "Reset de la branche courante ici…",
   "command.unintellij.commit": "Commit…",

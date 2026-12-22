@@ -55,6 +55,13 @@ describe('Git log webview', () => {
     expect(context).toMatchObject({ webviewSection: 'last commit', hash: commits[0].hash });
   });
 
+  it('shows the details of a commit found alone, by its hash', async () => {
+    await deliver({ ...log, commits: [commits[1]], graph: [graph[1]] });
+    expect(sent.at(-1)).toEqual({ type: 'select', hash: commits[1].hash });
+    expect(document.querySelectorAll('.commit.selected').length).toBe(1);
+    await deliver(log);
+  });
+
   it('selects several commits with Ctrl and Shift, for the menu', async () => {
     const row = (i: number) => document.querySelectorAll<HTMLElement>('.commit')[i];
     const context = (i: number) => JSON.parse(row(i).dataset.vscodeContext!);

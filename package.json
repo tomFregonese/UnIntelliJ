@@ -905,6 +905,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.annotate",
+        "title": "%command.unintellij.annotate%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.closeAnnotations",
+        "title": "%command.unintellij.closeAnnotations%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.squashCommits",
         "title": "%command.unintellij.git.squashCommits%",
         "category": "%command.category%"
@@ -1197,6 +1207,10 @@
         },
         {
           "command": "unintellij.git.interactiveRebase",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.closeAnnotations",
           "when": "false"
         },
         {
@@ -1503,6 +1517,18 @@
           "command": "unintellij.inspection.error",
           "when": "unintellij.inspection == 'error'",
           "group": "navigation@-100"
+        }
+      ],
+      "editor/lineNumber/context": [
+        {
+          "command": "unintellij.annotate",
+          "when": "resourceScheme == file && !unintellij.annotated && gitOpenRepositoryCount != 0",
+          "group": "unintellij@1"
+        },
+        {
+          "command": "unintellij.closeAnnotations",
+          "when": "unintellij.annotated",
+          "group": "unintellij@1"
         }
       ],
       "view/title": [
