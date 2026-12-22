@@ -84,6 +84,7 @@
   "command.unintellij.run": "Exécuter",
   "command.unintellij.run.editConfigurations": "Modifier les configurations…",
   "command.unintellij.debug": "Déboguer",
+  "command.unintellij.rerunFailedTests": "Relancer les tests en échec",
   "command.unintellij.runContext": "Exécuter la configuration de contexte",
   "command.unintellij.debugContext": "Déboguer la configuration de contexte",
   "command.unintellij.stop": "Arrêter",

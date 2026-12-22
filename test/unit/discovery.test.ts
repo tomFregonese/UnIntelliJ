@@ -60,10 +60,10 @@ describe('gutter discovery', () => {
   it('builds runner commands', () => {
     expect(detectJsRunner({ devDependencies: { vitest: '1' } })).toBe('vitest');
     expect(detectJsRunner({ devDependencies: { karma: '6' } })).toBe('karma');
-    expect(jsTestCommand('vitest', 'src/a.spec.ts', ['A', 'b.c'])).toBe('npx vitest run "src/a.spec.ts" -t "^A > b\\\\.c"');
-    expect(jsTestCommand('jest', 'src/a.spec.ts', ['A', 'b'])).toBe('npx jest "src/a.spec.ts" -t "^A b"');
-    expect(jsTestCommand('karma', 'src/a.spec.ts', ['A'])).toBe('npx ng test --watch=false --include "src/a.spec.ts"');
-    expect(mavenTestArgs('com.acme.T', 'm')).toEqual(['-q', 'test', '-Dtest=com.acme.T#m', '-Dsurefire.failIfNoSpecifiedTests=false']);
+    expect(jsTestCommand('vitest', ['src/a.spec.ts'], [['A', 'b.c']])).toBe('npx vitest run "src/a.spec.ts" -t "^A( >)? b\\\\.c"');
+    expect(jsTestCommand('jest', ['a.spec.ts', 'b.spec.ts'], [['A', 'adds %i'], ['B']], '/tmp/r.json')).toBe('npx jest "a.spec.ts" "b.spec.ts" -t "^(A( >)? adds .*|B)" --json --outputFile="/tmp/r.json"');
+    expect(jsTestCommand('karma', ['src/a.spec.ts'], [['A']])).toBe('npx ng test --watch=false --include "src/a.spec.ts"');
+    expect(mavenTestArgs([{ className: 'com.acme.T', nested: false, methods: ['m', 'n'] }, { className: 'com.acme.U', nested: true, methods: ['x'] }])).toEqual(['-q', 'test', '-Dtest=com.acme.T#m+n,com.acme.U#x,com.acme.U$*#x', '-Dsurefire.failIfNoSpecifiedTests=false']);
   });
 });
 

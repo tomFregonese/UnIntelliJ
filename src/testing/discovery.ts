@@ -4,6 +4,7 @@
  * Pure: no `vscode` import. Lines are 0-based.
  */
 import { visit } from 'jsonc-parser';
+import { namePattern } from './results';
 
 export interface Runnable {
   id: string;
@@ -45,6 +46,8 @@ export interface JavaRunnables {
   className: string;
   classLine: number;
   tests: { name: string; line: number }[];
+  /** Some tests may be in `@Nested` classes, listed with the others. */
+  nested: boolean;
   /** Line of `main` or of the `@SpringBootApplication` class, if any. */
   mainLine?: number;
 }
@@ -62,7 +65,7 @@ export function javaRunnables(text: string): JavaRunnables | undefined {
     return undefined;
   }
   const simpleName = /\b(?:class|record|enum|interface)\s+(\w+)/.exec(lines[classIndex])![1];
-  const result: JavaRunnables = { className: pkg ? `${pkg}.${simpleName}` : simpleName, classLine: classIndex, tests: [] };
+  const result: JavaRunnables = { className: pkg ? `${pkg}.${simpleName}` : simpleName, classLine: classIndex, tests: [], nested: lines.some((l) => /@Nested\b/.test(l)) };
   let pendingTest = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -137,34 +140,40 @@ export function detectJsRunner(packageJson: { dependencies?: Record<string, stri
   return undefined;
 }
 
-/** Escapes a test name for the `-t` regex filter of vitest / jest. */
-export function testNamePattern(fullName: string): string {
-  return `^${fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
+/** `-t` filter for blocks given by their names from the outermost describe. Jest and older Vitest join them with a space, Vitest 5 with " > ". */
+function namesFilter(blocks: readonly (readonly string[])[]): string {
+  const names = blocks.map((names) => names.map(namePattern).join('( >)? '));
+  return `^${names.length === 1 ? names[0] : `(${names.join('|')})`}`;
 }
 
 /**
- * Shell command that runs a JS test file, optionally filtered to one test or describe (`names`:
- * describe names down to the block). Vitest joins them with " > ", Jest with a space.
+ * Shell command that runs JS test files, filtered to some tests or describes when `blocks` is given
+ * (their names, from the outermost describe). `reportFile`: also writes a JSON report there.
  */
-export function jsTestCommand(runner: JsRunner, relativeFile: string, names?: readonly string[]): string | undefined {
+export function jsTestCommand(runner: JsRunner, relativeFiles: readonly string[], blocks: readonly (readonly string[])[] = [], reportFile?: string): string | undefined {
   const quote = (s: string) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
-  const filter = (separator: string) => (names && names.length > 0 ? ` -t ${quote(testNamePattern(names.join(separator)).replace(/\$$/, ''))}` : '');
+  const files = relativeFiles.map(quote).join(' ');
+  const filter = blocks.length > 0 ? ` -t ${quote(namesFilter(blocks))}` : '';
   switch (runner) {
     case 'vitest':
-      return `npx vitest run ${quote(relativeFile)}${filter(' > ')}`;
+      return `npx vitest run ${files}${filter}${reportFile ? ` --reporter=default --reporter=json --outputFile.json=${quote(reportFile)}` : ''}`;
     case 'jest':
-      return `npx jest ${quote(relativeFile)}${filter(' ')}`;
+      return `npx jest ${files}${filter}${reportFile ? ` --json --outputFile=${quote(reportFile)}` : ''}`;
     case 'karma':
-      // Karma cannot filter by name from the command line: the whole spec file runs.
-      return `npx ng test --watch=false --include ${quote(relativeFile)}`;
+      // Karma cannot filter by name from the command line: whole spec files run.
+      return `npx ng test --watch=false ${relativeFiles.map((file) => `--include ${quote(file)}`).join(' ')}`;
     default:
       return undefined;
   }
 }
 
-/** Maven arguments running a test class or method. */
-export function mavenTestArgs(className: string, method?: string): string[] {
-  return ['-q', 'test', `-Dtest=${className}${method ? `#${method}` : ''}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
+/** Maven arguments running test classes, or some methods of them. */
+export function mavenTestArgs(classes: readonly { className: string; nested: boolean; methods?: readonly string[] }[]): string[] {
+  const filter = classes
+    // Surefire leaves nested classes out unless they are named.
+    .flatMap(({ className, nested, methods }) => (nested ? [className, `${className}$*`] : [className]).map((name) => `${name}${methods?.length ? `#${methods.join('+')}` : ''}`))
+    .join(',');
+  return ['-q', 'test', `-Dtest=${filter}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
 }
 
 /**

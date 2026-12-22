@@ -712,6 +712,11 @@
         "icon": "$(debug-alt)"
       },
       {
+        "command": "unintellij.rerunFailedTests",
+        "title": "%command.unintellij.rerunFailedTests%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.runContext",
         "title": "%command.unintellij.runContext%",
         "category": "%command.category%"
