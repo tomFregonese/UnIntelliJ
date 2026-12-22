@@ -390,6 +390,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.saveAsLiveTemplate",
+        "title": "%command.unintellij.saveAsLiveTemplate%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.pdf.find",
         "title": "%command.unintellij.pdf.find%",
         "category": "%command.category%"

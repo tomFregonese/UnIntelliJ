@@ -25,6 +25,7 @@
   "command.unintellij.pdf.zoomOut": "PDF: Zoom Out",
   "command.unintellij.pdf.actualSize": "PDF: Actual Size",
   "command.unintellij.pdf.fitWidth": "PDF: Fit Width",
+  "command.unintellij.saveAsLiveTemplate": "Save as Live Template…",
   "command.unintellij.pdf.find": "PDF: Find",
   "command.unintellij.toggleReadOnly": "Toggle Read-Only Attribute",
   "command.unintellij.gotoDeclarationOrUsages": "Go to Declaration or Usages",

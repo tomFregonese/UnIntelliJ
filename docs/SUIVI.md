@@ -31,6 +31,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **`Ctrl+K` (Commit) écrase le préfixe des raccourcis à deux temps de VS Code** (`Ctrl+K Ctrl+S`, `Ctrl+K Ctrl+0`…). Voulu pour coller à IntelliJ, mais ces commandes ne restent accessibles que par `Ctrl+Shift+A`.
 - [ ] **Équivalences approximatives** : Move Statement = Move Line ; Introduce Variable ouvre le menu « Extract » ; la tool window Run = Debug Console ; Paste from History absent (pas d'API presse-papiers).
 - [ ] Les raccourcis VS Code par défaut qui n'existent pas dans IntelliJ restent actifs (ex. `Ctrl+Shift+P`) — à décider : les laisser ou les neutraliser.
+- [x] **Save as Live Template…** (Find Action) : la sélection devient un snippet de l'utilisateur pour ce langage ; les variables s'ajoutent à la main — fait le 2026-12-22.
 
 ## Lot 5 — Search Everywhere et popups
 

@@ -25,6 +25,7 @@
   "command.unintellij.pdf.zoomOut": "PDF : zoom arrière",
   "command.unintellij.pdf.actualSize": "PDF : taille réelle",
   "command.unintellij.pdf.fitWidth": "PDF : ajuster à la largeur",
+  "command.unintellij.saveAsLiveTemplate": "Enregistrer comme live template…",
   "command.unintellij.pdf.find": "PDF : rechercher",
   "command.unintellij.toggleReadOnly": "Basculer la lecture seule",
   "command.unintellij.gotoDeclarationOrUsages": "Aller à la déclaration ou aux utilisations",
