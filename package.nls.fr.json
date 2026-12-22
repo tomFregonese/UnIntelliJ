@@ -33,6 +33,7 @@
   "command.unintellij.installExtensionPack": "Installer un pack d'extensions",
   "command.unintellij.maven.reload": "Recharger tous les projets Maven",
   "command.unintellij.maven.executeGoal": "Exécuter un goal Maven…",
+  "command.unintellij.generateTestMethod": "Générer une méthode de test",
   "command.unintellij.maven.run": "Lancer le build Maven",
   "command.unintellij.maven.openPom": "Ouvrir pom.xml",
   "command.unintellij.maven.click": "Clic dans l'arbre Maven",

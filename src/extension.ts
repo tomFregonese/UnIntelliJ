@@ -37,6 +37,7 @@ import { isRegistered } from './vcs/uninstallLogic';
 import type { CommitViewState } from './vcs/commitProtocol';
 import type { GitLogView } from './vcs/gitLogView';
 import type { VcsService } from './vcs/vcsService';
+import { registerTestMethod } from './testing/testMethod';
 
 export interface UnIntelliJApi {
   integrations(): IntegrationStatus[];
@@ -138,6 +139,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...registerEditorCommands(),
     ...registerTodoHighlight(),
     ...registerSettingsCommands(context, log, setup, packs),
+    registerTestMethod(),
     ...vcs.disposables,
     syncDisabledActions(),
     userKeybindings,

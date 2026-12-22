@@ -53,6 +53,7 @@ Cocher et dater quand c'est réglé.
 ## Lot 7 — Structure, npm, Run
 
 - [ ] **Widget Run dans la barre d'état** (en bas à gauche) : la barre de titre n'est pas accessible sans Islands+. Avec Islands+ (lot 10), à déplacer en haut comme dans IntelliJ si faisable.
+- [x] **Generate › Test Method** (fichiers de test, Java et TypeScript/JavaScript) : `@Test` avec son import, ou `it()`/`test()` selon le fichier — fait le 2026-12-22.
 - [ ] **npm : pas de double-clic pour lancer** (les arbres VS Code n'ont pas d'événement double-clic) : bouton ▶ en ligne, clic = afficher le script dans package.json.
 - [ ] **Options de Structure** (tri, champs, autoscroll) dans le menu « … » de la vue, avec ✓ dans le titre : VS Code n'a pas de boutons à bascule pour les extensions.
 - [ ] **Java (Run/Debug, Spring Boot, JUnit, Maven, Services)** : reporté en v2 comme prévu. Les configurations `launch.json` existantes apparaissent déjà dans le widget Run.
