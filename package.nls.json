@@ -11,6 +11,7 @@
   "command.unintellij.invalidateCaches": "Invalidate Caches…",
   "command.unintellij.searchEverywhere.text": "Search Everywhere: Text",
   "command.unintellij.searchEverywhere.nextTab": "Search Everywhere: Next Tab",
+  "command.unintellij.gotoRegion": "Custom Folding…",
   "command.unintellij.searchEverywhere.previousTab": "Search Everywhere: Previous Tab",
   "command.unintellij.nextMethod": "Next Method",
   "command.unintellij.previousMethod": "Previous Method",

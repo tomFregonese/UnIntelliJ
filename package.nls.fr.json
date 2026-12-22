@@ -11,6 +11,7 @@
   "command.unintellij.invalidateCaches": "Invalider les caches…",
   "command.unintellij.searchEverywhere.text": "Rechercher partout : texte",
   "command.unintellij.searchEverywhere.nextTab": "Rechercher partout : onglet suivant",
+  "command.unintellij.gotoRegion": "Régions de pliage…",
   "command.unintellij.searchEverywhere.previousTab": "Rechercher partout : onglet précédent",
   "command.unintellij.nextMethod": "Méthode suivante",
   "command.unintellij.previousMethod": "Méthode précédente",

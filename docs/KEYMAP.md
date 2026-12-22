@@ -79,6 +79,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Select All Occurrences | `Ctrl+Alt+Shift+J` | `⌃⌘G` | `SelectAllOccurrences` |
 | Collapse | `Ctrl+-` | `⌘-` | `CollapseRegion` |
 | Expand | `Ctrl+=` | `⌘=` | `ExpandRegion` |
+| Custom Folding… | `Ctrl+Alt+.` | `⌘⌥.` | `GotoCustomRegion` |
 | Collapse All | `Ctrl+Shift+-` | `⌘⇧-` | `CollapseAllRegions` |
 | Expand All | `Ctrl+Shift+=` | `⌘⇧=` | `ExpandAllRegions` |
 | Redo | `Ctrl+Shift+Z` | `⌘⇧Z` | `Redo` |

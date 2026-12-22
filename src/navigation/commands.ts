@@ -6,6 +6,7 @@ import { FileIndex } from '../search/fileIndex';
 import { NavigationHistory } from '../search/history';
 import { RecentPopups, showFileStructure } from '../search/popups';
 import { SearchEverywhere, TabId } from '../search/searchEverywhere';
+import { goToRegion } from './regions';
 import { JavaServer } from '../settings/javaServer';
 import { AngularNavigation } from './angular';
 import { PopupBridge } from './popupBridge';
@@ -41,6 +42,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       searchEverywhere,
       vscode.commands.registerCommand('unintellij.searchEverywhere', open('all')),
       vscode.commands.registerCommand('unintellij.gotoClass', open('classes')),
+      vscode.commands.registerCommand('unintellij.gotoRegion', goToRegion),
       vscode.commands.registerCommand('unintellij.gotoFile', open('files')),
       vscode.commands.registerCommand('unintellij.gotoSymbol', open('symbols')),
       vscode.commands.registerCommand('unintellij.findAction', open('actions')),
