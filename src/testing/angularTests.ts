@@ -54,7 +54,8 @@ export function angularTestCommand(tests: AngularTests, files: readonly string[]
       args.push(`--filter ${quoted(namesFilter(blocks))}`);
     }
     if (reportFile && options.has('outputFile')) {
-      args.push(`--reporters=default --reporters=json --output-file=${quoted(reportFile)}`);
+      // The report file goes with the first reporter.
+      args.push(`--reporters=json --reporters=default --output-file=${quoted(reportFile)}`);
     }
   }
   return args.join(' ');

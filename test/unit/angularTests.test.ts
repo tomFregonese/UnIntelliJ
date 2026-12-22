@@ -30,7 +30,7 @@ describe('Angular tests', () => {
   const app = { runner: 'vitest', root: '', sourceRoot: 'src' } as const;
   it('runs files and tests by name, with a report', () => {
     expect(angularTestCommand(app, ['src/app/a.spec.ts'], [['App', 'adds %i']], ANGULAR_21, '/tmp/r.json')).toBe(
-      'npx ng test --watch=false --include "src/app/a.spec.ts" --filter "^App( >)? adds .*" --reporters=default --reporters=json --output-file="/tmp/r.json"',
+      'npx ng test --watch=false --include "src/app/a.spec.ts" --filter "^App( >)? adds .*" --reporters=json --reporters=default --output-file="/tmp/r.json"',
     );
   });
 
