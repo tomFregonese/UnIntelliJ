@@ -283,6 +283,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.selectIn",
+        "title": "%command.unintellij.selectIn%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.jumpToNavigationBar",
+        "title": "%command.unintellij.jumpToNavigationBar%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.recentFiles",
         "title": "%command.unintellij.recentFiles%",
         "category": "%command.category%"
@@ -1694,8 +1704,13 @@
       },
       {
         "key": "alt+f1",
-        "command": "unintellij.project.selectOpenedFile",
+        "command": "unintellij.selectIn",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.SelectIn"
+      },
+      {
+        "key": "alt+home",
+        "command": "unintellij.jumpToNavigationBar",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ShowNavBar && (editorTextFocus)"
       },
       {
         "key": "ctrl+f",
@@ -2380,8 +2395,13 @@
       },
       {
         "key": "alt+f1",
-        "command": "unintellij.project.selectOpenedFile",
+        "command": "unintellij.selectIn",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.SelectIn"
+      },
+      {
+        "key": "cmd+up",
+        "command": "unintellij.jumpToNavigationBar",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ShowNavBar && (editorTextFocus)"
       },
       {
         "key": "cmd+f",
