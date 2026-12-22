@@ -144,6 +144,7 @@ Cocher et dater quand c'est réglé.
   - choisir par cases à cocher les bases affichées (pas forcément toutes) ;
   - pour chaque base, choisir les schémas affichés par clic droit (« N of M », sélection par cases à cocher, comme IntelliJ) ;
   - le sélecteur des fichiers `.sql` suit ce choix.
+- [x] **Build Project** (Ctrl+F9) : Java par l'extension Java (sinon `mvn test-compile`), TypeScript par `ngc` (Angular, templates compris) ou `tsc`, sans rien écrire ; erreurs dans Problems — fait le 2026-12-22. À essayer sur un vrai projet Angular.
 - [x] **4. Maven** : tool window Maven comme IntelliJ :
   - Lifecycle (clean, validate, compile, test, package, verify, install…) ;
   - Plugins et Dependencies ;
