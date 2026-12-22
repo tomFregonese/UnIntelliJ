@@ -31,8 +31,16 @@ describe('Complete Current Statement in Java', () => {
     expect(java('String s = "a // b¦" // note')).toBe(javaResult('String s = "a // b";¦ // note'));
     expect(java('int x¦ = 1 // note')).toBe(javaResult('int x = 1;¦ // note'));
     expect(java('foo(bar¦;')).toBe(javaResult('foo(bar);¦'));
+    expect(java('i++¦')).toBe(javaResult('i++;¦'));
     expect(java('return¦')).toBe(javaResult('return;¦'));
     expect(java('int[] a¦ = {1, 2}')).toBe(javaResult('int[] a = {1, 2};¦'));
+  });
+
+  it('ends a statement written on several lines', () => {
+    expect(java('foo(a,\n            b¦')).toBe(javaResult('foo(a,\n            b);¦'));
+    expect(java('int x =\n            a¦')).toBe(javaResult('int x =\n            a;¦'));
+    expect(java('list.stream()\n            .map(a¦')).toBe(javaResult('list.stream()\n            .map(a);¦'));
+    expect(java('if (a\n            && b¦')).toBe(javaResult('if (a\n            && b) {\n            ¦\n        }'));
   });
 
   it('gives a body to if, loops, try and the like', () => {
@@ -80,6 +88,12 @@ describe('Complete Current Statement in TypeScript', () => {
     expect(ts('class A {\n    @Input() name¦: string\n}')).toBe('class A {\n    @Input() name: string;¦\n}');
     expect(ts('interface A {\n    run(¦): void\n}')).toBe('interface A {\n    run(): void;¦\n}');
     expect(ts('it("x", () => {\n    foo(¦)\n});')).toBe('it("x", () => {\n    foo();¦\n});');
+  });
+
+  it('type aliases, function types and the braces of a case', () => {
+    expect(ts('type A = {\n    a: string¦\n};')).toBe('type A = {\n    a: string;¦\n};');
+    expect(ts('class A {\n    run: (a: string) => void¦\n}')).toBe('class A {\n    run: (a: string) => void;¦\n}');
+    expect(ts("switch (a) {\n    case 'x': {\n        b(¦)\n    }\n}")).toBe("switch (a) {\n    case 'x': {\n        b();¦\n    }\n}");
   });
 
   it('leaves object literals alone, and files without semicolons', () => {

@@ -26,11 +26,12 @@ const CONTINUES = new Set(['.', '?', ':', '+', '*', '/', '&', '|', '=', ')', ']'
 export function completeStatement(text: string, line: number, lexer: Lexer, unit: string): Completion | undefined {
   const lines = text.split('\n');
   const tokens = tokenize(text, lexer);
-  const from = tokens.findIndex((token) => token.line === line);
-  if (from < 0) {
+  const onLine = tokens.findIndex((token) => token.line === line);
+  if (onLine < 0) {
     return undefined;
   }
-  let to = from;
+  const from = statementStart(tokens, onLine);
+  let to = onLine;
   while (tokens[to + 1]?.line === line) {
     to++;
   }
@@ -45,10 +46,10 @@ export function completeStatement(text: string, line: number, lexer: Lexer, unit
   const add = (addition: string, caret = addition.length): Completion => ({ column: endOf(last, lines[line]), text: closers + addition, caret: closers.length + caret });
   const block = (before = ''): Completion | undefined => {
     // The body is already there, in braces or as a single deeper line.
-    if (!closers && next && (next.t === '{' || indentOf(lines[next.line]).length > indentOf(lines[line]).length)) {
+    const indent = indentOf(lines[tokens[from].line]);
+    if (!closers && next && (next.t === '{' || indentOf(lines[next.line]).length > indent.length)) {
       return undefined;
     }
-    const indent = indentOf(lines[line]);
     const inside = `${before} {\n${indent}${unit}`;
     return add(`${inside}\n${indent}}`, before ? before.length - 1 : inside.length);
   };
@@ -82,14 +83,47 @@ export function completeStatement(text: string, line: number, lexer: Lexer, unit
   if (last.t === ';') {
     return closers ? { ...add('', 0), column: last.col, caret: closers.length + 1 } : undefined;
   }
-  if (UNFINISHED.has(last.t) || (!closers && next && CONTINUES.has(next.t))) {
+  const postfix = (last.t === '!' && lexer === 'ts') || (['+', '-'].includes(last.t) && tokens[to - 1]?.t === last.t); // `x!`, `i++`
+  if ((UNFINISHED.has(last.t) && !postfix) || (!closers && next && CONTINUES.has(next.t))) {
     return undefined;
   }
-  if (last.t === '}' && !statement.some((t) => ['=', 'return', '('].includes(t.t))) {
+  const ends = ['=', 'return', '(', 'import', 'export', ...(lexer === 'ts' && context !== 'code' ? [':'] : [])];
+  if (last.t === '}' && !statement.some((t) => ends.includes(t.t))) {
     return undefined; // A block written on one line.
   }
   const end = lexer === 'ts' && !usesSemicolons(lines) ? '' : ';';
   return closers || end ? add(end) : undefined;
+}
+
+/** The first token of the statement a line is in: before the bracket it is inside, or the lines it goes on from. */
+function statementStart(tokens: readonly Token[], onLine: number): number {
+  let from = onLine;
+  for (;;) {
+    let opener: number | undefined;
+    let depth = 0;
+    for (let i = from - 1; i >= 0 && opener === undefined; i--) {
+      const { k, t } = tokens[i];
+      if (k === 'p' && [')', ']', '}'].includes(t)) {
+        depth++;
+      } else if (k === 'p' && t in CLOSE && depth-- === 0) {
+        opener = i;
+      }
+    }
+    const previous = tokens[from - 1];
+    let start = from;
+    if (opener !== undefined && tokens[opener].t !== '{') {
+      start = opener;
+    } else if (previous && ((UNFINISHED.has(previous.t) && !['{', ':', '@', '!'].includes(previous.t)) || (CONTINUES.has(tokens[from].t) && ![')', ']'].includes(tokens[from].t)))) {
+      start = from - 1;
+    }
+    while (start > 0 && tokens[start - 1].line === tokens[start].line) {
+      start--;
+    }
+    if (start === from) {
+      return from;
+    }
+    from = start;
+  }
 }
 
 type Context = 'code' | 'class' | 'interface' | 'none';
@@ -108,12 +142,16 @@ function enclosing(before: readonly Token[], lexer: Lexer): Context {
   if (at === undefined) {
     return lexer === 'ts' ? 'code' : 'class';
   }
-  if (before[at].t !== '{' || ['=', ':', ',', '(', '[', '?', 'return'].includes(before[at - 1]?.t)) {
+  if (before[at].t !== '{') {
     return 'none';
   }
   const header: string[] = [];
   for (let i = at - 1; i >= 0 && ![';', '{', '}'].includes(before[i].t); i--) {
     header.unshift(before[i].t);
+  }
+  if (['=', ':', ',', '(', '[', '?', 'return'].includes(header.at(-1) ?? '')) {
+    const isCase = header[0] === 'case' || header[0] === 'default';
+    return isCase ? 'code' : lexer === 'ts' && header.includes('type') && header.at(-1) === '=' ? 'interface' : 'none';
   }
   const type = header.findIndex((t, i) => TYPES.has(t) && header[i + 1] !== undefined && header[i - 1] !== '.');
   if (type < 0 || header.includes('=>') || header.includes('->')) {
@@ -185,7 +223,8 @@ function declaration(statement: readonly Token[], context: Context, lexer: Lexer
   if (lexer === 'ts' && before.includes('function')) {
     return 'block';
   }
-  if (context === 'code' || before.some((t) => t === 'abstract' || t === 'native' || t === 'declare')) {
+  // A field whose type is a function: `run: (a: string) => void`.
+  if (context === 'code' || (lexer === 'ts' && before.includes(':')) || before.some((t) => t === 'abstract' || t === 'native' || t === 'declare')) {
     return undefined;
   }
   return context === 'class' || before.some((t) => ['default', 'static', 'private'].includes(t)) ? 'block' : undefined;
