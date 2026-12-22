@@ -151,6 +151,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.change.showDiff', title: 'Show Diff', icon: '$(diff)', hidden: true },
   { command: 'unintellij.change.copyOriginal', title: 'Copy Original Content', icon: '$(copy)', hidden: true },
   { command: 'unintellij.updateProject', title: 'Update Project…', icon: '$(repo-pull)' },
+  { command: 'unintellij.pull', title: 'Pull…' },
   { command: 'unintellij.vcsOperations', title: 'VCS Operations Popup…' },
   { command: 'unintellij.branches', title: 'Branches…' },
   { command: 'unintellij.newBranch', title: 'New Branch…' },

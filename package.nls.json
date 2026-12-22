@@ -123,6 +123,7 @@
   "command.unintellij.change.showDiff": "Show Diff",
   "command.unintellij.change.copyOriginal": "Copy Original Content",
   "command.unintellij.updateProject": "Update Project…",
+  "command.unintellij.pull": "Pull…",
   "command.unintellij.vcsOperations": "VCS Operations Popup…",
   "command.unintellij.branches": "Branches…",
   "command.unintellij.newBranch": "New Branch…",

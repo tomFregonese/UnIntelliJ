@@ -915,6 +915,11 @@
         "icon": "$(repo-pull)"
       },
       {
+        "command": "unintellij.pull",
+        "title": "%command.unintellij.pull%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.vcsOperations",
         "title": "%command.unintellij.vcsOperations%",
         "category": "%command.category%"

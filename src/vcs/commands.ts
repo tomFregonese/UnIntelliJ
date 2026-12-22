@@ -43,6 +43,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       vscode.commands.registerCommand('unintellij.commit', () => commitView.focus()),
       vscode.commands.registerCommand('unintellij.push', () => branches.push()),
       vscode.commands.registerCommand('unintellij.updateProject', () => branches.updateProject()),
+      vscode.commands.registerCommand('unintellij.pull', () => branches.pull()),
       vscode.commands.registerCommand('unintellij.vcsOperations', () => branches.vcsOperations()),
       vscode.commands.registerCommand('unintellij.branches', () => branches.showBranches()),
       vscode.commands.registerCommand('unintellij.newBranch', () => branches.newBranch()),

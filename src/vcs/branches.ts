@@ -5,6 +5,7 @@ import { getSetting } from '../config/settings';
 import { describeGitFailure, isPushBehind } from './gitErrorLogic';
 import { shortcutFor } from '../search/actions';
 import { BranchInfo, COMMIT_FORMAT, listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, REF_FORMAT, trackingLabel, validateBranchName } from './branchesLogic';
+import { askPull } from './pull';
 import { VcsService } from './vcsService';
 import { t } from '../i18n/i18n';
 
@@ -369,10 +370,32 @@ export class Branches implements vscode.Disposable {
   }
 
   /** Brings the remote commits into the current branch; false when it failed or stopped on conflicts. */
-  private async updateCurrent(branch: string, method: UpdateMethod): Promise<boolean> {
+  /** IntelliJ's Pull…: any remote branch, with the merge options. */
+  async pull(): Promise<void> {
+    if (!this.requireRepository()) {
+      return;
+    }
+    const current = this.vcs.repository!.state.HEAD?.name;
+    if (!current) {
+      void vscode.window.showWarningMessage(t('Cannot update a detached HEAD: check out a branch first.'));
+      return;
+    }
+    const choice = await askPull(this.vcs, current);
+    if (choice) {
+      const { remote, branch } = choice.source;
+      await this.updating(current, () => this.vcs.pull(remote, `${remote}/${branch}`, choice.method));
+    }
+  }
+
+  private updateCurrent(branch: string, method: UpdateMethod): Promise<boolean> {
+    return this.updating(branch, () => this.vcs.updateCurrentBranch(method));
+  }
+
+  /** Runs an update that answers whether the local changes were put back. */
+  private async updating(branch: string, run: () => Promise<boolean>): Promise<boolean> {
     let restored = true;
     const updated = await this.operation(t('Updating {0}', branch), async () => {
-      restored = await this.vcs.updateCurrentBranch(method);
+      restored = await run();
     });
     if (!restored) {
       void vscode.window.showWarningMessage(t('The branch is updated, but your local changes conflict with it. Git also kept them in the stash.'));
@@ -389,6 +412,7 @@ export class Branches implements vscode.Disposable {
       { label: withShortcut('$(git-commit) Commit…', 'unintellij.commit'), run: () => vscode.commands.executeCommand('unintellij.commit') },
       { label: withShortcut('$(repo-push) Push…', 'unintellij.push'), run: () => this.push() },
       { label: withShortcut('$(repo-pull) Update Project…', 'unintellij.updateProject'), run: () => this.updateProject() },
+      { label: t('$(repo-pull) Pull…'), run: () => this.pull() },
       { label: t('$(repo-fetch) Fetch'), run: () => vscode.commands.executeCommand('git.fetch') },
       { label: t('$(warning) Resolve Conflicts…'), run: () => vscode.commands.executeCommand('unintellij.git.resolveConflicts') },
       ...(this.vcs.operation

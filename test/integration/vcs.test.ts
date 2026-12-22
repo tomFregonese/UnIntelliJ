@@ -203,6 +203,39 @@ suite('Version control', function () {
       inOther('pull', '--quiet', '--ff-only');
     });
 
+    test('Pull… takes the chosen remote branch with the chosen option', async () => {
+      inOther('push', '--quiet', 'origin', 'HEAD:side');
+      await diverge('pull');
+      const window = vscode.window as unknown as Record<string, unknown>;
+      const { showQuickPick } = window;
+      const pull = async (method: string) => {
+        const lists: string[][] = [];
+        window.showQuickPick = (items: { label: string; method?: string }[]) => {
+          lists.push(items.map((i) => i.label));
+          return Promise.resolve(items.find((i) => i.method === method) ?? items[0]);
+        };
+        try {
+          await vscode.commands.executeCommand('unintellij.pull');
+        } finally {
+          Object.assign(window, { showQuickPick });
+        }
+        return lists;
+      };
+      git('fetch', '--quiet', 'origin');
+      writeFileSync(file('a.txt'), 'not committed\n');
+      const lists = await pull('squash');
+      assert.strictEqual(lists[0][0], '$(git-branch) origin/main', 'the tracked branch comes first');
+      assert.ok(lists[0].includes('$(git-branch) origin/side'));
+      assert.strictEqual(git('log', '-1', '--format=%s').trim(), 'Local pull', 'nothing is committed');
+      assert.strictEqual(git('diff', '--cached', '--name-only').trim(), 'pull-remote.txt');
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'not committed\n', 'local changes are kept');
+      git('reset', '--hard', '--quiet');
+      await pull('no-ff');
+      assert.strictEqual(git('rev-list', '--parents', '-1', 'HEAD').trim().split(' ').length, 3, 'a merge commit');
+      git('push', '--quiet', 'origin', 'main');
+      inOther('pull', '--quiet', '--ff-only');
+    });
+
     test('a rejected push offers to update, then pushes again', async () => {
       await diverge('push');
       const window = vscode.window as unknown as Record<string, unknown>;
