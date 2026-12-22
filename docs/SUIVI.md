@@ -60,7 +60,7 @@ Cocher et dater quand c'est réglé.
 
 ## Lot 8 — Git : Commit, changelists, branches, Push
 
-- [x] **Rendu non vérifié à l'écran** (testé : logique, dépôt Git réel temporaire, interface sous jsdom). — **vu à l'écran, captures du README (relu le 2026-12-22).**
+- [ ] **Rendu non vérifié à l'écran** (testé : logique, dépôt Git réel temporaire, interface sous jsdom).
 - [ ] **Pas de commit partiel de lignes** (IntelliJ permet de cocher des morceaux de fichier dans le diff) : on committe des fichiers entiers.
 - [ ] **La zone de staging est réécrite au commit** (comme IntelliJ qui l'ignore) : si tu utilises `git add -p` à côté, ce staging est remplacé par les fichiers cochés.
 - [ ] **Fichiers renommés** : à vérifier qu'un renommage se committe bien en un seul « rename » (on stage le nouveau chemin ; l'ancien doit suivre).
@@ -112,7 +112,7 @@ Cocher et dater quand c'est réglé.
 - [x] Proposition automatique des réglages IntelliJ + vérification JetBrains Mono + choix Light/Dark au premier lancement — §15.3
 - [x] Calibrer d'abord **Islands Light** (thème utilisé au travail) — §15
 - [x] Barre de navigation en bas à gauche (projet › dossiers › fichier › classe › méthode, clic = sélection dans la vue Project), widget d'inspection en haut à droite de l'éditeur (✓ vert / avertissement / erreur, icônes IntelliJ, clic = Problems), cadenas lecture seule, fil d'Ariane du haut coupé par le préréglage — §15.4. **Limite** : sans Islands+, les entrées natives à droite (langage, notifications…) ne peuvent pas être retirées par une extension ; Islands+ les masque.
-- [x] **Base de données PostgreSQL façon IntelliJ** : tool window Database, sources de données (mots de passe sécurisés, couleur par source), sélecteur source/schéma dans les fichiers `.sql`, `Ctrl+Entrée`, résultats en grille — §16 (PostgreSQL uniquement) — **fait, voir plus bas (relu le 2026-12-22).**
+- [ ] **Base de données PostgreSQL façon IntelliJ** : tool window Database, sources de données (mots de passe sécurisés, couleur par source), sélecteur source/schéma dans les fichiers `.sql`, `Ctrl+Entrée`, résultats en grille — §16 (PostgreSQL uniquement)
 - [x] **Triangles verts ▶ dans la gouttière** : scripts `package.json`, tests Java (méthode et classe, via Maven si « Test Runner for Java » est absent), `main` / `@SpringBootApplication`, tests TS/JS (Vitest, Jest ; Karma = fichier entier), ✓/✗ après exécution — §17. Restent : instructions SQL (avec §16), clic droit « lancer les tests du package », Debug des tests Java sans l'extension Microsoft, arbre de résultats détaillé (aujourd'hui code de sortie + sortie dans le terminal).
 - [x] ▶ **dans la gouttière à gauche de la ligne**, pas au-dessus (API Testing pour tous les cas) — §17.5
 - [x] Barre Git **pleine** (pas hachurée) dans la gouttière, réglée automatiquement — §18.1 (`configurationDefaults`)
