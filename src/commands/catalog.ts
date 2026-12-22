@@ -23,6 +23,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.gotoSymbol', title: 'Go to Symbol…' },
   { command: 'unintellij.recentFiles', title: 'Recent Files' },
   { command: 'unintellij.recentLocations', title: 'Recent Locations' },
+  { command: 'unintellij.recentChanges', title: 'Recent Changes' },
   { command: 'unintellij.fileStructure', title: 'File Structure' },
   { command: 'unintellij.invalidateCaches', title: 'Invalidate Caches…' },
   { command: 'unintellij.searchEverywhere.text', title: 'Search Everywhere: Text' },

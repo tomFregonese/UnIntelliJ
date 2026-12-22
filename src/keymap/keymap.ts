@@ -56,6 +56,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'GotoSymbol', name: 'Go to Symbol', category: 'Navigation', windows: 'ctrl+alt+shift+n', macos: 'cmd+alt+o', command: 'unintellij.gotoSymbol' },
   { id: 'RecentFiles', name: 'Recent Files', category: 'Navigation', windows: 'ctrl+e', macos: 'cmd+e', command: 'unintellij.recentFiles' },
   { id: 'RecentLocations', name: 'Recent Locations', category: 'Navigation', windows: 'ctrl+shift+e', macos: 'cmd+shift+e', command: 'unintellij.recentLocations' },
+  { id: 'RecentChanges', name: 'Recent Changes', category: 'Navigation', windows: 'alt+shift+c', macos: 'alt+shift+c', command: 'unintellij.recentChanges' },
   { id: 'FileStructurePopup', name: 'File Structure', category: 'Navigation', windows: 'ctrl+f12', macos: 'cmd+f12', command: 'unintellij.fileStructure' },
   { id: 'GotoLine', name: 'Go to Line:Column', category: 'Navigation', windows: 'ctrl+g', macos: 'cmd+l', command: 'workbench.action.gotoLine' },
   { id: 'GotoDeclaration', name: 'Go to Declaration or Usages', category: 'Navigation', windows: 'ctrl+b', macos: 'cmd+b', command: 'unintellij.gotoDeclarationOrUsages', when: EDITOR },
