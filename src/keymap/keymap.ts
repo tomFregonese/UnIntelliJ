@@ -63,6 +63,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'GotoTypeDeclaration', name: 'Go to Type Declaration', category: 'Navigation', windows: 'ctrl+shift+b', macos: 'cmd+shift+b', command: 'editor.action.goToTypeDefinition', when: EDITOR },
   { id: 'FindUsages', name: 'Find Usages', category: 'Navigation', windows: 'alt+f7', macos: 'alt+f7', command: 'references-view.findReferences', when: EDITOR },
   { id: 'ShowUsages', name: 'Show Usages', category: 'Navigation', windows: 'ctrl+alt+f7', macos: 'cmd+alt+f7', command: 'unintellij.showUsages', when: EDITOR },
+  { id: 'FindUsagesInFile', name: 'Find Usages in File', category: 'Navigation', windows: 'ctrl+f7', macos: 'cmd+f7', command: 'unintellij.findUsagesInFile', when: EDITOR },
   { id: 'HighlightUsagesInFile', name: 'Highlight Usages in File', category: 'Navigation', windows: 'ctrl+shift+f7', macos: 'cmd+shift+f7', command: 'editor.action.wordHighlight.trigger', when: EDITOR },
   { id: 'QuickImplementations', name: 'Quick Definition', category: 'Navigation', windows: 'ctrl+shift+i', macos: 'alt+space', command: 'editor.action.peekDefinition', when: EDITOR },
   { id: 'QuickJavaDoc', name: 'Quick Documentation', category: 'Navigation', windows: 'ctrl+q', macos: 'f1', command: 'editor.action.showHover', when: EDITOR },

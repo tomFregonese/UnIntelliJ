@@ -29,6 +29,7 @@
   "command.unintellij.toggleReadOnly": "Basculer la lecture seule",
   "command.unintellij.gotoDeclarationOrUsages": "Aller à la déclaration ou aux utilisations",
   "command.unintellij.showUsages": "Afficher les utilisations",
+  "command.unintellij.findUsagesInFile": "Rechercher les utilisations dans le fichier",
   "command.unintellij.extensionPacks": "Packs d'extensions…",
   "command.unintellij.installExtensionPack": "Installer un pack d'extensions",
   "command.unintellij.maven.reload": "Recharger tous les projets Maven",

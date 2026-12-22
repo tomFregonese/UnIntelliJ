@@ -410,6 +410,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.findUsagesInFile",
+        "title": "%command.unintellij.findUsagesInFile%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.extensionPacks",
         "title": "%command.unintellij.extensionPacks%",
         "category": "%command.category%"
@@ -1633,6 +1638,11 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ShowUsages && (editorTextFocus)"
       },
       {
+        "key": "ctrl+f7",
+        "command": "unintellij.findUsagesInFile",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.FindUsagesInFile && (editorTextFocus)"
+      },
+      {
         "key": "ctrl+shift+f7",
         "command": "editor.action.wordHighlight.trigger",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.HighlightUsagesInFile && (editorTextFocus)"
@@ -2312,6 +2322,11 @@
         "key": "cmd+alt+f7",
         "command": "unintellij.showUsages",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ShowUsages && (editorTextFocus)"
+      },
+      {
+        "key": "cmd+f7",
+        "command": "unintellij.findUsagesInFile",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.FindUsagesInFile && (editorTextFocus)"
       },
       {
         "key": "cmd+shift+f7",
