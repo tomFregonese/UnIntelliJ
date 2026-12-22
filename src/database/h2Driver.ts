@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, open, rename, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { JdbcBridge } from './jdbcBridge';
-import { compareVersions, H2_DOWNLOAD_VERSION, h2JarVersion } from './h2DriverLogic';
+import { h2FilePath } from './h2DetectLogic';
+import { compareVersions, downloadVersion, h2FileFormat, h2JarVersion, opensFormat } from './h2DriverLogic';
 
 const DRIVERS_DIR = path.join(process.env.UNINTELLIJ_DATA_DIR ?? path.join(os.homedir(), '.unintellij'), 'drivers');
 
@@ -84,18 +85,40 @@ export function findJava(): string {
   return exe;
 }
 
-/** Downloads the H2 driver from Maven Central after asking, checking its SHA-1. */
-async function downloadH2(): Promise<string | undefined> {
+/** The format of the database file a URL opens; undefined for a server, a new, encrypted or locked file. */
+export async function databaseFormat(url: string): Promise<number | undefined> {
+  const database = h2FilePath(url, process.cwd(), os.homedir());
+  if (!database) {
+    return undefined;
+  }
+  try {
+    const file = await open(`${database}.mv.db`);
+    try {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(4096), 0, 4096, 0);
+      return h2FileFormat(buffer.toString('latin1', 0, bytesRead));
+    } finally {
+      await file.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+/** Downloads the H2 driver for a file format from Maven Central after asking, checking its SHA-1. */
+async function downloadH2(format: number | undefined): Promise<string | undefined> {
+  const version = downloadVersion(format);
   const download = t('Download');
   const answer = await vscode.window.showInformationMessage(
-    t('The H2 driver is not on this computer (it is looked for in Maven and Gradle caches). Download H2 {0} from Maven Central?', H2_DOWNLOAD_VERSION),
+    format !== undefined && installedH2Jars().length > 0
+      ? t('This database file was written by another version of H2 than the drivers on this computer. Download H2 {0} from Maven Central?', version)
+      : t('The H2 driver is not on this computer (it is looked for in Maven and Gradle caches). Download H2 {0} from Maven Central?', version),
     { modal: true },
     download,
   );
   if (answer !== download) {
     return undefined;
   }
-  const base = `https://repo1.maven.org/maven2/com/h2database/h2/${H2_DOWNLOAD_VERSION}/h2-${H2_DOWNLOAD_VERSION}.jar`;
+  const base = `https://repo1.maven.org/maven2/com/h2database/h2/${version}/h2-${version}.jar`;
   return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Downloading the H2 driver…') }, async () => {
     const [jar, sha1] = await Promise.all([fetch(base), fetch(`${base}.sha1`)]);
     if (!jar.ok || !sha1.ok) {
@@ -107,38 +130,48 @@ async function downloadH2(): Promise<string | undefined> {
       throw new Error(t('The downloaded driver is damaged (checksum mismatch).'));
     }
     await mkdir(DRIVERS_DIR, { recursive: true });
-    const file = path.join(DRIVERS_DIR, `h2-${H2_DOWNLOAD_VERSION}.jar`);
+    const file = path.join(DRIVERS_DIR, `h2-${version}.jar`);
     await writeFile(`${file}.tmp`, bytes);
     await rename(`${file}.tmp`, file);
     return file;
   });
 }
 
-/** The Java processes running the H2 driver: one, started on first use. */
+/** The Java processes running the H2 drivers: one per driver version, started on first use. */
 export class H2Drivers implements vscode.Disposable {
-  private bridge: Promise<JdbcBridge> | undefined;
+  private readonly bridges = new Map<string, JdbcBridge>();
+  /** Downloads under way, by version: several queries of a source ask only once. */
+  private readonly downloads = new Map<string, Promise<string | undefined>>();
 
   constructor(private readonly extensionUri: vscode.Uri) {}
 
-  get(): Promise<JdbcBridge> {
-    if (!this.bridge) {
-      this.bridge = (async () => {
-        const jar = installedH2Jars()[0] ?? (await downloadH2());
-        if (!jar) {
-          throw new Error(t('No H2 driver: connecting needs h2-*.jar (Maven or Gradle cache, or downloaded).'));
-        }
-        const bridge = new JdbcBridge(findJava(), vscode.Uri.joinPath(this.extensionUri, 'dist', 'jdbc').fsPath, jar);
-        bridge.onExit(() => {
-          this.bridge = undefined;
-        });
-        return bridge;
-      })();
-      this.bridge.catch(() => (this.bridge = undefined));
+  /** The driver for the files of `format` (see databaseFormat), the newest one by default. */
+  async get(format?: number): Promise<JdbcBridge> {
+    const jar = installedH2Jars().find((j) => opensFormat(h2JarVersion(j), format)) ?? (await this.download(format));
+    if (!jar) {
+      throw new Error(t('No H2 driver: connecting needs h2-{0}.jar (Maven or Gradle cache, or downloaded).', downloadVersion(format)));
     }
-    return this.bridge;
+    let bridge = this.bridges.get(jar);
+    if (!bridge) {
+      const created = new JdbcBridge(findJava(), vscode.Uri.joinPath(this.extensionUri, 'dist', 'jdbc').fsPath, jar);
+      created.onExit(() => this.bridges.delete(jar));
+      this.bridges.set(jar, created);
+      bridge = created;
+    }
+    return bridge;
+  }
+
+  private download(format: number | undefined): Promise<string | undefined> {
+    const version = downloadVersion(format);
+    let download = this.downloads.get(version);
+    if (!download) {
+      download = downloadH2(format).finally(() => this.downloads.delete(version));
+      this.downloads.set(version, download);
+    }
+    return download;
   }
 
   dispose(): void {
-    void this.bridge?.then((b) => b.dispose(), () => undefined);
+    this.bridges.forEach((bridge) => bridge.dispose());
   }
 }

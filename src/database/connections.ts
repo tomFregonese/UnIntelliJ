@@ -6,8 +6,8 @@ import { openClient } from './pgClient';
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { DataSource, normalizeSource, sessionKey } from './dataSourceLogic';
-import { dialectOf } from './dialect';
-import { H2Drivers } from './h2Driver';
+import { dialectOf, h2QueryFor } from './dialect';
+import { databaseFormat, H2Drivers } from './h2Driver';
 import { connectionUrl } from './h2DetectLogic';
 import { JdbcSession } from './jdbcBridge';
 import { jdbcParameters } from './sqlLogic';
@@ -158,16 +158,18 @@ function javaError(error: unknown): unknown {
 }
 
 async function openH2(drivers: H2Drivers, source: DataSource, password: string | undefined, events: SessionEvents): Promise<{ session: Session; version: string }> {
-  const bridge = await drivers.get();
+  const bridge = await drivers.get(await databaseFormat(source.url ?? ''));
   const opened = await JdbcSession.open(bridge, connectionUrl(source.url ?? ''), source.user, password).catch((error: unknown) => {
     throw javaError(error);
   });
+  // The version of the server when there is one, not the driver's.
+  const server = String((await opened.session.query('SELECT H2VERSION()', [], false)).rows[0][0]);
   const stop = bridge.onExit(() => events.ended());
   return {
     version: opened.version,
     session: {
       query: (sql, values, rawText) => {
-        const converted = jdbcParameters(sql, values ?? []);
+        const converted = jdbcParameters(h2QueryFor(server, sql), values ?? []);
         return opened.session.query(converted.sql, converted.values, rawText);
       },
       cancel: () => opened.session.cancel(),
