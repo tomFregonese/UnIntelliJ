@@ -390,6 +390,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.newScratchFile",
+        "title": "%command.unintellij.newScratchFile%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.scratchFiles",
+        "title": "%command.unintellij.scratchFiles%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.pdf.actualSize",
         "title": "%command.unintellij.pdf.actualSize%",
         "category": "%command.category%"
@@ -2520,7 +2530,7 @@
       },
       {
         "key": "ctrl+alt+shift+insert",
-        "command": "workbench.action.files.newUntitledFile",
+        "command": "unintellij.newScratchFile",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.NewScratchFile"
       },
       {
@@ -3458,7 +3468,7 @@
       },
       {
         "key": "cmd+shift+n",
-        "command": "workbench.action.files.newUntitledFile",
+        "command": "unintellij.newScratchFile",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.NewScratchFile"
       },
       {

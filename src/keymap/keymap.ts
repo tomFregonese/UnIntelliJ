@@ -265,7 +265,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'EditSourceInNewWindow', name: 'Open Tab in New Window', category: 'Tabs and Windows', windows: 'shift+f4', macos: 'shift+f4', command: 'workbench.action.moveEditorToNewWindow', when: 'editorFocus' },
   { id: 'Switcher', name: 'Switcher', category: 'Tabs and Windows', windows: 'ctrl+tab', macos: 'ctrl+tab', command: 'workbench.action.quickOpenPreviousRecentlyUsedEditor' },
   { id: 'SaveAll', name: 'Save All', category: 'Tabs and Windows', windows: 'ctrl+s', macos: 'cmd+s', command: 'workbench.action.files.saveAll' },
-  { id: 'NewScratchFile', name: 'New Scratch File…', category: 'Tabs and Windows', windows: 'ctrl+alt+shift+insert', macos: 'cmd+shift+n', command: 'workbench.action.files.newUntitledFile' },
+  { id: 'NewScratchFile', name: 'New Scratch File…', category: 'Tabs and Windows', windows: 'ctrl+alt+shift+insert', macos: 'cmd+shift+n', command: 'unintellij.newScratchFile' },
 ];
 
 export type KeymapOs = 'windows' | 'macos';
