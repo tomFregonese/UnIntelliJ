@@ -43,6 +43,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.inspection.error', title: 'Errors in This File', icon: { light: 'media/inspections/error-light.svg', dark: 'media/inspections/error-dark.svg' }, hidden: true },
   // PDF viewer
   { command: 'unintellij.pdf.zoomIn', title: 'PDF: Zoom In', hidden: true },
+  { command: 'unintellij.expandWord', title: 'Cyclic Expand Word' },
+  { command: 'unintellij.expandWordBackward', title: 'Cyclic Expand Word (Backward)' },
   { command: 'unintellij.pdf.zoomOut', title: 'PDF: Zoom Out', hidden: true },
   { command: 'unintellij.pdf.actualSize', title: 'PDF: Actual Size', hidden: true },
   { command: 'unintellij.pdf.fitWidth', title: 'PDF: Fit Width', hidden: true },

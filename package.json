@@ -375,6 +375,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.expandWord",
+        "title": "%command.unintellij.expandWord%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.expandWordBackward",
+        "title": "%command.unintellij.expandWordBackward%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.pdf.zoomOut",
         "title": "%command.unintellij.pdf.zoomOut%",
         "category": "%command.category%"
@@ -1733,6 +1743,16 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.SmartTypeCompletion && (editorTextFocus && !editorReadonly)"
       },
       {
+        "key": "alt+/",
+        "command": "unintellij.expandWord",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.HippieCompletion && (editorTextFocus && !editorReadonly)"
+      },
+      {
+        "key": "alt+shift+/",
+        "command": "unintellij.expandWordBackward",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.HippieBackwardCompletion && (editorTextFocus && !editorReadonly)"
+      },
+      {
         "key": "alt+insert",
         "command": "editor.action.sourceAction",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Generate && (editorTextFocus && !editorReadonly)"
@@ -2412,6 +2432,16 @@
         "key": "ctrl+shift+space",
         "command": "editor.action.triggerSuggest",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.SmartTypeCompletion && (editorTextFocus && !editorReadonly)"
+      },
+      {
+        "key": "alt+/",
+        "command": "unintellij.expandWord",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.HippieCompletion && (editorTextFocus && !editorReadonly)"
+      },
+      {
+        "key": "alt+shift+/",
+        "command": "unintellij.expandWordBackward",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.HippieBackwardCompletion && (editorTextFocus && !editorReadonly)"
       },
       {
         "key": "cmd+n",

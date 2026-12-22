@@ -49,6 +49,8 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Show Context Actions | `Alt+Enter` | `⌥↩` | `ShowIntentionActions` |
 | Basic Completion | `Ctrl+Space` | `⌃Space` | `CodeCompletion` |
 | Type-Matching Completion | `Ctrl+Shift+Space` | `⌃⇧Space` | `SmartTypeCompletion` |
+| Cyclic Expand Word | `Alt+/` | `⌥/` | `HippieCompletion` |
+| Cyclic Expand Word (Backward) | `Alt+Shift+/` | `⌥⇧/` | `HippieBackwardCompletion` |
 | Generate… | `Alt+Insert` | `⌘N` | `Generate` |
 | New… (Project View) | `Alt+Insert` | `⌘N` | `NewElement` |
 | Cut (Project View) | `Ctrl+X` | `⌘X` | `$Cut` |

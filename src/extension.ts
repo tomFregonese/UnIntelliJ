@@ -13,6 +13,7 @@ import { StatusDetails } from './editor/statusDetails';
 import { detectIntegrations, formatIntegrations, IntegrationStatus } from './integrations';
 import { syncDisabledActions } from './keymap/disabledActions';
 import { UserKeybindings } from './keymap/userKeybindings';
+import { registerExpandWord } from './editor/expandWord';
 import { offerIntelliJDialogs } from './appearance/dialogStyle';
 import { IslandsPlus } from './islandsPlus/islandsPlus';
 import { ProjectWidget } from './project/projectWidget';
@@ -134,6 +135,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   const maven = new MavenView(context.workspaceState);
   context.subscriptions.push(
     javaServer,
+    registerExpandWord(),
     ...navigation.disposables,
     ...registerEditorCommands(),
     ...registerTodoHighlight(),

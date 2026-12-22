@@ -87,6 +87,8 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'ShowIntentionActions', name: 'Show Context Actions', category: 'Editing', windows: 'alt+enter', macos: 'alt+enter', command: 'editor.action.quickFix', when: `${EDITOR_WRITABLE} && !findWidgetVisible` },
   { id: 'CodeCompletion', name: 'Basic Completion', category: 'Editing', windows: 'ctrl+space', macos: 'ctrl+space', command: 'editor.action.triggerSuggest', when: EDITOR_WRITABLE },
   { id: 'SmartTypeCompletion', name: 'Type-Matching Completion', category: 'Editing', windows: 'ctrl+shift+space', macos: 'ctrl+shift+space', command: 'editor.action.triggerSuggest', when: EDITOR_WRITABLE },
+  { id: 'HippieCompletion', name: 'Cyclic Expand Word', category: 'Editing', windows: 'alt+/', macos: 'alt+/', command: 'unintellij.expandWord', when: EDITOR_WRITABLE },
+  { id: 'HippieBackwardCompletion', name: 'Cyclic Expand Word (Backward)', category: 'Editing', windows: 'alt+shift+/', macos: 'alt+shift+/', command: 'unintellij.expandWordBackward', when: EDITOR_WRITABLE },
   { id: 'Generate', name: 'Generate…', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'editor.action.sourceAction', when: EDITOR_WRITABLE },
   { id: 'Console.Jdbc.Execute', name: 'Execute (SQL)', category: 'Database', windows: 'ctrl+enter', macos: 'cmd+enter', command: 'unintellij.database.execute', when: "editorTextFocus && editorLangId == 'sql'" },
   { id: 'NewElement', name: 'New… (Project View)', category: 'Editing', windows: 'alt+insert', macos: 'cmd+n', command: 'unintellij.project.newFile', when: "unintellij.project.focused && !inputFocus" },
