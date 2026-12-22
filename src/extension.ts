@@ -10,6 +10,7 @@ import { PdfEditorProvider } from './pdf/pdfEditor';
 import { registerEditorCommands } from './editor/commands';
 import { registerTodoHighlight } from './editor/todoHighlight';
 import { StatusDetails } from './editor/statusDetails';
+import { saveAsLiveTemplate } from './editor/saveTemplate';
 import { detectIntegrations, formatIntegrations, IntegrationStatus } from './integrations';
 import { syncDisabledActions } from './keymap/disabledActions';
 import { UserKeybindings } from './keymap/userKeybindings';
@@ -147,6 +148,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     new StatusDetails(),
     ...registerDatabase(context),
     new PdfEditorProvider(context.extensionUri),
+    vscode.commands.registerCommand('unintellij.saveAsLiveTemplate', () => saveAsLiveTemplate(context)),
     project,
     new ProjectWidget(),
     maven,

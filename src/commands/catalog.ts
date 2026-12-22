@@ -46,6 +46,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.pdf.zoomOut', title: 'PDF: Zoom Out', hidden: true },
   { command: 'unintellij.pdf.actualSize', title: 'PDF: Actual Size', hidden: true },
   { command: 'unintellij.pdf.fitWidth', title: 'PDF: Fit Width', hidden: true },
+  { command: 'unintellij.saveAsLiveTemplate', title: 'Save as Live Template…' },
   { command: 'unintellij.pdf.find', title: 'PDF: Find', hidden: true },
   { command: 'unintellij.toggleReadOnly', title: 'Toggle Read-Only Attribute' },
   // Database
