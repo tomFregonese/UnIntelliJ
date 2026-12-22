@@ -140,6 +140,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.git.checkoutRevision', title: 'Checkout Revision', hidden: true },
   { command: 'unintellij.git.newBranchHere', title: 'New Branch…', hidden: true },
   { command: 'unintellij.git.newTag', title: 'New Tag…', hidden: true },
+  { command: 'unintellij.git.pushUpTo', title: 'Push All up to Here…', hidden: true },
   { command: 'unintellij.git.cherryPick', title: 'Cherry-Pick', hidden: true },
   { command: 'unintellij.git.revertCommit', title: 'Revert Commit', hidden: true },
   { command: 'unintellij.git.dropCommit', title: 'Drop Commit', hidden: true },

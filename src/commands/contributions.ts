@@ -99,6 +99,7 @@ export const MENUS = {
       ],
       CHANGELISTS_ON,
     ),
+    ...logMenu([['unintellij.git.pushUpTo', '5_push@1']]),
   ],
   // Change popup (quick diff peek): IntelliJ's Show Diff and Copy next to VS Code's own actions.
   'scm/change/title': [

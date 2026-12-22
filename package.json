@@ -860,6 +860,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.pushUpTo",
+        "title": "%command.unintellij.git.pushUpTo%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.cherryPick",
         "title": "%command.unintellij.git.cherryPick%",
         "category": "%command.category%"
@@ -1133,6 +1138,10 @@
           "when": "false"
         },
         {
+          "command": "unintellij.git.pushUpTo",
+          "when": "false"
+        },
+        {
           "command": "unintellij.git.cherryPick",
           "when": "false"
         },
@@ -1367,6 +1376,11 @@
           "command": "unintellij.commit.deleteChangelist",
           "group": "1_changelist@4",
           "when": "webviewId == 'unintellij.commit' && webviewSection == 'changelist' && config.unintellij.vcs.changelists.enabled"
+        },
+        {
+          "command": "unintellij.git.pushUpTo",
+          "group": "5_push@1",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
         }
       ],
       "scm/change/title": [

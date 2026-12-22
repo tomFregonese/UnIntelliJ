@@ -113,6 +113,7 @@
   "command.unintellij.git.checkoutRevision": "Extraire la révision",
   "command.unintellij.git.newBranchHere": "Nouvelle branche…",
   "command.unintellij.git.newTag": "Nouveau tag…",
+  "command.unintellij.git.pushUpTo": "Pousser jusqu'à ce commit…",
   "command.unintellij.git.cherryPick": "Cherry-pick",
   "command.unintellij.git.revertCommit": "Annuler le commit (revert)",
   "command.unintellij.git.dropCommit": "Supprimer le commit",

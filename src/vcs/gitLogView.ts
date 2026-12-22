@@ -44,8 +44,9 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(GIT_LOG_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
       vcs.onDidChange(() => {
-        // Reload when HEAD moves (commit, checkout, pull), not on every file change.
-        const head = vcs.repository?.state.HEAD?.commit;
+        // Reload when HEAD moves (commit, checkout, pull) or its remote branch does (push, fetch), not on every file change.
+        const { commit, ahead, behind } = vcs.repository?.state.HEAD ?? {};
+        const head = commit && `${commit} ${ahead} ${behind}`;
         if (head !== this.lastHead) {
           this.lastHead = head;
           this.scheduleRefresh();
