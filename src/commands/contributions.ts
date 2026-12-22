@@ -18,6 +18,7 @@ export const VIEW_CONTAINERS = {
     // IntelliJ's Git tool window (log), at the bottom: the log needs the width.
     { id: 'unintellij-git', title: 'Git', icon: 'media/git.svg' },
     { id: 'unintellij-services', title: 'Services', icon: 'media/database.svg' },
+    { id: 'unintellij-stack-trace', title: 'Stack Trace', icon: '$(list-tree)' },
   ],
 };
 
@@ -26,6 +27,8 @@ export const VIEWS = {
   'unintellij-database': [{ type: 'webview', id: 'unintellij.database', name: 'Database' }],
   'unintellij-maven': [{ id: 'unintellij.maven', name: 'Maven', when: 'unintellij.mavenProjects' }],
   'unintellij-services': [{ type: 'webview', id: 'unintellij.dbResults', name: 'Database' }],
+  // Shown once a trace has been analyzed.
+  'unintellij-stack-trace': [{ id: 'unintellij.stackTrace', name: 'Stack Trace', when: 'unintellij.stackTrace' }],
   'unintellij-git': [{ type: 'webview', id: 'unintellij.gitLog', name: 'Log' }],
   // In VS Code's Source Control container, whose native views UnIntelliJ hides (see scmViews.ts).
   // Expanded by default: contributed views are otherwise added collapsed at the bottom.
@@ -127,6 +130,7 @@ export const MENUS = {
     { command: 'unintellij.database.newConsole', when: 'view == unintellij.database', group: 'navigation@4' },
     { command: 'unintellij.database.disconnect', when: 'view == unintellij.database', group: 'navigation@5' },
     { command: 'unintellij.database.newFolder', when: 'view == unintellij.database', group: '1_folders@1' },
+    { command: 'unintellij.analyzeStackTrace', when: 'view == unintellij.stackTrace', group: 'navigation@1' },
     { command: 'unintellij.project.selectMode', when: 'view == unintellij.project', group: 'navigation@0' },
     { command: 'unintellij.project.selectOpenedFile', when: 'view == unintellij.project', group: 'navigation@1' },
     { command: 'unintellij.project.showHiddenFiles', when: 'view == unintellij.project && !unintellij.project.showHidden', group: 'navigation@2' },

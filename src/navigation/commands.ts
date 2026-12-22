@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { ProjectIndex } from '../indexing/projectIndex';
+import { StackTraceView } from './stackTrace';
 import { ChosenResults } from '../search/chosen';
 import { FileIndex } from '../search/fileIndex';
 import { NavigationHistory } from '../search/history';
@@ -36,6 +37,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
     disposables: [
       projectIndex,
       fileIndex,
+      new StackTraceView(fileIndex),
       history,
       chosen,
       searchEverywhere,
