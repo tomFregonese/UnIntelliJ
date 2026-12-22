@@ -354,7 +354,7 @@ export class Branches implements vscode.Disposable {
       separator(''),
       file && { label: t('$(discard) Rollback File…'), run: () => vscode.commands.executeCommand('unintellij.commit.rollback', { webviewSection: 'file', paths: [file.fsPath], preventDefaultContextMenuItems: true }) },
       file && { label: t('$(history) Show History'), run: () => vscode.commands.executeCommand('unintellij.git.showFileHistory', file) },
-      file && { label: t('$(account) Annotate with Git Blame'), run: () => this.toggleBlame() },
+      file && { label: t('$(account) Annotate with Git Blame'), run: () => vscode.commands.executeCommand('unintellij.annotate') },
       separator(''),
       { label: withShortcut('$(git-branch) Branches…', 'unintellij.branches'), run: () => this.showBranches() },
       { label: t('$(add) New Branch…'), run: () => this.newBranch(this.current()) },
@@ -363,11 +363,6 @@ export class Branches implements vscode.Disposable {
     ].filter((i): i is Action => Boolean(i));
     const picked = await vscode.window.showQuickPick(items, { title: t('VCS Operations') });
     await picked?.run?.();
-  }
-
-  private async toggleBlame(): Promise<void> {
-    const config = vscode.workspace.getConfiguration('git');
-    await config.update('blame.editorDecoration.enabled', !config.get<boolean>('blame.editorDecoration.enabled'), vscode.ConfigurationTarget.Global);
   }
 
   dispose(): void {

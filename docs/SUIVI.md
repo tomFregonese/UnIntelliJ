@@ -77,7 +77,7 @@ Cocher et dater quand c'est réglé.
 - [x] **Undo Commit, Edit Commit Message (F2), Squash Commits** dans le menu du log, avec sélection de plusieurs commits (Ctrl+clic, Maj+clic, Maj+flèches) — fait le 2026-12-21.
 - [x] **Rebase interactif** (menu d'un commit du Git log) : liste à réordonner, Pick / Reword / Squash / Fixup / Drop, les `fixup!` rangés d'office ; **Fixup…** et **Squash Into…** préparent le message du commit. Pas d'action « edit » (s'arrêter sur un commit) — fait le 2026-12-22.
 - [x] **Compare Versions** dans le menu du log avec deux commits sélectionnés : les fichiers qui diffèrent, et leur diff au clic — fait le 2026-12-22.
-- [ ] **Annotate (blame)** = décoration native de VS Code activée depuis VCS Operations (pas la colonne de gouttière d'IntelliJ).
+- [x] **Annotate (blame)** : colonne date + auteur à gauche du code, plus bleue quand c'est plus récent, au lieu de la décoration native de VS Code ; clic droit sur les numéros de ligne ou VCS Operations — fait le 2026-12-22. VS Code ne permet pas de cliquer sur la colonne : le survol donne le commit et un lien vers le Git log.
 
 ## Lot 10 — Islands+
 

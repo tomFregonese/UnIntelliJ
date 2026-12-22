@@ -5,7 +5,7 @@ import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { CommitContext, CommitDetails, CommitRow, classifyRef, Comparison, DEFAULT_FILTERS, FileIcons, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
 import { validateBranchName } from './branchesLogic';
-import { ChangedFile, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
+import { ChangedFile, hashArgs, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
 import { VcsService } from './vcsService';
 import { RebaseEntry, rebaseEntries, squashMessage, subjectOf } from './historyRewriteLogic';
 import { fileIconPath } from '../search/fileIcons';
@@ -55,6 +55,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
         }
       }),
       vscode.commands.registerCommand('unintellij.git.showFileHistory', (uri?: vscode.Uri) => this.showFileHistory(uri)),
+      vscode.commands.registerCommand('unintellij.git.showCommit', (hash: string) => this.showCommit(hash)),
       vscode.commands.registerCommand('unintellij.git.showLog', () => this.show({ ...DEFAULT_FILTERS })),
       vscode.commands.registerCommand('unintellij.git.copyRevision', (ctx: CommitContext) => vscode.env.clipboard.writeText(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.checkoutRevision', (ctx: CommitContext) => this.run(`Checking out ${short(ctx.hash)}`, ['checkout', ctx.hash])),
@@ -94,6 +95,11 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     await this.refresh();
   }
 
+  /** The log on one commit, with its details. */
+  private async showCommit(hash: string): Promise<void> {
+    await this.show({ ...DEFAULT_FILTERS, branch: 'all', text: hash.slice(0, 12) });
+  }
+
   private async showFileHistory(uri?: vscode.Uri): Promise<void> {
     const target = uri ?? vscode.window.activeTextEditor?.document.uri;
     const root = this.vcs.repository?.rootUri.fsPath;
@@ -120,7 +126,10 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     let commits: LogCommit[];
     try {
-      commits = parseLog(await this.vcs.git(logArgs(filters, limit + 1), false));
+      const byHash = hashArgs(filters);
+      // No commit of that hash: maybe a word of a message.
+      const found = byHash && (await this.vcs.git(byHash, false).catch(() => undefined));
+      commits = parseLog(found ?? (await this.vcs.git(logArgs(filters, limit + 1), false)));
     } catch (error) {
       // An empty repository has no HEAD yet.
       this.log.warn(`Git log: ${String(error)}`);

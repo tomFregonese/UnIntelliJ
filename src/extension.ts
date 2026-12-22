@@ -32,7 +32,7 @@ import { reopenSideView } from './appearance/sideView';
 import { RunWidget } from './run/runWidget';
 import { registerLaunchFileActions } from './run/launchFile';
 import { GutterRunner } from './testing/gutterRunner';
-import { registerVcsCommands } from './vcs/commands';
+import { registerVcsCommands, type Vcs } from './vcs/commands';
 import { isRegistered } from './vcs/uninstallLogic';
 import type { CommitViewState } from './vcs/commitProtocol';
 import type { GitLogView } from './vcs/gitLogView';
@@ -50,6 +50,8 @@ export interface UnIntelliJApi {
   project: ProjectView;
   /** User keybindings written for reassigned shortcuts (used by tests). */
   keymap: { file: string; sync(): Promise<void> };
+  /** Git blame beside the code (used by tests). */
+  annotate: Vcs['annotate'];
   /** Settings window operations (used by tests). */
   settings: {
     applyChanges(changes: Record<string, unknown>): Promise<void>;
@@ -182,6 +184,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
     project,
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
+    annotate: vcs.annotate,
     settings: {
       applyChanges,
       revertPreset: () => revertPreset(context.globalState),

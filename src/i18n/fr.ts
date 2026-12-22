@@ -5,6 +5,11 @@
 export const FR: Record<string, string> = {
   " Amend": " Modifier le dernier commit",
   " Launch Configurations (launch.json)": " Configurations de lancement (launch.json)",
+  "Annotate with Git Blame": "Annoter avec Git Blame",
+  "Close Annotations": "Fermer les annotations",
+  "Annotating {0}": "Annotation de {0}",
+  "Only files of the project can be annotated.": "Seuls les fichiers du projet peuvent être annotés.",
+  "Show Commit in Git Log": "Afficher le commit dans le Git log",
   "$(account) Annotate with Git Blame": "$(account) Annoter avec Git Blame",
   "$(add) New Branch…": "$(add) Nouvelle branche…",
   "$(add) New Changelist…": "$(add) Nouvelle changelist…",

@@ -147,6 +147,12 @@ export function parseNameStatus(output: string): ChangedFile[] {
 }
 
 /** Arguments of `git log` for the given filters . */
+/** What finds the commit when the text searched is a hash or its beginning, `undefined` for any other text. */
+export function hashArgs(filters: LogFilters): string[] | undefined {
+  const text = filters.text.trim();
+  return /^[0-9a-f]{7,64}$/i.test(text) ? ['log', `--format=${LOG_FORMAT}`, '--no-walk', text, '--'] : undefined;
+}
+
 export function logArgs(filters: LogFilters, limit: number): string[] {
   const args = ['log', `--format=${LOG_FORMAT}`, '--date-order', `-n${limit}`];
   if (filters.branch === 'all') {

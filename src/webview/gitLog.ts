@@ -633,6 +633,10 @@ function renderLog(): void {
 
 window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
   const data = event.data;
+  if (data.type === 'log' && data.commits.length === 1 && data.commits[0].hash !== selected) {
+    // Searched by its hash, or the only match: its details are what is wanted.
+    select(data.commits[0].hash);
+  }
   if (data.type === 'log') {
     unavailable = undefined;
     ({ commits, graph, branches, remoteBranches, current, authors, filters, hasMore } = data);
