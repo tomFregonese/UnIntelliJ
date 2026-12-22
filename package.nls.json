@@ -34,6 +34,7 @@
   "command.unintellij.extensionPacks": "Extension Packs…",
   "command.unintellij.installExtensionPack": "Install Extension Pack",
   "command.unintellij.maven.reload": "Reload All Maven Projects",
+  "command.unintellij.maven.loadChanges": "Load Maven Changes",
   "command.unintellij.maven.executeGoal": "Execute Maven Goal…",
   "command.unintellij.maven.run": "Run Maven Build",
   "command.unintellij.maven.openPom": "Open pom.xml",

@@ -5,6 +5,7 @@ import { mavenConfiguration } from '../run/configurations';
 import { MAVEN_RUNS_KEY, MavenRunData, rememberMavenRun } from '../run/runConfigLogic';
 import { findWrapper, wrapperCommand } from './wrapper';
 import { dependencyLabel, KNOWN_GOALS, LIFECYCLE, mavenArgs, Plugin, Pom, Profile, parsePom, projectLabel, splitCommandLine } from './pomLogic';
+import { PomChanges, readText } from './pomChanges';
 import { rememberSideView } from '../appearance/sideView';
 
 export interface MavenProject {
@@ -45,6 +46,7 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
   private readonly disposables: vscode.Disposable[] = [];
   private projects: MavenProject[] | undefined;
   private loading: Promise<MavenProject[]> | undefined;
+  private readonly pomChanges = new PomChanges();
   private lastClick: { key: string; time: number } | undefined;
 
   constructor(private readonly state: vscode.Memento) {
@@ -55,12 +57,20 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
       rememberSideView(state, 'unintellij.maven', this.view),
       this.changed,
       watcher,
-      watcher.onDidChange(() => this.reload()),
+      this.pomChanges,
+      watcher.onDidChange((uri) => {
+        this.reload();
+        void this.pomChanges.onFileChanged(uri);
+      }),
       watcher.onDidCreate(() => this.reload()),
-      watcher.onDidDelete(() => this.reload()),
+      watcher.onDidDelete((uri) => {
+        this.reload();
+        void this.pomChanges.onFileChanged(uri);
+      }),
       vscode.workspace.onDidChangeWorkspaceFolders(() => this.reload()),
       this.view.onDidChangeCheckboxState((e) => void this.onProfilesChecked(e)),
-      vscode.commands.registerCommand('unintellij.maven.reload', () => this.reload()),
+      vscode.commands.registerCommand('unintellij.maven.reload', () => this.loadChanges(true)),
+      vscode.commands.registerCommand('unintellij.maven.loadChanges', () => this.loadChanges(false)),
       vscode.commands.registerCommand('unintellij.maven.click', (node: Node) => this.onClick(node)),
       vscode.commands.registerCommand('unintellij.maven.run', (node?: Node) => this.runNode(node ?? this.view.selection[0])),
       vscode.commands.registerCommand('unintellij.maven.executeGoal', (node?: Node) => this.executeGoal(node ?? this.view.selection[0])),
@@ -102,6 +112,19 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
     this.changed.fire(undefined);
   }
 
+  /** IntelliJ's Load Maven Changes, or Reload All Maven Projects: the tree, then the projects of the Java extension. */
+  private async loadChanges(everything: boolean): Promise<void> {
+    await this.pomChanges.save();
+    this.reload();
+    const uris: vscode.Uri[] = [];
+    const collect = (project: MavenProject): void => {
+      uris.push(project.uri);
+      project.modules.forEach(collect);
+    };
+    (await this.load()).forEach(collect);
+    await this.pomChanges.load(uris, everything);
+  }
+
   /** Every pom.xml of the workspace, as a tree of aggregators and modules. */
   load(): Promise<MavenProject[]> {
     if (this.projects) {
@@ -113,7 +136,9 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
       for (const uri of uris) {
         const base = { uri, dir: path.dirname(uri.fsPath), folder: vscode.workspace.getWorkspaceFolder(uri), modules: [] };
         try {
-          const pom = parsePom(Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8'));
+          const text = await readText(uri);
+          this.pomChanges.read(uri, text);
+          const pom = parsePom(text);
           all.push({ ...base, pom });
         } catch (error) {
           all.push({ ...base, pom: { artifactId: path.basename(base.dir), packaging: 'pom', modules: [], dependencies: [], plugins: [], profiles: [] }, error: error instanceof Error ? error.message : String(error) });

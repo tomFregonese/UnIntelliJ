@@ -112,6 +112,7 @@ export const MENUS = {
   'editor/title': [
     { command: 'unintellij.eclipse.run', when: "resourceExtname == .launch", group: 'navigation@-300' },
     { command: 'unintellij.eclipse.debug', when: "resourceExtname == .launch", group: 'navigation@-299' },
+    { command: 'unintellij.maven.loadChanges', when: 'unintellij.maven.changes && resourceFilename == pom.xml', group: 'navigation@-250' },
     { command: 'unintellij.database.execute', when: "resourceLangId == sql", group: 'navigation@-200' },
     { command: 'unintellij.inspection.ok', when: "unintellij.inspection == 'ok'", group: 'navigation@-100' },
     { command: 'unintellij.inspection.warning', when: "unintellij.inspection == 'warning'", group: 'navigation@-100' },
@@ -119,6 +120,7 @@ export const MENUS = {
   ],
   'view/title': [
     { command: 'unintellij.maven.reload', when: 'view == unintellij.maven', group: 'navigation@1' },
+    { command: 'unintellij.maven.loadChanges', when: 'view == unintellij.maven && unintellij.maven.changes', group: 'navigation@0' },
     { command: 'unintellij.maven.executeGoal', when: 'view == unintellij.maven', group: 'navigation@2' },
     { command: 'unintellij.maven.toggleOffline', when: 'view == unintellij.maven && !unintellij.maven.offline', group: 'navigation@3' },
     { command: 'unintellij.maven.toggleOfflineOff', when: 'view == unintellij.maven && unintellij.maven.offline', group: 'navigation@3' },

@@ -436,6 +436,15 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "unintellij.maven.loadChanges",
+        "title": "%command.unintellij.maven.loadChanges%",
+        "category": "%command.category%",
+        "icon": {
+          "light": "media/maven-load-light.svg",
+          "dark": "media/maven-load-dark.svg"
+        }
+      },
+      {
         "command": "unintellij.maven.executeGoal",
         "title": "%command.unintellij.maven.executeGoal%",
         "category": "%command.category%",
@@ -1414,6 +1423,11 @@
           "group": "navigation@-299"
         },
         {
+          "command": "unintellij.maven.loadChanges",
+          "when": "unintellij.maven.changes && resourceFilename == pom.xml",
+          "group": "navigation@-250"
+        },
+        {
           "command": "unintellij.database.execute",
           "when": "resourceLangId == sql",
           "group": "navigation@-200"
@@ -1439,6 +1453,11 @@
           "command": "unintellij.maven.reload",
           "when": "view == unintellij.maven",
           "group": "navigation@1"
+        },
+        {
+          "command": "unintellij.maven.loadChanges",
+          "when": "view == unintellij.maven && unintellij.maven.changes",
+          "group": "navigation@0"
         },
         {
           "command": "unintellij.maven.executeGoal",
@@ -2480,7 +2499,7 @@
       },
       {
         "key": "ctrl+shift+o",
-        "command": "unintellij.maven.reload",
+        "command": "unintellij.maven.loadChanges",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.Maven.Reimport && (unintellij.mavenProjects)"
       },
       {
