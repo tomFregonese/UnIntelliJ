@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dependencyLabel, mavenArgs, parsePom, pluginPrefix, splitCommandLine } from '../../src/maven/pomLogic';
+import { dependencyLabel, mavenArgs, parsePom, pluginPrefix, pomSignature, splitCommandLine } from '../../src/maven/pomLogic';
 
 const pom = `<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
@@ -66,5 +66,13 @@ describe('Maven command line', () => {
     expect(splitCommandLine('spring-boot:run -Dspring-boot.run.arguments="--a --b"')).toEqual(['spring-boot:run', '-Dspring-boot.run.arguments=--a --b']);
     expect(pluginPrefix('maven-compiler-plugin')).toBe('compiler');
     expect(pluginPrefix('jacoco-maven-plugin')).toBe('jacoco');
+  });
+});
+
+describe('pomSignature', () => {
+  it('ignores comments and layout, not values', () => {
+    const a = pomSignature('<project>\n  <!-- x -->\n  <version>1</version>\n</project>\n');
+    expect(pomSignature('<project><version> 1 </version></project>')).toBe(a);
+    expect(pomSignature('<project><version>2</version></project>')).not.toBe(a);
   });
 });

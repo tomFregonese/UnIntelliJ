@@ -198,3 +198,8 @@ export function dependencyLabel(dependency: Dependency): { label: string; descri
   const notes = [dependency.scope !== 'compile' ? dependency.scope : '', dependency.optional ? 'optional' : ''].filter(Boolean);
   return { label, description: notes.length > 0 ? notes.join(', ') : undefined };
 }
+
+/** What counts in a pom.xml: two texts that differ only by comments and spaces between tags have the same signature. */
+export function pomSignature(text: string): string {
+  return text.replace(/<!--[\s\S]*?-->/g, '').replace(/\s*([<>])\s*/g, '$1').trim();
+}

@@ -244,7 +244,7 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'QuickEvaluateExpression', name: 'Quick Evaluate Expression', category: 'Run and Debug', windows: 'ctrl+alt+f8', macos: 'cmd+alt+f8', command: 'editor.debug.action.showDebugHover', when: `${DEBUGGING} && editorTextFocus` },
   { id: 'Debugger.AddToWatch', name: 'Add to Watches', category: 'Run and Debug', command: 'editor.debug.action.selectionToWatch', when: DEBUGGING },
   { id: 'RunToCursor', name: 'Run to Cursor', category: 'Run and Debug', windows: 'alt+f9', macos: 'alt+f9', command: 'editor.debug.action.runToCursor', when: DEBUGGING },
-  { id: 'Maven.Reimport', name: 'Load Maven Changes', category: 'Run and Debug', windows: 'ctrl+shift+o', command: 'unintellij.maven.reload', when: 'unintellij.mavenProjects' },
+  { id: 'Maven.Reimport', name: 'Load Maven Changes', category: 'Run and Debug', windows: 'ctrl+shift+o', command: 'unintellij.maven.loadChanges', when: 'unintellij.mavenProjects' },
 
   // Tabs and windows
   // Alt+Left/Right go Back/Forward instead; Ctrl+PageDown/PageUp still switch tabs.
