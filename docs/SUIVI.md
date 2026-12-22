@@ -39,6 +39,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Ouvrir à côté** : bouton sur chaque ligne ; pas de `Shift+Enter` (l'API ne transmet pas les modificateurs).
 - [x] **Abréviations de classes sur très gros projets** — réglé le 2026-12-11 par l'index du projet : les classes et symboles sont cherchés dans notre propre index, plus de troncature par le serveur de langage.
 - [ ] **Actions** : les commandes internes de VS Code n'ont pas de titre accessible aux extensions ; l'entrée « All Commands… » ouvre la palette native pour elles.
+- [x] **File Path** (Ctrl+Alt+F12) : le fichier et ses dossiers parents, celui choisi s'ouvre dans le gestionnaire de fichiers — fait le 2026-12-22.
 - [x] **Java** : Classes/Symbols ne dépendent plus de jdtls pour les classes du projet (index du projet, 2026-12-11) ; jdtls n'apporte plus que les classes des bibliothèques (« Include non-project items »).
 - [ ] **Index du projet** : déclarations lues par nos propres analyseurs (Java, Kotlin, TypeScript/JavaScript, C#, Go, Swift, Python), validés sur le JDK, la bibliothèque Python, nos projets TS et C#. Autres langages (Rust, PHP, C/C++…) : seulement par leur serveur de langage. Fichiers non enregistrés : indexés à l'enregistrement. À essayer au travail sous Windows (gros projet Angular + Spring).
 

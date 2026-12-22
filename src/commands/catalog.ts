@@ -20,6 +20,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.findAction', title: 'Find Action…' },
   { command: 'unintellij.gotoClass', title: 'Go to Class…' },
   { command: 'unintellij.gotoFile', title: 'Go to File…' },
+  { command: 'unintellij.showFilePath', title: 'File Path' },
   { command: 'unintellij.gotoSymbol', title: 'Go to Symbol…' },
   { command: 'unintellij.recentFiles', title: 'Recent Files' },
   { command: 'unintellij.recentLocations', title: 'Recent Locations' },

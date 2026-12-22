@@ -4,6 +4,7 @@
   "command.unintellij.findAction": "Find Action…",
   "command.unintellij.gotoClass": "Go to Class…",
   "command.unintellij.gotoFile": "Go to File…",
+  "command.unintellij.showFilePath": "File Path",
   "command.unintellij.gotoSymbol": "Go to Symbol…",
   "command.unintellij.recentFiles": "Recent Files",
   "command.unintellij.recentLocations": "Recent Locations",

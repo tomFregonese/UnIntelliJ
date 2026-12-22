@@ -4,6 +4,7 @@
   "command.unintellij.findAction": "Rechercher une action…",
   "command.unintellij.gotoClass": "Aller à la classe…",
   "command.unintellij.gotoFile": "Aller au fichier…",
+  "command.unintellij.showFilePath": "Chemin du fichier",
   "command.unintellij.gotoSymbol": "Aller au symbole…",
   "command.unintellij.recentFiles": "Fichiers récents",
   "command.unintellij.recentLocations": "Emplacements récents",
