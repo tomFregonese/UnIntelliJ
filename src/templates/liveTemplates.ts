@@ -1,16 +1,57 @@
+import { existsSync } from 'node:fs';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { javaScope } from './javaScope';
-import { importEdit, LiveTemplate, templatesAt } from './javaTemplates';
+import { importEdit, templatesAt } from './javaTemplates';
+import { scriptImportEdit, webTemplatesAt } from './webTemplates';
 
 interface Applicable {
-  template: LiveTemplate;
+  template: { name: string; description: string };
   body: string;
   range: vscode.Range;
   imports: vscode.TextEdit[];
 }
 
+const SCRIPTS = ['typescript', 'javascript', 'typescriptreact', 'javascriptreact'];
+const LANGUAGES = ['java', ...SCRIPTS, 'html'];
+
 function applicable(document: vscode.TextDocument, position: vscode.Position): Applicable[] {
+  return document.languageId === 'java' ? javaApplicable(document, position) : LANGUAGES.includes(document.languageId) ? webApplicable(document, position) : [];
+}
+
+function webApplicable(document: vscode.TextDocument, position: vscode.Position): Applicable[] {
+  const word = document.getWordRangeAtPosition(position, /a-[\w$]*(?:-\w*)*|[\w$]+/);
+  const range = new vscode.Range(word?.start ?? position, position);
+  const text = document.getText();
+  const before = text.slice(0, document.offsetAt(range.start));
+  return webTemplatesAt(document.languageId === 'html' ? 'html' : 'script', before, isAngular(document.uri)).map((template) => ({
+    template,
+    body: template.body,
+    range,
+    imports: Object.entries(template.imports ?? {}).flatMap(([module, names]) => insertion(document, scriptImportEdit(text, module, names))),
+  }));
+}
+
+/** In a project with an angular.json, at any level above the file. */
+function isAngular(uri: vscode.Uri): boolean {
+  const root = vscode.workspace.getWorkspaceFolder(uri)?.uri.fsPath;
+  for (let dir = path.dirname(uri.fsPath); root && dir.length >= root.length; dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, 'angular.json'))) {
+      return true;
+    }
+    if (dir === path.dirname(dir)) {
+      break;
+    }
+  }
+  return false;
+}
+
+function insertion(document: vscode.TextDocument, edit: { offset: number; text: string } | undefined): vscode.TextEdit[] {
+  return edit ? [vscode.TextEdit.insert(document.positionAt(edit.offset), document.eol === vscode.EndOfLine.CRLF ? edit.text.replace(/\n/g, '\r\n') : edit.text)] : [];
+}
+
+function javaApplicable(document: vscode.TextDocument, position: vscode.Position): Applicable[] {
   // `else-if` is the only name with a dash.
   const word = document.getWordRangeAtPosition(position, /else-\w*|[\w$]+/);
   const range = new vscode.Range(word?.start ?? position, position);
@@ -20,24 +61,21 @@ function applicable(document: vscode.TextDocument, position: vscode.Position): A
     template,
     body: template.body(scope),
     range,
-    imports: (template.imports ?? []).flatMap((name) => {
-      const edit = importEdit(text, name);
-      return edit ? [vscode.TextEdit.insert(document.positionAt(edit.offset), document.eol === vscode.EndOfLine.CRLF ? edit.text.replace(/\n/g, '\r\n') : edit.text)] : [];
-    }),
+    imports: (template.imports ?? []).flatMap((name) => insertion(document, importEdit(text, name))),
   }));
 }
 
-/** IntelliJ's live templates for Java: `sout`, `iter`, `psvm`… in completion and Insert Live Template. */
+/** IntelliJ's live templates for Java, TypeScript and Angular: `sout`, `iter`, `a-component`… in completion and Insert Live Template. */
 export function registerLiveTemplates(): vscode.Disposable[] {
   return [
-    vscode.languages.registerCompletionItemProvider({ language: 'java' }, {
+    vscode.languages.registerCompletionItemProvider(LANGUAGES, {
       provideCompletionItems: (document, position) =>
         applicable(document, position).map(({ template, body, range, imports }) => {
           const item = new vscode.CompletionItem({ label: template.name, description: t(template.description) }, vscode.CompletionItemKind.Snippet);
           item.insertText = new vscode.SnippetString(body);
           item.range = range;
           item.additionalTextEdits = imports;
-          item.documentation = new vscode.MarkdownString().appendCodeblock(preview(body), 'java');
+          item.documentation = new vscode.MarkdownString().appendCodeblock(preview(body), document.languageId);
           return item;
         }),
     }),
@@ -55,7 +93,7 @@ function preview(body: string): string {
 /** Ctrl+J: the templates that fit at the caret; VS Code's own snippets stay one entry away. */
 async function insertLiveTemplate(): Promise<void> {
   const editor = vscode.window.activeTextEditor;
-  const templates = editor?.document.languageId === 'java' ? applicable(editor.document, editor.selection.active) : [];
+  const templates = editor ? applicable(editor.document, editor.selection.active) : [];
   if (!editor || templates.length === 0) {
     await vscode.commands.executeCommand('editor.action.showSnippets');
     return;

@@ -12,6 +12,7 @@ import { FR } from '../src/i18n/fr';
 import { localizeContributions } from '../src/i18n/nls';
 import { KEYMAP } from '../src/keymap/keymap';
 import { JAVA_TEMPLATES } from '../src/templates/javaTemplates';
+import { HTML_TEMPLATES, SCRIPT_TEMPLATES } from '../src/templates/webTemplates';
 import { PAGES } from '../src/settings/pages';
 import { buildColorContribution } from '../src/theme/build';
 import { ISLANDS_DARK, ISLANDS_LIGHT } from '../src/theme/palettes';
@@ -48,7 +49,7 @@ for (const page of PAGES) {
     for (const option of 'options' in field ? (field.options ?? []) : []) {keys.add(option.label);}
   }
 }
-JAVA_TEMPLATES.forEach((template) => keys.add(template.description));
+[...JAVA_TEMPLATES, ...SCRIPT_TEMPLATES, ...HTML_TEMPLATES].forEach((template) => keys.add(template.description));
 KEYMAP.forEach((action) => keys.add(action.name));
 // Texts kept in English constants and translated where shown.
 for (const file of ['src/settings/preset.ts', 'src/settings/settingsPanel.ts', 'src/search/searchEverywhere.ts', 'src/search/actions.ts']) {

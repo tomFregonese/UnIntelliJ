@@ -35,6 +35,7 @@ Cocher et dater quand c'est réglé.
 - [x] **Raccourcis IntelliJ manquants** : une soixantaine d'actions ajoutées le 2026-12-21 (hiérarchies d'appels et de types, Introduce Constant / Field / Parameter, Change Signature, Override / Implement Methods, dernier endroit modifié, Commit and Push, Services…). Introduce Variable lance directement l'extraction en Java et TypeScript.
 
 - [x] **Live templates Java d'IntelliJ** (`sout`, `psvm`, `iter`, `itm`, `ifn`…) : faits le 2026-12-21, dans la complétion et par Ctrl+J, proposés seulement là où ils ont un sens, avec la liste la plus proche et le type de ses éléments. Les types viennent du texte du fichier, pas du serveur Java : un `var` ou un champ hérité n'est pas deviné.
+- [x] **Live templates TypeScript et Angular** : `iter`, `itar`, `itin`, `fori`, `log`, `logv` en TS/JS ; `a-component`, `a-service`, `a-ngFor`, `a-if`… dans un projet Angular (classe et template HTML), avec les imports. Écrits par nous (ceux de WebStorm ne sont pas dans les sources libres).
 
 ## Lot 5 — Search Everywhere et popups
 
