@@ -73,6 +73,7 @@ Cocher et dater quand c'est réglé.
 - [x] **Rendu du graphe non vérifié à l'écran** (testé : placement des lignes, rendu SVG sous jsdom, dépôt réel temporaire). — **vu à l'écran, captures du README (relu le 2026-12-22).**
 - [ ] **Log limité à 500 commits par page** (bouton « Load more ») ; sur un très gros dépôt, vérifier la fluidité.
 - [ ] **Diff et merge = éditeurs natifs de VS Code** aux couleurs IntelliJ (pas une réimplémentation du diff IntelliJ) ; F7 / Shift+F7 pour naviguer entre les différences.
+- [x] **Show Repository at Revision** (menu d'un commit du Git log) : liste des fichiers du dépôt à cette révision, ouverts en lecture seule, y compris ceux supprimés depuis. Une liste avec recherche, pas l'arbre d'IntelliJ.
 - [ ] **Conflits** : « Yours/Theirs » suivent Git (`--ours/--theirs`) ; pendant un rebase le sens est inversé, c'est rappelé dans le dialogue.
 - [ ] **Annotate (blame)** = décoration native de VS Code activée depuis VCS Operations (pas la colonne de gouttière d'IntelliJ).
 

@@ -110,6 +110,7 @@
   "command.unintellij.git.abortOperation": "Abort Merge, Rebase, Cherry-pick or Revert",
   "command.unintellij.git.showNativeScmViews": "Show VS Code's Source Control Views Again",
   "command.unintellij.git.copyRevision": "Copy Revision Number",
+  "command.unintellij.git.showAtRevision": "Show Repository at Revision",
   "command.unintellij.git.checkoutRevision": "Checkout Revision",
   "command.unintellij.git.newBranchHere": "New Branch…",
   "command.unintellij.git.newTag": "New Tag…",

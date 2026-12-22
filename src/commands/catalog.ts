@@ -137,6 +137,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.git.abortOperation', title: 'Abort Merge, Rebase, Cherry-pick or Revert' },
   { command: 'unintellij.git.showNativeScmViews', title: "Show VS Code's Source Control Views Again" },
   { command: 'unintellij.git.copyRevision', title: 'Copy Revision Number', hidden: true },
+  { command: 'unintellij.git.showAtRevision', title: 'Show Repository at Revision', hidden: true },
   { command: 'unintellij.git.checkoutRevision', title: 'Checkout Revision', hidden: true },
   { command: 'unintellij.git.newBranchHere', title: 'New Branch…', hidden: true },
   { command: 'unintellij.git.newTag', title: 'New Tag…', hidden: true },
