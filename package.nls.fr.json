@@ -57,6 +57,8 @@
   "command.unintellij.database.copyName": "Copier le nom",
   "command.unintellij.database.selectSource": "Choisir la source de données et le schéma…",
   "command.unintellij.database.execute": "Exécuter l'instruction",
+  "command.unintellij.database.explainPlan": "Explain Plan",
+  "command.unintellij.database.explainAnalyse": "Explain Analyse",
   "command.unintellij.database.executeFile": "Exécuter le fichier",
   "command.unintellij.database.cancel": "Annuler l'instruction en cours",
   "command.unintellij.database.toggleAutoCommit": "Basculer l'auto-commit",

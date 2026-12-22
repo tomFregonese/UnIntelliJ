@@ -20,8 +20,16 @@ export interface ResultTab {
   running: boolean;
   /** Set for "open table data": filter, sort and pages are applied server side. */
   table?: { where: string; orderBy: string; page: number; pageSize: number };
+  /** Explain Plan: the place of each row in the tree of operations. */
+  plan?: PlanRow[];
   /** Table data tabs: what the table editor needs to change the data. */
   edit?: EditState;
+}
+
+export interface PlanRow {
+  depth: number;
+  /** What the columns do not show, one property per line. */
+  details: string;
 }
 
 export type EditKind = 'text' | 'number' | 'boolean' | 'enum' | 'date' | 'timestamp' | 'time' | 'json';

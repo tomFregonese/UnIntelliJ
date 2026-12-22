@@ -126,6 +126,11 @@ export function isModification(statement: string): boolean {
   return /^(WITH\b[\s\S]*?\)\s*)?(INSERT|UPDATE|DELETE|MERGE|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|COMMENT|VACUUM|REINDEX|CLUSTER|COPY)\b/.test(keywords(statement).trim());
 }
 
+/** Running it changes data or schema, also from inside a WITH. */
+export function changesData(statement: string): boolean {
+  return isModification(statement) || /^WITH\b[\s\S]*\(\s*(INSERT|UPDATE|DELETE|MERGE)\b/.test(keywords(statement).trim());
+}
+
 /** Display text of a value returned by node-postgres. */
 export function formatValue(value: unknown): string {
   if (value === null || value === undefined) {

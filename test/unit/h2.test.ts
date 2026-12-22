@@ -8,6 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { H2 } from '../../src/database/dialect';
+import { explainPrefix, h2Plan } from '../../src/database/explainLogic';
 import { compareVersions } from '../../src/database/h2DriverLogic';
 import { JdbcBridge, JdbcSession } from '../../src/database/jdbcBridge';
 import { jdbcParameters } from '../../src/database/sqlLogic';
@@ -58,6 +59,12 @@ describe.skipIf(!jar || !java || !existsSync(path.join(classes, 'JdbcBridge.clas
     ]);
     expect((await query(H2.keysSql, ['SHOP', 'ITEM'])).rows[0][1]).toBe('PRIMARY KEY (ID)');
     expect((await query(H2.indexesSql, ['SHOP', 'ITEM'])).rows.map((r) => r[1])).toContain('INDEX (LABEL)');
+  });
+
+  it('explains a statement', async () => {
+    const explain = async (mode: 'plan' | 'analyse') => h2Plan((await query(`${explainPrefix('h2', mode)}SELECT LABEL FROM SHOP.ITEM WHERE ID = 1`)).rows[0][0]).rows.join('\n');
+    expect(await explain('plan')).toContain('PRIMARY_KEY');
+    expect(await explain('analyse')).toContain('scanCount');
   });
 
   it('table editor: reads every type as text and writes it back, by key and by _ROWID_', async () => {

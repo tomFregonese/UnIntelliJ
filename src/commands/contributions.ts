@@ -105,6 +105,10 @@ export const MENUS = {
     { command: 'unintellij.change.showDiff', group: 'navigation@1' },
     { command: 'unintellij.change.copyOriginal', group: 'navigation@2' },
   ],
+  'editor/context': [
+    { command: 'unintellij.database.explainPlan', when: 'editorLangId == sql', group: '1_unintellij_sql@1' },
+    { command: 'unintellij.database.explainAnalyse', when: 'editorLangId == sql', group: '1_unintellij_sql@2' },
+  ],
   // IntelliJ's inspection widget at the top right of the editor (state from editor/statusDetails.ts).
   'editor/title': [
     { command: 'unintellij.eclipse.run', when: "resourceExtname == .launch", group: 'navigation@-300' },

@@ -57,6 +57,8 @@
   "command.unintellij.database.copyName": "Copy Name",
   "command.unintellij.database.selectSource": "Choose Data Source and Schema…",
   "command.unintellij.database.execute": "Execute Statement",
+  "command.unintellij.database.explainPlan": "Explain Plan",
+  "command.unintellij.database.explainAnalyse": "Explain Analyse",
   "command.unintellij.database.executeFile": "Execute File",
   "command.unintellij.database.cancel": "Cancel Running Statement",
   "command.unintellij.database.toggleAutoCommit": "Toggle Auto-Commit",

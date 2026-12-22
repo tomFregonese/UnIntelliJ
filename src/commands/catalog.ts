@@ -79,6 +79,8 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.database.copyName', title: 'Copy Name', hidden: true },
   { command: 'unintellij.database.selectSource', title: 'Choose Data Source and Schema…', icon: '$(database)' },
   { command: 'unintellij.database.execute', title: 'Execute Statement', icon: '$(play)' },
+  { command: 'unintellij.database.explainPlan', title: 'Explain Plan' },
+  { command: 'unintellij.database.explainAnalyse', title: 'Explain Analyse' },
   { command: 'unintellij.database.executeFile', title: 'Execute File' },
   { command: 'unintellij.database.cancel', title: 'Cancel Running Statement' },
   { command: 'unintellij.database.toggleAutoCommit', title: 'Toggle Auto-Commit' },

@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 import { language, t } from '../i18n/i18n';
 import { Connections, QueryResult } from './connections';
 import { COLOR_VALUES, DataSource } from './dataSourceLogic';
+import { ExplainMode, explainPrefix, h2Plan, postgresPlan } from './explainLogic';
 import type { FromResultsWebview, ResultTab, RowChange, ToResultsWebview } from './resultsProtocol';
 import { formatValue, quoteIdent, toCsv } from './sqlLogic';
 import { dialectOf } from './dialect';
@@ -21,6 +22,8 @@ interface TabState {
   table?: { schema: string; name: string };
   /** Table data opened in the editor area (IntelliJ's table editor), instead of a results tab. */
   panel?: vscode.WebviewPanel;
+  /** Explain Plan tabs: the answer is laid out as a tree. */
+  explain?: ExplainMode;
   /** Table editor: columns and how rows are identified. */
   info?: TableInfo;
   /** Table editor without primary key: row id of each shown row (ctid, _ROWID_). */
@@ -83,6 +86,13 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
   /** Runs `sql` on `source` in a new tab (or `reuse`), resolves with the result or rejects with the server error. */
   async run(source: DataSource, sql: string, schema?: string, title?: string): Promise<QueryResult> {
     const state = this.newTab(source, sql, schema, title ?? firstLine(sql));
+    return this.execute(state);
+  }
+
+  /** IntelliJ's Explain Plan / Explain Analyse, in a new tab. */
+  async explain(source: DataSource, sql: string, mode: ExplainMode, schema?: string): Promise<QueryResult> {
+    const state = this.newTab(source, explainPrefix(source.driver, mode) + sql, schema, `${mode === 'analyse' ? t('Explain Analyse') : t('Explain Plan')} · ${firstLine(sql)}`);
+    state.explain = mode;
     return this.execute(state);
   }
 
@@ -175,6 +185,9 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     const tab = state.tab;
     tab.running = true;
     tab.error = undefined;
+    if (state.explain) {
+      tab.notices = [];
+    }
     this.post(state);
     if (!state.panel) {
       void this.reveal();
@@ -182,7 +195,14 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     try {
       // Table editors read PostgreSQL's own text of each value: shown and written back unchanged.
       const result = await this.connections.query(state.source, tab.sql, state.schema, undefined, Boolean(state.table));
-      const limit = tab.table ? tab.table.pageSize : MAX_ROWS;
+      if (state.explain) {
+        const plan = state.source.driver === 'h2' ? h2Plan(result.rows[0][0]) : postgresPlan(result.rows[0][0], state.explain);
+        result.columns = plan.columns;
+        result.rows = plan.rows;
+        tab.plan = plan.tree;
+        tab.notices.push(...plan.notes);
+      }
+      const limit = tab.table ? tab.table.pageSize : state.explain ? result.rows.length : MAX_ROWS;
       const withRowId = Boolean(state.table) && tab.sql.startsWith(`SELECT ${dialectOf(state.source).rowId.column}, `);
       const rows = result.rows.slice(0, limit);
       state.rowIds = withRowId ? rows.map((r) => String(r[0])) : [];
