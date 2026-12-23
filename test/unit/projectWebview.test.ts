@@ -62,10 +62,11 @@ describe('Project webview', () => {
     expect(names()).not.toContain('readme.md');
   });
 
-  it('opens a file with a click', () => {
-    row('pom.xml').click();
+  it('selects a file with a click and opens it with a double click', () => {
+    row('pom.xml').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(sent.at(-1)).toEqual({ type: 'select', ids: [id('/pom.xml')] });
+    row('pom.xml').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
     expect(sent.at(-1)).toEqual({ type: 'open', id: id('/pom.xml') });
-    expect(sent).toContainEqual({ type: 'select', ids: [id('/pom.xml')] });
   });
 
   it('keeps the Git color of a selected row (a modified, added or untracked file did turn black)', async () => {
