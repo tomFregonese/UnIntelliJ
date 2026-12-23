@@ -455,6 +455,9 @@ window.addEventListener('message', (event: MessageEvent<ToCommitView>) => {
       render();
       break;
     case 'setMessage':
+      if (data.onlyIfEmpty && message.trim()) {
+        break;
+      }
       message = data.message;
       persist();
       render();

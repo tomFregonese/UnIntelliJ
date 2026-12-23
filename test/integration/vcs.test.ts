@@ -158,6 +158,120 @@ suite('Version control', function () {
     assert.strictEqual(state().branch, 'feature/login');
   });
 
+  suite('rewriting commits', () => {
+    const service = () => api.vcs.service;
+    const subjects = (count: number) => git('log', `-${count}`, '--format=%s').trim().split('\n');
+    const hash = (rev: string) => git('rev-parse', rev).trim();
+    const commitFile = (name: string, content: string, message: string) => {
+      writeFileSync(file(name), content);
+      git('add', name);
+      git('commit', '-m', message);
+    };
+
+    suiteSetup(() => {
+      git('checkout', '-f', '-b', 'rewrite', 'main');
+      commitFile('one.txt', '1\n', 'One');
+      commitFile('two.txt', '2\n', 'Two');
+      commitFile('three.txt', '3\n', 'Three');
+      writeFileSync(file('a.txt'), 'local change\n');
+    });
+
+    suiteTeardown(() => {
+      git('checkout', '-f', 'main');
+      git('branch', '-D', 'rewrite');
+      rmSync(file('four.txt'), { force: true });
+    });
+
+    test('a message changes on the last commit and on an older one, local changes kept', async () => {
+      assert.strictEqual(await service().squash([hash('HEAD')], 'Three, better'), undefined);
+      const tree = hash('HEAD^{tree}');
+      assert.strictEqual(await service().squash([hash('HEAD~2')], 'One, better\n\n# not a comment'), undefined);
+      assert.deepStrictEqual(subjects(3), ['Three, better', 'Two', 'One, better']);
+      assert.strictEqual(git('log', '-1', '--format=%b', 'HEAD~2').trim(), '# not a comment');
+      assert.strictEqual(hash('HEAD^{tree}'), tree);
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+    });
+
+    test('commits apart from each other become one', async () => {
+      const tree = hash('HEAD^{tree}');
+      assert.strictEqual(await service().squash([hash('HEAD'), hash('HEAD~2')], 'One and three'), undefined);
+      assert.deepStrictEqual(subjects(2), ['Two', 'One and three']);
+      assert.deepStrictEqual(git('show', '--name-only', '--format=', 'HEAD~1').trim().split('\n').sort(), ['one.txt', 'three.txt']);
+      assert.strictEqual(hash('HEAD^{tree}'), tree);
+    });
+
+    test('a squash that conflicts changes nothing', async () => {
+      commitFile('two.txt', '2 changed\n', 'Two again');
+      commitFile('two.txt', '2 changed twice\n', 'Two at last');
+      const head = hash('HEAD');
+      assert.notStrictEqual(await service().squash([head, hash('HEAD~2')], 'Conflict'), undefined);
+      assert.strictEqual(hash('HEAD'), head);
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+      git('reset', '--hard', 'HEAD~2');
+      await assert.rejects(service().squash([head], 'Gone from the branch'), /not in the current branch/);
+      assert.deepStrictEqual(subjects(2), ['Two', 'One and three']);
+    });
+
+    test('Undo Commit puts the changes back, an added file still added', async () => {
+      commitFile('four.txt', '4\n', 'Four');
+      const parent = hash('HEAD~1');
+      assert.strictEqual(await service().undoCommit(hash('HEAD')), undefined);
+      assert.strictEqual(hash('HEAD'), parent);
+      assert.strictEqual(git('status', '--porcelain', 'four.txt').trim(), 'A  four.txt');
+      git('rm', '-f', '--cached', 'four.txt');
+      rmSync(file('four.txt'));
+    });
+
+    test('Undo Commit of an older commit keeps the later ones, its changes and the local ones', async () => {
+      writeFileSync(file('a.txt'), 'local change\n');
+      commitFile('five.txt', '5\n', 'Five');
+      commitFile('six.txt', '6\n', 'Six');
+      assert.strictEqual(await service().undoCommit(hash('HEAD~1')), undefined);
+      assert.deepStrictEqual(subjects(2), ['Six', 'Two']);
+      assert.strictEqual(git('status', '--porcelain', 'five.txt').trim(), 'A  five.txt');
+      assert.strictEqual(readFileSync(file('five.txt'), 'utf8'), '5\n');
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+      git('commit', '-m', 'Five', 'five.txt');
+    });
+
+    test('Drop Commit loses the changes of the commit, older or last, and nothing else', async () => {
+      // Six, then Five.
+      assert.strictEqual(await service().dropCommit(hash('HEAD~1')), undefined);
+      assert.deepStrictEqual(subjects(2), ['Five', 'Two']);
+      assert.strictEqual(existsSync(file('six.txt')), false);
+      assert.strictEqual(await service().dropCommit(hash('HEAD')), undefined);
+      assert.deepStrictEqual(subjects(1), ['Two']);
+      assert.strictEqual(existsSync(file('five.txt')), false);
+      assert.strictEqual(git('status', '--porcelain').trim(), 'M a.txt');
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+    });
+
+    test('Undo and Drop change nothing when a later commit depends on the commit', async () => {
+      commitFile('two.txt', '2 changed\n', 'Two again');
+      commitFile('two.txt', '2 changed twice\n', 'Two at last');
+      const head = hash('HEAD');
+      assert.notStrictEqual(await service().undoCommit(hash('HEAD~1')), undefined);
+      assert.notStrictEqual(await service().dropCommit(hash('HEAD~1')), undefined);
+      assert.strictEqual(hash('HEAD'), head);
+      assert.strictEqual(git('status', '--porcelain').trim(), 'M a.txt');
+      git('reset', '--hard', 'HEAD~2');
+      writeFileSync(file('a.txt'), 'local change\n');
+    });
+
+    test('the local changes that stand in the way of a drop are found, a new file too', async () => {
+      commitFile('four.txt', '4\n', 'Four');
+      assert.deepStrictEqual(await service().localChangesIn(hash('HEAD')), []);
+      writeFileSync(file('four.txt'), '4 changed\n');
+      assert.deepStrictEqual(await service().localChangesIn(hash('HEAD')), ['four.txt']);
+      git('rm', '--cached', '-q', 'four.txt');
+      git('commit', '-q', '-m', 'No four');
+      assert.deepStrictEqual(await service().localChangesIn(hash('HEAD')), ['four.txt']);
+      git('reset', '--soft', 'HEAD~2');
+      git('reset', '-q');
+      rmSync(file('four.txt'));
+    });
+  });
+
   suite('conflicts', () => {
     const service = () => api.vcs.service;
     /** Runs a git command that is expected to stop on conflicts. */

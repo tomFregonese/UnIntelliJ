@@ -74,6 +74,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Log limité à 500 commits par page** (bouton « Load more ») ; sur un très gros dépôt, vérifier la fluidité.
 - [ ] **Diff et merge = éditeurs natifs de VS Code** aux couleurs IntelliJ (pas une réimplémentation du diff IntelliJ) ; F7 / Shift+F7 pour naviguer entre les différences.
 - [ ] **Conflits** : « Yours/Theirs » suivent Git (`--ours/--theirs`) ; pendant un rebase le sens est inversé, c'est rappelé dans le dialogue.
+- [x] **Undo Commit, Edit Commit Message (F2), Squash Commits** dans le menu du log, avec sélection de plusieurs commits (Ctrl+clic, Maj+clic, Maj+flèches) — fait le 2026-12-21.
 - [ ] **Annotate (blame)** = décoration native de VS Code activée depuis VCS Operations (pas la colonne de gouttière d'IntelliJ).
 
 ## Lot 10 — Islands+
@@ -89,7 +90,7 @@ Cocher et dater quand c'est réglé.
 
 - [ ] **Release GitHub** : le `.vsix` est publié automatiquement à chaque tag `v*` (workflow Release). Première version : 0.1.0.
 - [ ] **Icône de l'extension** dessinée pour l'occasion (îles + couleurs Islands) : à remplacer si tu préfères autre chose.
-- [ ] **Publication sur le Marketplace** : non faite (nom public sans « IntelliJ », vrai `publisher`, compte Azure DevOps) — cf. lot 1.
+- [x] **Publication sur le Marketplace** : faite le 2026-12-16 (0.9.0, `TomFregonese.UnIntelliJ`), automatique à chaque tag `v*` par publication de confiance OIDC (voir `docs/PUBLICATION.md`). Reste : le **nom public** (le nom « UnIntelliJ » est gardé pour l'instant ; marque JetBrains à surveiller) et la fiche (section ci-dessous).
 
 ## Retours du 2026-11-25 (après captures)
 
@@ -162,3 +163,30 @@ Cocher et dater quand c'est réglé.
   - Fait et vérifié : groupe « Eclipse Launch Configurations » dans le widget Run ; Java Application et Spring Boot (profil ajouté), Remote Java Application (attache du débogueur), Maven m2e, JUnit (via Surefire). Le projet Java est retrouvé via le débogueur (le nom Eclipse peut différer de l'artifactId). **Écarts** : types serveur (Tomcat…) non pris en charge (message) ; Debug d'un launch Maven/JUnit lance sans débogueur.
   - Sans Debugger for Java : lanceur intégré (Maven `compile dependency:build-classpath`, `-pl … -am`, puis `java`), aussi pour le ▶ de `main` ; Debug = port JDWP 5005 ouvert, sans points d'arrêt dans VS Code. **Écarts** : dépendances `provided` absentes du classpath ; classpath > 24 000 caractères passé par fichier `@args` (Java 9+) ; plugin `maven-dependency-plugin` récupéré par Maven au premier lancement (dépôt d'entreprise).
 - [x] **8. Git (historique) à gauche** : tool window Git déplacée du panneau du bas vers la barre de gauche, icône Git d'IntelliJ, Alt+9 / ⌘9 ; mise en page compacte dans la colonne (commits en haut, fichiers et message dessous).
+
+## Fiche Marketplace (décidé le 2026-12-16, publié en 0.9.7)
+
+Nom conservé : « UnIntelliJ ». Plan validé par Tom :
+
+- [x] **Phrase courte** (`description` de `package.json`) : « IntelliJ IDEA's New UI for VS Code: Islands themes, IntelliJ keymaps, Search Everywhere, Commit, Git, Maven and Database tool windows. »
+- [x] **README** : garder l'accroche (« for when you have to use VS Code but your fingers still think in JetBrains shortcuts »). Ajouter dans la liste du haut la fenêtre **Database** (éditeur de tables), le **lecteur de PDF local** et les **packs d'extensions**. Regrouper en blocs : recherche et navigation · look (thèmes, icônes) · Git et Commit · outils (Maven, npm, Database) · réglages.
+- [x] **Section Install** : « Install from the Marketplace » en premier, le `.vsix` en repli.
+- [x] **Mention de marque** en bas du README : « UnIntelliJ is an independent project. It is not affiliated with or endorsed by JetBrains. IntelliJ IDEA is a trademark of JetBrains s.r.o. »
+- [x] **Images** (aucune aujourd'hui). Clips filmés sur un profil VS Code vierge de test (aucun nom ni fichier de travail), convertis en **GIF** légers, rangés dans le dépôt et référencés en chemin relatif (vsce les réécrit avec l'URL du dépôt) ; les exclure du `.vsix` via `.vscodeignore`. Ordre : 1. Islands Dark/Light + icônes (avant/après) · 2. Search Everywhere (double Shift, `USvc`) · 3. Commit et changelists · 4. Git log avec graphe · 5. Fenêtre Settings · 6. Database et éditeur de tables · 7. Lecteur de PDF (zoom, recherche) · 8. Notifications des packs d'extensions · 9. Islands+ activé (optionnel).
+- [x] Vérifier avant de publier : poids du README et des GIF, rendu sur la page du Marketplace, fait en 0.9.7.
+
+## À vérifier (signalé le 2026-12-21)
+
+- [x] Vue Projet « qui bugge avec deux fichiers ouverts » : en fait le premier clic était perdu dès que le focus était ailleurs (éditeur, terminal). Corrigé, test ajouté, vérifié dans VS Code ; publié en 0.9.7.
+
+- [ ] Vue Projet vide au travail : cause trouvée et corrigée (rafraîchissement bloqué si un fichier changeait avant l'ouverture de la vue), à confirmer sur le poste après publication. Retour à l'ancienne vue seulement si ça persiste.
+
+- [ ] Update Project (méthode « merge ») : échoue sur une branche qui a divergé quand `pull.rebase` n'est pas configuré dans Git (constaté dans la démo le 2026-12-21, message « Git: From … »). IntelliJ fusionne. À corriger.
+
+- [ ] Push rejeté (en retard sur le distant) : simple notification d'erreur ; IntelliJ propose Merge / Rebase. À discuter.
+
+- [ ] Merge en conflit : deux notifications UnIntelliJ pour le même conflit (« Merge stopped on conflicts » et « Merge conflicts in 1 file »).
+
+- [x] Redémarrage qui rouvre l'Explorer : c'est VS Code (il ne restaure la barre latérale qu'au rechargement de la fenêtre). UnIntelliJ rouvre maintenant la vue laissée (Projet, Commit, Database, Maven). Vérifié par redémarrages dans VS Code 1.151.1 ; publié en 0.9.9, à confirmer sous Windows. L'Explorer peut apparaître un court instant avant.
+
+- [ ] Islands+ : erreurs VS Code « insertBefore … not a child of this node » (renderer.log) : déplacer les entrées de la barre d'état vers la barre de titre casse l'ajout des entrées suivantes (le fil d'Ariane et le compteur d'erreurs manquent).

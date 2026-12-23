@@ -62,7 +62,7 @@ export type FromCommitView =
 
 export type ToCommitView =
   | { type: 'state'; state: CommitViewState }
-  | { type: 'setMessage'; message: string }
+  | { type: 'setMessage'; message: string; onlyIfEmpty?: boolean }
   | { type: 'amendTargets'; targets: AmendTarget[] }
   | { type: 'committed' }
   | { type: 'focusMessage' }
