@@ -4,6 +4,8 @@ import type { CommitViewState, FromCommitView } from '../../src/vcs/commitProtoc
 
 const sent: FromCommitView[] = [];
 (globalThis as unknown as { acquireVsCodeApi: unknown }).acquireVsCodeApi = () => ({ postMessage: (m: FromCommitView) => sent.push(m), getState: () => undefined, setState: () => undefined });
+// jsdom has no layout: nothing to scroll.
+Element.prototype.scrollIntoView = () => undefined;
 
 const file = (name: string, status: 'M' | 'A' | 'U', dir = 'src') => ({ path: `/repo/${dir}/${name}`, name, dir, status });
 const state: CommitViewState = {
@@ -123,6 +125,36 @@ describe('Commit tool window webview', () => {
     expect(isChecked('a.ts')).toBe(true);
     expect(isChecked('c.ts')).toBe(true);
     expect(isChecked('fresh.ts')).toBe(false);
+  });
+
+  it('a checkbox moves to its file: the diff on screen follows and the arrows go on from there', async () => {
+    const debounce = () => new Promise((resolve) => setTimeout(resolve, 150));
+    const click = (name: string) => {
+      const box = row(name).querySelector<HTMLInputElement>('input')!;
+      box.focus();
+      box.click();
+    };
+    const selected = () => [...document.querySelectorAll('.row.file.selected .name')].map((n) => n.textContent);
+    await deliver({ type: 'state', state });
+    const before = isChecked('b.ts');
+    click('b.ts');
+    await debounce();
+    expect(isChecked('b.ts')).toBe(!before);
+    expect(selected()).toEqual(['b.ts']);
+    expect(sent.at(-1)).toEqual({ type: 'preview', path: '/repo/src/b.ts' });
+    expect(document.activeElement!.className).toBe('changes');
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await debounce();
+    expect(sent.at(-1)).toEqual({ type: 'preview', path: '/repo/src/z2.ts' });
+    // In a multiple selection, the whole selection is ticked and kept.
+    row('a.ts').click();
+    row('b.ts').dispatchEvent(new MouseEvent('click', { shiftKey: true, bubbles: true }));
+    const target = !isChecked('b.ts');
+    click('b.ts');
+    await debounce();
+    expect([isChecked('a.ts'), isChecked('b.ts')]).toEqual([target, target]);
+    expect(selected()).toEqual(['a.ts', 'b.ts']);
+    expect(sent.at(-1)).toEqual({ type: 'preview', path: '/repo/src/b.ts' });
   });
 
   it('selects all the changes of a changelist when its header is clicked, for Rollback', async () => {

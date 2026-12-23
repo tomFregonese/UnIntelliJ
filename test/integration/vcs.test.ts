@@ -78,6 +78,27 @@ suite('Version control', function () {
     assert.strictEqual(state().branch, 'main');
   });
 
+  test('a diff on screen follows the selection; over a source file, only a double click opens one', async () => {
+    const select = (name: string) => api.vcs.commitView['onMessage']({ type: 'preview', path: file(name) });
+    const shown = () => {
+      const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+      return input instanceof vscode.TabInputTextDiff ? `diff ${input.modified.path.split('/').pop()}` : input instanceof vscode.TabInputText ? input.uri.path.split('/').pop() : undefined;
+    };
+    await vscode.window.showTextDocument(vscode.Uri.file(file('a.txt')));
+    await select('b.txt');
+    assert.strictEqual(shown(), 'a.txt');
+    await api.vcs.commitView['onMessage']({ type: 'diff', path: file('a.txt') });
+    assert.strictEqual(shown(), 'diff a.txt');
+    await select('b.txt');
+    assert.strictEqual(shown(), 'diff b.txt');
+    // A new file has no diff: its text is shown, and the next selection still replaces it.
+    await Promise.all([select('c.txt'), select('b.txt')]);
+    assert.strictEqual(shown(), 'diff b.txt');
+    await vscode.window.showTextDocument(vscode.Uri.file(file('a.txt')));
+    await select('b.txt');
+    assert.strictEqual(shown(), 'a.txt');
+  });
+
   test('commits only the checked files, ignoring the staging area', async () => {
     git('add', 'b.txt'); // staged but not checked: must not be committed
     await api.vcs.service.repository!.status();
