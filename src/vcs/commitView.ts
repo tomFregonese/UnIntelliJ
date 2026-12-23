@@ -164,10 +164,10 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           }
           break;
         case 'diff':
-          await this.showDiff(message.path, false);
+          await this.oneByOne(() => this.showDiff(message.path, false));
           break;
         case 'preview':
-          await this.showDiff(message.path, true);
+          await this.followSelection(message.path);
           break;
         case 'rollback':
           await this.rollback(message.paths);
@@ -318,6 +318,25 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
   }
 
+  /** A diff already on screen changes to the file selected in the list; over anything else, only a double click or Enter opens one. */
+  private followSelection(filePath: string): Promise<void> {
+    return this.oneByOne(async () => {
+      const active = vscode.window.tabGroups.activeTabGroup.activeTab;
+      if (active && (active === this.diffTab || active.input instanceof vscode.TabInputTextDiff)) {
+        await this.showDiff(filePath, true);
+      }
+    });
+  }
+
+  /** Each diff waits for the one before: what is on screen is only known once it is open. */
+  private oneByOne(task: () => Promise<void>): Promise<void> {
+    const run = this.lastDiff.then(task);
+    this.lastDiff = run.catch(() => undefined);
+    return run;
+  }
+
+  private lastDiff: Promise<void> = Promise.resolve();
+
   /**
    * Shows a file's changes. As a preview (single click, arrow keys) the focus stays in the Commit
    * tool window and the previous preview tab is replaced, even with preview editors turned off;
@@ -341,6 +360,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       await vscode.window.tabGroups.close(previous, true);
     }
     this.previewTab = asPreview ? active : undefined;
+    this.diffTab = active;
   }
 
   /** IntelliJ's left diff header: the base revision. */
@@ -351,6 +371,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
 
   /** Tab opened by the last diff preview, replaced by the next one. */
   private previewTab: vscode.Tab | undefined;
+
+  /** Tab of the last file shown: a new or deleted file opens in a plain editor, not in a diff. */
+  private diffTab: vscode.Tab | undefined;
 
   private async rollback(paths: readonly string[]): Promise<void> {
     if (paths.length === 0) {

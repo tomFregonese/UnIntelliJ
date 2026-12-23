@@ -35,6 +35,7 @@ import { GutterRunner } from './testing/gutterRunner';
 import { registerVcsCommands } from './vcs/commands';
 import { isRegistered } from './vcs/uninstallLogic';
 import type { CommitViewState } from './vcs/commitProtocol';
+import type { CommitView } from './vcs/commitView';
 import type { GitLogView } from './vcs/gitLogView';
 import type { VcsService } from './vcs/vcsService';
 
@@ -45,7 +46,7 @@ export interface UnIntelliJApi {
   /** Search Everywhere results for a tab and query, without UI (used by tests). */
   search(tab: TabId, query: string): Promise<vscode.QuickPickItem[]>;
   /** Version control service and Commit tool window (used by tests). */
-  vcs: { service: VcsService; commitState(): CommitViewState; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
+  vcs: { service: VcsService; commitState(): CommitViewState; commitView: CommitView; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
   /** Project tool window (used by tests). */
   project: ProjectView;
   /** User keybindings written for reassigned shortcuts (used by tests). */
@@ -179,7 +180,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     integrations: detectIntegrations,
     appearanceIdle: () => themeSync.idle(),
     search: (tab, query) => navigation.searchEverywhere.search(tab, query),
-    vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
+    vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), commitView: vcs.commitView, gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
     project,
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
     settings: {

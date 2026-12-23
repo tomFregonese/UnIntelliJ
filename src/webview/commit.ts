@@ -154,13 +154,24 @@ function toggle(paths: readonly string[], value?: boolean): void {
   render();
 }
 
+/** The checkbox of a file: ticks the whole selection when the file is part of it, and moves to the file as a click on its name does. */
+function tick(path: string, value: boolean): void {
+  if (!selection.has(path)) {
+    selection = new Set([path]);
+  }
+  anchor = path;
+  lead = path;
+  toggle([...selection], value);
+  preview(path);
+}
+
 function icon(name: string): HTMLElement {
   return h('span', { className: `icon icon-${name}`, 'aria-hidden': 'true' });
 }
 
 function renderFile(file: FileItem, section: RowContext['webviewSection']): HTMLElement {
   const conflict = file.status === 'C';
-  const box = conflict ? undefined : h('input', { type: 'checkbox', checked: checked.has(file.path), tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), toggle(selection.has(file.path) ? [...selection] : [file.path], (e.target as HTMLInputElement).checked)) });
+  const box = conflict ? undefined : h('input', { type: 'checkbox', checked: checked.has(file.path), tabindex: -1, onClick: (e: Event) => (e.stopPropagation(), tick(file.path, (e.target as HTMLInputElement).checked)) });
   return h(
     'div',
     {
@@ -375,7 +386,8 @@ function render(): void {
   );
 
   const focusedId = document.activeElement?.id;
-  const hadListFocus = document.activeElement?.classList.contains('changes');
+  // A checkbox just clicked counts: the arrow keys go on from its row.
+  const hadListFocus = !!document.activeElement?.closest('.changes');
   // The list is rebuilt: keep where it was scrolled (a click or a refresh must not jump to the top).
   const scrollTop = document.querySelector('.changes')?.scrollTop ?? 0;
   app.replaceChildren(toolbar, list, commitArea);
@@ -396,7 +408,7 @@ function render(): void {
 
 let previewTimer: ReturnType<typeof setTimeout> | undefined;
 
-/** IntelliJ's diff preview: follows the selection, the list keeps the focus (debounced for arrow keys). */
+/** The diff on screen follows the selection, the list keeps the focus (debounced for arrow keys). */
 function preview(path: string): void {
   clearTimeout(previewTimer);
   previewTimer = setTimeout(() => vscode.postMessage({ type: 'preview', path }), 120);

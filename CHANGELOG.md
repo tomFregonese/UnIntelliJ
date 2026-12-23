@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.10
+
+- Project view: a click selects a file and leaves the keyboard in the list, so you can rename or copy it right away; a double click or Enter opens it, like IntelliJ.
+- Commit: a diff opens only with a double click or Enter. Once one is on screen, it follows the file you click, check or uncheck, and the arrow keys; the keyboard stays in the list.
+- Commit: the arrow keys go on working after a click on a checkbox.
+
 ## 0.9.9
 
 - The Project view is back at startup: VS Code opens the Explorer every time it starts, whatever was showing. UnIntelliJ now opens again the tool window you left (Project, Commit, Database or Maven), and the Project view for a project opened for the first time.

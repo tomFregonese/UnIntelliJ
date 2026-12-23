@@ -153,7 +153,7 @@ suite('Project view', function () {
     assert.ok((await vscode.env.clipboard.readText()).endsWith('pom.xml'));
   });
 
-  test('a click still opens its file while the tree is being read again', async () => {
+  test('a double click still opens its file while the tree is being read again', async () => {
     await snapshot();
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const reading = snapshot();
