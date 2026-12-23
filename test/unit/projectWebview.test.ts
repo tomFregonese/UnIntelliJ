@@ -137,6 +137,13 @@ describe('Project webview', () => {
     expect(row('p')).toBe(before);
   });
 
+  it('does not redraw while the pointer moves', async () => {
+    const before = row('p');
+    window.dispatchEvent(new MouseEvent('mousemove'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(row('p')).toBe(before);
+  });
+
   it('gives the files to the editor, the terminal and the chat when they are dragged out, and moves them inside', () => {
     const data = new Map<string, string>();
     const dataTransfer = { effectAllowed: '', dropEffect: '', types: [] as string[], setData: (type: string, value: string) => (data.set(type, value), dataTransfer.types.push(type)), getData: (type: string) => data.get(type) ?? '' };

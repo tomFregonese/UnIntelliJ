@@ -239,7 +239,7 @@ tree.addEventListener('click', (event) => {
 
 tree.addEventListener('keydown', (event) => {
   // The pointer stays where it was: its hover highlight would show a second row while the keyboard moves the selection.
-  document.body.classList.add('keyboard');
+  document.documentElement.classList.add('keyboard');
   const mods = modifiers(event);
   const page = Math.max(1, Math.floor(tree.clientHeight / ROW_HEIGHT) - 1);
   const outcome = onKey(rows, state, event.key, mods, page);
@@ -277,7 +277,8 @@ function typeName(event: KeyboardEvent): void {
   }
 }
 
-window.addEventListener('mousemove', () => document.body.classList.remove('keyboard'));
+// Not on the body: every change of its classes, even one that changes nothing, redraws the rows (the theme, see below).
+window.addEventListener('mousemove', () => document.documentElement.classList.remove('keyboard'));
 tree.addEventListener('scroll', renderSoon, { passive: true });
 new ResizeObserver(renderSoon).observe(tree);
 // The view was focused from outside (Alt+1, the Project button): the keyboard goes to the list.
