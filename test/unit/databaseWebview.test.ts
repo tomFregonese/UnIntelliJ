@@ -46,6 +46,16 @@ describe('Database tool window webview', () => {
     expect(sent.at(-1)).toEqual({ type: 'open', key: 'table:person' });
   });
 
+  it('does not redraw while the pointer moves (the mouse wheel stopped scrolling)', async () => {
+    // VS Code always gives the body the classes of the theme.
+    document.body.className = 'vscode-dark';
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const before = document.querySelector('.tree');
+    window.dispatchEvent(new MouseEvent('mousemove'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(document.querySelector('.tree')).toBe(before);
+  });
+
   it('toggles with the arrow and the keyboard', () => {
     rowEl('table:person').querySelector<HTMLElement>('.twisty')!.click();
     expect(sent.at(-1)).toEqual({ type: 'toggle', key: 'table:person' });

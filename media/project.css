@@ -41,7 +41,7 @@ body {
 }
 
 /* Not while the keyboard moves the selection (the pointer stays on its row): see the `keyboard` class. */
-body:not(.keyboard) .row:hover:not(.selected) {
+html:not(.keyboard) .row:hover:not(.selected) {
   background: var(--vscode-list-hoverBackground);
 }
 
