@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+
+- Git log: select several commits (Shift+click, Shift+Up / Down, Ctrl+click), then right-click › Squash Commits… makes one commit of them, with their messages joined and editable. Cherry-Pick works on several commits too.
+- Git log: Edit Commit Message (F2 or Shift+F6), on the last commit or an older one.
+- Git log: Undo Commit takes any commit of the branch back: its changes return to your local changes and its message to the Commit box; the later commits are kept.
+- **Changed:** Drop Commit now removes a commit together with its changes, like IntelliJ, after a warning. To keep the changes, as Drop Commit did until now, use Undo Commit.
+- Database view: the mouse wheel did not always scroll when the pointer was moving.
+
 ## 0.9.10
 
 - Project view: a click selects a file and leaves the keyboard in the list, so you can rename or copy it right away; a double click or Enter opens it, like IntelliJ.
