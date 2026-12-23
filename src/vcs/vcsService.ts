@@ -312,47 +312,64 @@ export class VcsService implements vscode.Disposable {
   }
 
   /**
-   * IntelliJ's Drop Commit: the commit leaves the branch and its changes go back to the local
-   * changes, the commits after it kept. The commit is moved last by a rebase, then undone with
-   * `reset --mixed`. If the later commits conflict without it, everything is undone and git's
-   * output is returned; undefined when dropped.
+   * IntelliJ's Drop Commit: the commit leaves the branch and its changes are lost, the commits after
+   * it and the local changes kept. If the later commits conflict without it, everything is undone and
+   * git's output is returned; undefined when dropped.
    */
   async dropCommit(hash: string): Promise<string | undefined> {
-    const repository = this.requireRepository();
-    try {
-      const later = (await this.git(['rev-list', '--reverse', `${hash}..HEAD`], false)).split('\n').filter(Boolean);
-      if (later.length > 0) {
-        const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-drop-'));
-        try {
-          const todo = path.join(dir, 'git-rebase-todo');
-          await writeFile(todo, [...later, hash].map((c) => `pick ${c}\n`).join(''));
-          const failure = await this.rebaseWithTodo(hash, todo);
-          if (failure !== undefined) {
-            return failure;
-          }
-        } finally {
-          await rm(dir, { recursive: true, force: true });
-        }
-      }
-      await this.git(['reset', '--mixed', 'HEAD~1'], false);
-      return undefined;
-    } finally {
-      await repository.status();
-    }
+    const later = await this.commitsAfter(hash);
+    return this.rewriteFrom(hash, [`drop ${hash}`, ...later.map((c) => `pick ${c}`)]);
+  }
+
+  /** The files of a commit that also have local changes: these could not be put back without the commit. */
+  async localChangesIn(hash: string): Promise<string[]> {
+    const names = async (args: string[]) => (await this.git([...args, '-z'], false)).split('\0').filter(Boolean);
+    const [changed, untracked, inCommit] = await Promise.all([
+      names(['diff', '--name-only', '--no-renames', 'HEAD']),
+      names(['ls-files', '--others', '--exclude-standard', '--full-name', ':/']),
+      names(['diff-tree', '--no-commit-id', '--name-only', '--no-renames', '-r', hash]),
+    ]);
+    const local = new Set([...changed, ...untracked]);
+    return inCommit.filter((name) => local.has(name));
   }
 
   /**
-   * IntelliJ's Undo Commit: the last commit leaves the branch, its changes are local changes again.
-   * Returns its message.
+   * Undo Commit, of any commit of the branch: it leaves the branch and its changes are local changes
+   * again, the commits after it kept. An older commit is first moved last by a rebase; if the later
+   * commits conflict without it, everything is undone and git's output is returned.
    */
-  async undoLastCommit(): Promise<string> {
+  async undoCommit(hash: string): Promise<string | undefined> {
     const repository = this.requireRepository();
-    const message = await this.lastCommitMessage();
-    const first = (await this.git(['rev-list', '--parents', '-n', '1', 'HEAD'], false)).trim().split(/\s+/).length === 1;
+    const later = await this.commitsAfter(hash);
+    if (later.length > 0) {
+      const failure = await this.rewriteFrom(hash, [...later, hash].map((c) => `pick ${c}`));
+      if (failure !== undefined) {
+        return failure;
+      }
+    }
+    const first = (await this.git(['rev-list', '--count', 'HEAD'], false)).trim() === '1';
     // `--soft`: a file the commit added stays an added file, not an unversioned one.
     await this.git(first ? ['update-ref', '-d', 'HEAD'] : ['reset', '--soft', 'HEAD~1'], false);
     await repository.status();
-    return message;
+    return undefined;
+  }
+
+  /** The commits of the branch after `hash`, oldest first. */
+  private async commitsAfter(hash: string): Promise<string[]> {
+    return (await this.git(['rev-list', '--reverse', `${hash}..HEAD`], false)).split('\n').filter(Boolean);
+  }
+
+  /** Replays the branch from `hash` with these rebase instructions; see {@link rebaseWithTodo}. */
+  private async rewriteFrom(hash: string, instructions: readonly string[]): Promise<string | undefined> {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-rewrite-'));
+    try {
+      const todo = path.join(dir, 'git-rebase-todo');
+      await writeFile(todo, instructions.map((line) => `${line}\n`).join(''));
+      return await this.rebaseWithTodo(hash, todo);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+      await this.requireRepository().status();
+    }
   }
 
   /** Whether a commit is on a remote branch, as last fetched. */
@@ -384,7 +401,7 @@ export class VcsService implements vscode.Disposable {
         }
       }
       const oldest = hashes.at(-1)!;
-      const later = (await this.git(['rev-list', '--reverse', `${oldest}..HEAD`], false)).split('\n').filter(Boolean);
+      const later = await this.commitsAfter(oldest);
       // An empty commit outside the branch, which only brings the message.
       const messageCommit = (await this.git(['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-F', messageFile], false)).trim();
       const todo = path.join(dir, 'git-rebase-todo');

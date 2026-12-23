@@ -1294,52 +1294,52 @@
         {
           "command": "unintellij.git.copyRevision",
           "group": "1_copy@1",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.checkoutRevision",
           "group": "2_branch@1",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.newBranchHere",
           "group": "2_branch@2",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.newTag",
           "group": "2_branch@3",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.revertCommit",
           "group": "3_change@2",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.resetToHere",
           "group": "3_change@3",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
-        },
-        {
-          "command": "unintellij.git.editCommitMessage",
-          "group": "4_history@2",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
-        },
-        {
-          "command": "unintellij.git.dropCommit",
-          "group": "4_history@4",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commit$/"
-        },
-        {
-          "command": "unintellij.git.cherryPick",
-          "group": "3_change@1",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^(last )?commits?$/"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.undoCommit",
           "group": "4_history@1",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^last commit$/"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
+        },
+        {
+          "command": "unintellij.git.editCommitMessage",
+          "group": "4_history@2",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
+        },
+        {
+          "command": "unintellij.git.dropCommit",
+          "group": "4_history@4",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
+        },
+        {
+          "command": "unintellij.git.cherryPick",
+          "group": "3_change@1",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commits?$/"
         },
         {
           "command": "unintellij.git.squashCommits",

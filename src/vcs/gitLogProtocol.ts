@@ -61,8 +61,8 @@ export type FromGitLog =
 
 /** Context of commit rows for VS Code's native webview context menu. */
 export interface CommitContext {
-  /** `commits` when several are selected; `last commit` for the one Undo Commit applies to. */
-  webviewSection: 'commit' | 'last commit' | 'commits';
+  /** `commits` when several are selected. */
+  webviewSection: 'commit' | 'commits';
   hash: string;
   /** Every selected commit, newest first. */
   hashes: string[];

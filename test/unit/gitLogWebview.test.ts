@@ -52,18 +52,18 @@ describe('Git log webview', () => {
 
   it('exposes the commit to the native context menu', () => {
     const context = JSON.parse(document.querySelector<HTMLElement>('.commit')!.dataset.vscodeContext!);
-    expect(context).toMatchObject({ webviewSection: 'last commit', hash: commits[0].hash });
+    expect(context).toMatchObject({ webviewSection: 'commit', hash: commits[0].hash });
   });
 
   it('selects several commits with Ctrl and Shift, for the menu', async () => {
     const row = (i: number) => document.querySelectorAll<HTMLElement>('.commit')[i];
     const context = (i: number) => JSON.parse(row(i).dataset.vscodeContext!);
-    expect(context(0).webviewSection).toBe('last commit');
+    expect(context(0).webviewSection).toBe('commit');
     row(1).click();
     expect(context(1)).toMatchObject({ webviewSection: 'commit', hashes: [commits[1].hash] });
     row(2).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
     expect(context(1)).toMatchObject({ webviewSection: 'commits', hashes: [commits[1].hash, commits[2].hash] });
-    expect(context(0).webviewSection).toBe('last commit');
+    expect(context(0).webviewSection).toBe('commit');
     expect(document.querySelector('.details')!.textContent).toBe('2 commits selected');
     row(2).dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
     expect(context(1).webviewSection).toBe('commit');

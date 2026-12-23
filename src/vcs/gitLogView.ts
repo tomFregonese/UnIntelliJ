@@ -64,7 +64,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       vscode.commands.registerCommand('unintellij.git.revertCommit', (ctx: CommitContext) => this.run(`Reverting ${short(ctx.hash)}`, ['revert', '--no-edit', ctx.hash])),
       vscode.commands.registerCommand('unintellij.git.resetToHere', (ctx: CommitContext) => this.reset(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.dropCommit', (ctx: CommitContext) => this.dropCommit(ctx.hash)),
-      vscode.commands.registerCommand('unintellij.git.undoCommit', () => this.guard(() => this.undoCommit())),
+      vscode.commands.registerCommand('unintellij.git.undoCommit', (ctx?: CommitContext) => this.guard(async () => this.undoCommit(ctx?.hash ?? (await this.vcs.git(['rev-parse', 'HEAD'], false)).trim()))),
       vscode.commands.registerCommand('unintellij.git.editCommitMessage', (ctx: CommitContext) => this.guard(() => this.startEditMessage([ctx.hash]))),
       vscode.commands.registerCommand('unintellij.git.squashCommits', (ctx: CommitContext) => this.guard(() => this.startEditMessage(ctx.hashes))),
     );
@@ -256,21 +256,31 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     }
   }
 
-  /** IntelliJ's Undo Commit: the last commit goes back to the local changes, its message to the Commit box. */
-  private async undoCommit(): Promise<void> {
-    const parents = (await this.vcs.git(['rev-list', '--parents', '-n', '1', 'HEAD'], false)).trim().split(/\s+/).length - 1;
-    if (parents > 1) {
-      void vscode.window.showWarningMessage(t('A merge commit cannot be undone.'));
+  /**
+   * Undo Commit, of any commit of the branch (IntelliJ: only the last one): its changes go back to the
+   * local changes, its message to the Commit box.
+   */
+  private async undoCommit(hash: string): Promise<void> {
+    const problem = await this.vcs.rewriteProblem(hash);
+    if (problem) {
+      void vscode.window.showWarningMessage(t('{0} cannot be undone: {1}', short(hash), problem));
       return;
     }
-    if (await this.vcs.isPushed('HEAD')) {
+    const message = (await this.vcs.git(['show', '--no-patch', '--format=%B', hash], false)).trim();
+    if (await this.vcs.isPushed(hash)) {
       const undo = t('Undo Commit');
-      const answer = await vscode.window.showWarningMessage(t('Undo the last commit?'), { modal: true, detail: t('It is already pushed: the branch will then need a force push.') }, undo);
+      const answer = await vscode.window.showWarningMessage(t('Undo commit {0} "{1}"?', short(hash), message.split('\n')[0]), { modal: true, detail: t('It is already pushed: the branch will then need a force push.') }, undo);
       if (answer !== undo) {
         return;
       }
     }
-    this.offerMessage(await this.vcs.undoLastCommit());
+    const conflict = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Undoing {0}', short(hash)) }, () => this.vcs.undoCommit(hash));
+    if (conflict !== undefined) {
+      this.log.warn(`Undo of ${hash} undone:\n${conflict}`);
+      void vscode.window.showWarningMessage(t('{0} was not undone: later commits depend on it. Nothing was changed.', short(hash)));
+    } else {
+      this.offerMessage(message);
+    }
     await this.refresh();
   }
 
@@ -303,9 +313,9 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
   }
 
   /**
-   * IntelliJ's Drop Commit: removes the commit from the current branch, its changes back in the
-   * local changes, the commits after it kept. Refused for a commit outside the branch, the first
-   * commit, and with merges on the way, which a rebase would flatten.
+   * IntelliJ's Drop Commit: removes the commit from the current branch with its changes, the commits
+   * after it kept. Refused for a commit outside the branch, the first commit, with merges on the way,
+   * which a rebase would flatten, and when files of the commit have local changes.
    */
   private async dropCommit(hash: string): Promise<void> {
     const git = (args: string[]) => this.vcs.git(args, false);
@@ -318,6 +328,11 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       void vscode.window.showWarningMessage(t('The first commit of the repository cannot be dropped.'));
       return;
     }
+    const local = await this.vcs.localChangesIn(hash);
+    if (local.length > 0) {
+      void vscode.window.showWarningMessage(t('{0} cannot be dropped: {1}', short(hash), t('you have local changes in its files ({0}). Commit them or roll them back first.', local.join(', '))));
+      return;
+    }
     const subject = (await git(['log', '-1', '--format=%s', hash])).trim();
     const pushed = await this.vcs.isPushed(hash);
     const drop = t('Drop');
@@ -325,14 +340,16 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       t('Drop commit {0} "{1}"?', short(hash), subject),
       {
         modal: true,
-        detail: [t('Its changes go back to your local changes; the commits after it are kept.'), pushed && t('It is already pushed: the branch will then need a force push.')].filter(Boolean).join('\n\n'),
+        detail: [t('Warning: its changes will be lost. To take the commit back but keep its changes, use Undo Commit instead.'), pushed && t('It is already pushed: the branch will then need a force push.')].filter(Boolean).join('\n\n'),
       },
       drop,
     );
     if (answer === drop) {
       try {
         const conflict = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Dropping {0}', short(hash)) }, () => this.vcs.dropCommit(hash));
-        if (conflict !== undefined) {
+        if (conflict === undefined) {
+          this.log.info(`Dropped ${hash} "${subject}"`);
+        } else {
           this.log.warn(`Drop of ${hash} undone:\n${conflict}`);
           void vscode.window.showWarningMessage(t('{0} was not dropped: later commits depend on it. Nothing was changed.', short(hash)));
         }

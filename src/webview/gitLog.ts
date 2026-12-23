@@ -148,9 +148,8 @@ const isSelected = (hash: string): boolean => hash === selected || alsoSelected.
 
 function commitContext(commit: CommitRow): string {
   const several = alsoSelected.size > 0 && isSelected(commit.hash);
-  const isLast = commit.refs.some((r) => r.kind === 'head');
   const context: CommitContext = {
-    webviewSection: several ? 'commits' : isLast ? 'last commit' : 'commit',
+    webviewSection: several ? 'commits' : 'commit',
     hash: commit.hash,
     hashes: several ? commits.map((c) => c.hash).filter(isSelected) : [commit.hash],
     preventDefaultContextMenuItems: true,

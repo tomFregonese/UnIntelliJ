@@ -215,10 +215,60 @@ suite('Version control', function () {
     test('Undo Commit puts the changes back, an added file still added', async () => {
       commitFile('four.txt', '4\n', 'Four');
       const parent = hash('HEAD~1');
-      assert.strictEqual((await service().undoLastCommit()).trim(), 'Four');
+      assert.strictEqual(await service().undoCommit(hash('HEAD')), undefined);
       assert.strictEqual(hash('HEAD'), parent);
       assert.strictEqual(git('status', '--porcelain', 'four.txt').trim(), 'A  four.txt');
       git('rm', '-f', '--cached', 'four.txt');
+      rmSync(file('four.txt'));
+    });
+
+    test('Undo Commit of an older commit keeps the later ones, its changes and the local ones', async () => {
+      writeFileSync(file('a.txt'), 'local change\n');
+      commitFile('five.txt', '5\n', 'Five');
+      commitFile('six.txt', '6\n', 'Six');
+      assert.strictEqual(await service().undoCommit(hash('HEAD~1')), undefined);
+      assert.deepStrictEqual(subjects(2), ['Six', 'Two']);
+      assert.strictEqual(git('status', '--porcelain', 'five.txt').trim(), 'A  five.txt');
+      assert.strictEqual(readFileSync(file('five.txt'), 'utf8'), '5\n');
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+      git('commit', '-m', 'Five', 'five.txt');
+    });
+
+    test('Drop Commit loses the changes of the commit, older or last, and nothing else', async () => {
+      // Six, then Five.
+      assert.strictEqual(await service().dropCommit(hash('HEAD~1')), undefined);
+      assert.deepStrictEqual(subjects(2), ['Five', 'Two']);
+      assert.strictEqual(existsSync(file('six.txt')), false);
+      assert.strictEqual(await service().dropCommit(hash('HEAD')), undefined);
+      assert.deepStrictEqual(subjects(1), ['Two']);
+      assert.strictEqual(existsSync(file('five.txt')), false);
+      assert.strictEqual(git('status', '--porcelain').trim(), 'M a.txt');
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+    });
+
+    test('Undo and Drop change nothing when a later commit depends on the commit', async () => {
+      commitFile('two.txt', '2 changed\n', 'Two again');
+      commitFile('two.txt', '2 changed twice\n', 'Two at last');
+      const head = hash('HEAD');
+      assert.notStrictEqual(await service().undoCommit(hash('HEAD~1')), undefined);
+      assert.notStrictEqual(await service().dropCommit(hash('HEAD~1')), undefined);
+      assert.strictEqual(hash('HEAD'), head);
+      assert.strictEqual(git('status', '--porcelain').trim(), 'M a.txt');
+      git('reset', '--hard', 'HEAD~2');
+      writeFileSync(file('a.txt'), 'local change\n');
+    });
+
+    test('the local changes that stand in the way of a drop are found, a new file too', async () => {
+      commitFile('four.txt', '4\n', 'Four');
+      assert.deepStrictEqual(await service().localChangesIn(hash('HEAD')), []);
+      writeFileSync(file('four.txt'), '4 changed\n');
+      assert.deepStrictEqual(await service().localChangesIn(hash('HEAD')), ['four.txt']);
+      git('rm', '--cached', '-q', 'four.txt');
+      git('commit', '-q', '-m', 'No four');
+      assert.deepStrictEqual(await service().localChangesIn(hash('HEAD')), ['four.txt']);
+      git('reset', '--soft', 'HEAD~2');
+      git('reset', '-q');
+      rmSync(file('four.txt'));
     });
   });
 
