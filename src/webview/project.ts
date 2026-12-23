@@ -229,7 +229,9 @@ tree.addEventListener('click', (event) => {
   if (!mods.shift && !mods.mod) {
     if (row.node.dir) {
       toggle(row.node.id, !row.open);
-    } else {
+    } else if (event.detail === 2) {
+      // Like IntelliJ, one click only selects a file: the keyboard stays in the list (rename, copy…). Not
+      // `dblclick`: the first click redraws the rows, so the two clicks are not on the same element.
       post({ type: 'open', id: row.node.id });
     }
   }
