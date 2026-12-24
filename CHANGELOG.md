@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.1
+
+- Project view and Git: when a file you create or paste is ignored by Git, a message says which rule does it, with its file and line. Add Anyway adds the file, Open Rule goes to the line.
+- Project view: Add to Git, in the menu of unversioned and ignored files.
+- Project view: a click on a folder only selects it. Its arrow or a double click opens and closes it.
+- Show Usages (Ctrl+click on a declaration): the imports come last, behind "Show N imports". A class used in one place opens there directly.
+
 ## 0.12.0
 
 - Run/Debug Configurations: a new type, Database Script, runs a `.sql` file on the data source of your choice, or on one asked at each run. Edit Configurations… › + now offers npm and Database Script. A script that empties or drops tables asks first, naming the database.
