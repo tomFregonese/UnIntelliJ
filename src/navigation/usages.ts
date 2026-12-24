@@ -6,7 +6,7 @@ import { PopupBridge } from './popupBridge';
 import { t } from '../i18n/i18n';
 import { fileIconPath } from '../search/fileIcons';
 import { openLocation } from '../search/searchEverywhere';
-import { covers, ctrlClickTarget, isTestPath, matchRange, Spot, usagesOf } from './usagesLogic';
+import { covers, ctrlClickTarget, importLines, isTestPath, matchRange, Spot, usagesOf } from './usagesLogic';
 
 
 /** More would make the popup slow to fill and useless to read (IntelliJ also pages them). */
@@ -22,6 +22,10 @@ function located(location: vscode.Location | vscode.LocationLink): Located {
 
 const OPEN_TO_SIDE: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('split-horizontal'), tooltip: t('Open to the Side') };
 
+function showImports(count: number): string {
+  return count === 1 ? t('Show 1 import') : t('Show {0} imports', count);
+}
+
 /**
  * IntelliJ's Go to Declaration or Usages (Ctrl+B, Ctrl+click) and Show Usages (Ctrl+Alt+F7): a
  * popup listing each usage with its file icon, line and file, instead of VS Code's peek view.
@@ -29,7 +33,7 @@ const OPEN_TO_SIDE: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('
 export class Usages {
   private readonly colors: CodeColors;
   /** The usages shown in the window's popup, by popup id (the newest only). */
-  private shown: { id: number; spots: Located[] } | undefined;
+  private shown: { id: number; spots: Located[]; more?: () => void } | undefined;
   private popups = 0;
   private readonly icons = new Map<string, string>();
 
@@ -50,6 +54,9 @@ export class Usages {
                 this.colors.setWindowClasses(message.classes.filter((c) => typeof c === 'string'));
               }
               const spot = message.type === 'open' && this.shown?.id === message.id ? this.shown.spots[message.index] : undefined;
+              if (message.type === 'open' && this.shown?.id === message.id && message.index === this.shown.spots.length) {
+                this.shown.more?.();
+              }
               if (spot) {
                 this.shown = undefined;
                 void openLocation(spot.uri, message.type === 'open' && message.toSide, new vscode.Position(spot.start.line, spot.start.character), spot.end.line === spot.start.line ? spot.end.character - spot.start.character : 0);
@@ -95,7 +102,7 @@ export class Usages {
       case 'declaration':
         return openLocation(declarations[0].uri, false, new vscode.Position(declarations[0].start.line, declarations[0].start.character));
       case 'choose':
-        return this.pick(declarations, t('Choose Declaration'));
+        return this.pick(declarations, [], t('Choose Declaration'));
     }
   }
 
@@ -104,7 +111,11 @@ export class Usages {
     const [declarations, references] = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t('Searching for usages of {0}…', word) }, () =>
       Promise.all([known ?? this.declarations(document, position), vscode.commands.executeCommand<vscode.Location[]>('vscode.executeReferenceProvider', document.uri, position)]),
     );
-    const usages = usagesOf((references ?? []).map(located), declarations);
+    const all = usagesOf((references ?? []).map(located), declarations);
+    const inImports = await this.inImports(all);
+    // An import says little about where a class is used: imports come last, on demand. Alone, they are all there is.
+    const used = all.filter((spot) => !inImports.has(spot));
+    const [usages, imports] = used.length > 0 ? [used, [...inImports]] : [all, []];
     if (usages.length === 0) {
       void vscode.window.showInformationMessage(t('No usages of {0} found.', word));
       return;
@@ -112,22 +123,35 @@ export class Usages {
     if (usages.length === 1) {
       return openLocation(usages[0].uri, false, new vscode.Position(usages[0].start.line, usages[0].start.character), usages[0].end.character - usages[0].start.character);
     }
-    if (await this.popup(usages, word)) {
+    if (await this.popup(usages.slice(0, MAX_USAGES), imports.slice(0, MAX_USAGES), word, usages.length)) {
       return;
     }
-    await this.pick(usages, usages.length > MAX_USAGES ? t('Usages of {0} (first {1} of {2})', word, MAX_USAGES, usages.length) : t('Usages of {0} ({1})', word, usages.length));
+    await this.pick(usages, imports, usages.length > MAX_USAGES ? t('Usages of {0} (first {1} of {2})', word, MAX_USAGES, usages.length) : t('Usages of {0} ({1})', word, usages.length));
+  }
+
+  /** The usages that are in an import statement. */
+  private async inImports(usages: readonly Located[]): Promise<Set<Located>> {
+    const files = new Map(usages.map((spot) => [spot.path, spot.uri]));
+    const lines = new Map<string, Set<number>>();
+    await Promise.all(
+      [...files].map(async ([key, uri]) => {
+        const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === key);
+        const text = open?.getText() ?? (await Promise.resolve(vscode.workspace.fs.readFile(uri)).then((data) => Buffer.from(data).toString('utf8'), () => ''));
+        lines.set(key, importLines(text));
+      }),
+    );
+    return new Set(usages.filter((spot) => lines.get(spot.path)!.has(spot.start.line)));
   }
 
   /**
    * IntelliJ's Show Usages popup, drawn in the window by Islands+ (VS Code's API has no such popup):
    * each usage's line of code in the editor's colors with the usage marked, its file and line number,
-   * test code on a green background. False when Islands+ is not running in this window.
+   * test code on a green background. The last row adds the imports. False when Islands+ is not running in this window.
    */
-  private async popup(usages: readonly Located[], word: string): Promise<boolean> {
+  private async popup(spots: readonly Located[], imports: readonly Located[], word: string, total: number, selected = 0): Promise<boolean> {
     if (!this.bridge?.connected) {
       return false;
     }
-    const spots = usages.slice(0, MAX_USAGES);
     const wanted: WantedLines = new Map();
     for (const spot of spots) {
       const entry = wanted.get(spot.path) ?? { uri: spot.uri, lines: new Set<number>() };
@@ -145,23 +169,27 @@ export class Usages {
           segments: line?.segments ?? [],
           match: line ? matchRange(spot, line.indent, ' '.repeat(line.indent) + line.segments.map((s) => s.text).join(''), word) : undefined,
           file: name,
-          line: spot.start.line + 1,
+          line: String(spot.start.line + 1),
           path: vscode.workspace.asRelativePath(spot.uri, true),
           test: isTestPath(spot.uri.path),
         };
       }),
     );
+    if (imports.length > 0) {
+      rows.push({ icon: '', segments: [{ text: showImports(imports.length) }], match: undefined, file: '', line: '', path: '', test: false });
+    }
     const id = ++this.popups;
-    this.shown = { id, spots };
+    this.shown = { id, spots: [...spots], more: imports.length > 0 ? () => void this.popup([...spots, ...imports], [], word, total + imports.length, spots.length) : undefined };
     return this.bridge.send({
       type: 'usages',
       id,
       title: t('Usages of'),
       symbol: word,
       scope: t('in Project Files'),
-      count: usages.length > MAX_USAGES ? t('first {0} of {1} usages', MAX_USAGES, usages.length) : usages.length === 1 ? t('1 usage') : t('{0} usages', usages.length),
+      count: total > spots.length ? t('first {0} of {1} usages', spots.length, total) : t('{0} usages', total),
       empty: t('Nothing matches'),
       rows,
+      selected,
     });
   }
 
@@ -177,8 +205,8 @@ export class Usages {
   }
 
   /** The list: file icon, the line's code, then file name and line number, like IntelliJ. */
-  private async pick(spots: readonly Located[], title: string): Promise<void> {
-    const shown = spots.slice(0, MAX_USAGES);
+  private async pick(spots: readonly Located[], imports: readonly Located[], title: string): Promise<void> {
+    const shown = [...spots.slice(0, MAX_USAGES), ...imports.slice(0, MAX_USAGES)];
     const documents = new Map<string, vscode.TextDocument | undefined>();
     await Promise.all(
       [...new Set(shown.map((s) => s.path))].map(async (key) => {
@@ -186,7 +214,7 @@ export class Usages {
         documents.set(key, await Promise.resolve(vscode.workspace.openTextDocument(uri)).catch(() => undefined));
       }),
     );
-    type Item = vscode.QuickPickItem & { spot?: Located };
+    type Item = vscode.QuickPickItem & { spot?: Located; more?: boolean };
     const toItem = (spot: Located): Item => {
       const name = path.posix.basename(spot.uri.path);
       const line = documents.get(spot.path)?.lineAt(Math.min(spot.start.line, documents.get(spot.path)!.lineCount - 1)).text.trim() ?? '';
@@ -199,20 +227,27 @@ export class Usages {
       };
     };
     // Test code apart, as IntelliJ shows it on green (a Quick Pick has no row colors).
-    const tests = shown.filter((spot) => isTestPath(spot.uri.path));
+    const listed = shown.slice(0, Math.min(spots.length, MAX_USAGES));
+    const tests = listed.filter((spot) => isTestPath(spot.uri.path));
     const items: Item[] = [
-      ...shown.filter((spot) => !isTestPath(spot.uri.path)).map(toItem),
+      ...listed.filter((spot) => !isTestPath(spot.uri.path)).map(toItem),
       ...(tests.length ? [{ label: t('Test code'), kind: vscode.QuickPickItemKind.Separator }, ...tests.map(toItem)] : []),
     ];
     const quickPick = vscode.window.createQuickPick<Item>();
     quickPick.title = title;
     quickPick.placeholder = t('Type to filter · Enter opens');
     quickPick.matchOnDescription = true;
-    quickPick.items = items;
+    // The separator ends the test code; the row stays whatever is typed.
+    const more: Item[] = [{ label: t('Imports'), kind: vscode.QuickPickItemKind.Separator }, { label: `$(ellipsis) ${showImports(imports.length)}`, alwaysShow: true, more: true }];
+    quickPick.items = imports.length > 0 ? [...items, ...more] : items;
     // Keep the file / line order.
     (quickPick as unknown as { sortByLabel: boolean }).sortByLabel = false;
     const open = (item: Item | undefined, toSide: boolean) => {
-      if (item?.spot) {
+      if (item?.more) {
+        const added = shown.slice(listed.length).map(toItem);
+        quickPick.items = [...items, more[0], ...added];
+        quickPick.activeItems = added.slice(0, 1);
+      } else if (item?.spot) {
         quickPick.hide();
         void openLocation(item.spot.uri, toSide, new vscode.Position(item.spot.start.line, item.spot.start.character), item.spot.end.line === item.spot.start.line ? item.spot.end.character - item.spot.start.character : 0);
       }
