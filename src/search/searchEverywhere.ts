@@ -12,6 +12,7 @@ import { NavigationHistory } from './history';
 import { matchFile, matchName, parseQuery, ParsedQuery, rank } from './matcher';
 import { searchText } from './ripgrep';
 import { symbolIconPath } from './symbolIcons';
+import { isCode } from './textPattern';
 import { t } from '../i18n/i18n';
 
 export const TABS = ['all', 'classes', 'files', 'symbols', 'actions', 'text'] as const;
@@ -77,6 +78,8 @@ export class SearchEverywhere implements vscode.Disposable {
   private cancellation: vscode.CancellationTokenSource | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private actions: ActionEntry[] | undefined;
+  /** Opened on code selected in a diff: its place in the file, the first row as long as the text is the same. */
+  private origin: { text: string; item: SearchItem } | undefined;
   /** Last text typed, offered again (selected) when the popup reopens, like IntelliJ. */
   private lastQuery: { value: string; at: number } | undefined;
   /**
@@ -138,6 +141,7 @@ export class SearchEverywhere implements vscode.Disposable {
     this.autoIncluded = false;
     this.pages = 0;
     this.actions = undefined;
+    this.origin = initialValue === undefined && tab === 'all' ? this.selectedInDiff() : undefined;
 
     const quickPick = vscode.window.createQuickPick<SearchItem>();
     this.quickPick = quickPick;
@@ -190,6 +194,25 @@ export class SearchEverywhere implements vscode.Disposable {
     this.refreshChrome();
     quickPick.show();
     this.scheduleUpdate(0);
+  }
+
+  /** In a diff, IntelliJ's Jump to Source: the file itself, on the selected line (the closest same line, from the old side). */
+  private selectedInDiff(): { text: string; item: SearchItem } | undefined {
+    const editor = vscode.window.activeTextEditor;
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    if (!editor || editor.selection.isEmpty || !editor.selection.isSingleLine || !(input instanceof vscode.TabInputTextDiff) || input.modified.scheme !== 'file') {
+      return undefined;
+    }
+    const { start } = editor.selection;
+    const text = editor.document.getText(editor.selection);
+    const lineText = editor.document.lineAt(start.line).text;
+    const lines = vscode.workspace.textDocuments.find((d) => d.uri.toString() === input.modified.toString())?.getText().split(/\r?\n/) ?? [];
+    const line = lines.reduce<number | undefined>((best, l, i) => (l === lineText && (best === undefined || Math.abs(i - start.line) < Math.abs(best - start.line)) ? i : best), undefined);
+    if (line === undefined) {
+      return undefined; // removed since
+    }
+    const item = this.textItem(input.modified, lineText.trim().slice(0, 150), `${vscode.workspace.asRelativePath(input.modified)}:${line + 1}`, line, start.character, text.length);
+    return { text, item: { ...item, remember: undefined } };
   }
 
   switchTab(tab: TabId): void {
@@ -266,23 +289,33 @@ export class SearchEverywhere implements vscode.Disposable {
     const raw = quickPick.value;
     const query = parseQuery(raw);
     quickPick.busy = true;
+    const origin: SearchItem[] = this.origin?.text === raw && this.tab === 'all' ? [{ label: t('Selected Code'), kind: vscode.QuickPickItemKind.Separator }, this.origin.item] : [];
+    if (origin.length > 0 && quickPick.items.length === 0) {
+      this.showItems(quickPick, origin.map((i) => ({ ...i, alwaysShow: true })));
+    }
     const chosen = this.chosenItems(raw, query);
     // A slow provider (a language server): the results chosen before for this text come at once.
     const early =
       chosen.length > 0
         ? setTimeout(() => {
             if (generation === this.generation && this.quickPick) {
-              this.showItems(quickPick, chosen.map((i) => ({ ...i, alwaysShow: true })));
+              this.showItems(quickPick, [...origin, ...chosen].map((i) => ({ ...i, alwaysShow: true })));
             }
           }, CHOSEN_FIRST_MS)
         : undefined;
     try {
       let items = await this.itemsFor(this.tab, raw, query, cancellation.token);
+      if (generation !== this.generation) {
+        return; // cancelled: no result does not mean that the project has none
+      }
       // IntelliJ: nothing in the project, so look in libraries and build output too.
       if (!this.includeNonProject && this.tab !== 'actions' && raw.trim() !== '' && !hasResults(items)) {
         this.includeNonProject = true;
         this.autoIncluded = true;
         items = await this.itemsFor(this.tab, raw, query, cancellation.token);
+        if (generation !== this.generation) {
+          return;
+        }
         if (!hasResults(items)) {
           this.includeNonProject = false;
           this.autoIncluded = false;
@@ -300,7 +333,7 @@ export class SearchEverywhere implements vscode.Disposable {
         return;
       }
       const hintItems: SearchItem[] = hint ? [{ label: hint.label, detail: hint.detail, run: () => (quickPick.hide(), void hint.run()) }] : [];
-      this.showItems(quickPick, [...hintItems, ...withChosen(chosen, items), ...this.indexingRow(raw), ...this.footer(raw)].map((i) => ({ ...i, alwaysShow: true })));
+      this.showItems(quickPick, [...hintItems, ...origin, ...withChosen(chosen, items), ...this.indexingRow(raw), ...this.footer(raw)].map((i) => ({ ...i, alwaysShow: true })));
     } catch (error) {
       this.log.error(`Search Everywhere failed: ${String(error)}`);
     } finally {
@@ -450,6 +483,13 @@ export class SearchEverywhere implements vscode.Disposable {
   private async allItems(raw: string, query: ParsedQuery, token: vscode.CancellationToken): Promise<SearchItem[]> {
     if (raw.trim() === '') {
       return this.recentItems(query, 15);
+    }
+    // A piece of code: no file, class or symbol has such a name, and language servers are slow to say so.
+    if (isCode(raw)) {
+      const code = await this.textItems(raw, token, LIMITS.allText + this.pages * 10);
+      if (code.length > 0) {
+        return [{ label: t('Text'), kind: vscode.QuickPickItemKind.Separator }, ...code];
+      }
     }
     // Each "More" adds 10 rows to every section, like IntelliJ's "... more" in the All tab.
     const limit = LIMITS.all + this.pages * 10;

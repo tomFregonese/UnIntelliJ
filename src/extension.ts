@@ -20,7 +20,7 @@ import { SpringProperties } from './spring/springProperties';
 import { registerNavigationCommands } from './navigation/commands';
 import { PopupBridge } from './navigation/popupBridge';
 import { JavaServer } from './settings/javaServer';
-import type { TabId } from './search/searchEverywhere';
+import type { SearchEverywhere, TabId } from './search/searchEverywhere';
 import { registerSettingsCommands } from './settings/commands';
 import { SetupPrompt } from './settings/setupPrompt';
 import { ExtensionPacks, setExtensionsFolder } from './settings/packInstaller';
@@ -45,6 +45,8 @@ export interface UnIntelliJApi {
   appearanceIdle(): Promise<void>;
   /** Search Everywhere results for a tab and query, without UI (used by tests). */
   search(tab: TabId, query: string): Promise<vscode.QuickPickItem[]>;
+  /** The Search Everywhere popup (used by tests). */
+  searchEverywhere: SearchEverywhere;
   /** Version control service and Commit tool window (used by tests). */
   vcs: { service: VcsService; commitState(): CommitViewState; commitView: CommitView; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
   /** Project tool window (used by tests). */
@@ -180,6 +182,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     integrations: detectIntegrations,
     appearanceIdle: () => themeSync.idle(),
     search: (tab, query) => navigation.searchEverywhere.search(tab, query),
+    searchEverywhere: navigation.searchEverywhere,
     vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), commitView: vcs.commitView, gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
     project,
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
