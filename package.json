@@ -691,6 +691,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.project.addToGit",
+        "title": "%command.unintellij.project.addToGit%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.project.revealInOs",
         "title": "%command.unintellij.project.revealInOs%",
         "category": "%command.category%"
@@ -1089,6 +1094,10 @@
           "when": "false"
         },
         {
+          "command": "unintellij.project.addToGit",
+          "when": "false"
+        },
+        {
           "command": "unintellij.project.revealInOs",
           "when": "false"
         },
@@ -1230,6 +1239,11 @@
           "command": "unintellij.project.delete",
           "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
           "group": "3_modify@2"
+        },
+        {
+          "command": "unintellij.project.addToGit",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/ && notInGit",
+          "group": "3_modify@3"
         },
         {
           "command": "unintellij.project.revealInOs",

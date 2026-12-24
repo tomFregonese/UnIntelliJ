@@ -228,12 +228,12 @@ tree.addEventListener('click', (event) => {
   }
   setSelection(click(rows, state, row.node.id, mods));
   render();
-  if (!mods.shift && !mods.mod) {
+  // Like IntelliJ, one click only selects: the arrow or a double click opens a folder, a double click opens a file.
+  // Not `dblclick`: the first click redraws the rows, so the two clicks are not on the same element.
+  if (event.detail === 2 && !mods.shift && !mods.mod) {
     if (row.node.dir) {
       toggle(row.node.id, !row.open);
-    } else if (event.detail === 2) {
-      // Like IntelliJ, one click only selects a file: the keyboard stays in the list (rename, copy…). Not
-      // `dblclick`: the first click redraws the rows, so the two clicks are not on the same element.
+    } else {
       post({ type: 'open', id: row.node.id });
     }
   }
@@ -307,7 +307,7 @@ tree.addEventListener(
       renderSoon();
     }
     const webviewSection = row.node.kind === 'file' || row.node.kind === 'folder' ? row.node.kind : 'other';
-    tree.dataset.vscodeContext = JSON.stringify({ webviewSection, ids: state.selected, preventDefaultContextMenuItems: true } satisfies ProjectContext);
+    tree.dataset.vscodeContext = JSON.stringify({ webviewSection, ids: state.selected, notInGit: statusOf(row.node) === 'U' || isIgnored(row.node.id, ignored), preventDefaultContextMenuItems: true } satisfies ProjectContext);
   },
   true,
 );

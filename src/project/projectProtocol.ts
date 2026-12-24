@@ -61,5 +61,7 @@ export interface ProjectContext {
   webviewSection: 'file' | 'folder' | 'other';
   /** The rows the command applies to: the selection when the clicked row is part of it. */
   ids: string[];
+  /** The clicked row is not in Git: unversioned or ignored. */
+  notInGit: boolean;
   preventDefaultContextMenuItems: true;
 }

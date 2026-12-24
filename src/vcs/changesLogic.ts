@@ -98,6 +98,29 @@ export function mergeChanges(raw: readonly RawChange[]): FileChange[] {
   return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/** The rule that makes Git ignore a path. */
+export interface IgnoreRule {
+  path: string;
+  /** File of the rule, relative to the repository or absolute (the user's global one). */
+  source: string;
+  /** 1-based. */
+  line: number;
+  pattern: string;
+}
+
+/** Reads `git check-ignore -v -z`: source, line, pattern and path of each match, those that un-ignore (`!…`) left out. */
+export function parseCheckIgnore(output: string): IgnoreRule[] {
+  const fields = output.split('\0');
+  const rules: IgnoreRule[] = [];
+  for (let i = 0; i + 3 < fields.length; i += 4) {
+    const [source, line, pattern, path] = fields.slice(i, i + 4);
+    if (!pattern.startsWith('!')) {
+      rules.push({ path, source, line: Number(line), pattern });
+    }
+  }
+  return rules;
+}
+
 export interface CommitPlan {
   /** Staged files that are not part of this commit: unstage them first. */
   unstage: string[];

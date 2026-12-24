@@ -24,6 +24,7 @@ const deliver = async (data: ToProjectView) => {
 const rows = () => [...document.querySelectorAll<HTMLElement>('.row')];
 const row = (name: string) => rows().find((r) => r.querySelector('.name')!.textContent === name)!;
 const names = () => rows().map((r) => r.querySelector('.name')!.textContent);
+const doubleClick = (name: string) => [1, 2].forEach((detail) => row(name).dispatchEvent(new MouseEvent('click', { bubbles: true, detail })));
 const tree = () => document.querySelector<HTMLElement>('.tree')!;
 const press = (key: string, init: KeyboardEventInit = {}) => tree().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
 
@@ -51,13 +52,16 @@ describe('Project webview', () => {
     expect(row('pom.xml').querySelector('img')!.getAttribute('src')).toBe('vscode-resource://icons/files/java.svg');
   });
 
-  it('opens a folder with a click and asks the extension for its children', async () => {
+  it('selects a folder with a click, opens it with a double click or its arrow, and asks for its children', async () => {
     row('doc').click();
+    expect(sent.at(-1)).toEqual({ type: 'select', ids: [id('/doc')] });
+    expect(row('doc').getAttribute('aria-expanded')).toBe('false');
+    doubleClick('doc');
     expect(sent.at(-1)).toEqual({ type: 'expand', id: id('/doc'), open: true });
     expect(row('doc').getAttribute('aria-expanded')).toBe('true');
     await deliver({ type: 'children', children: { [id('/doc')]: [file('/doc/readme.md')] } });
     expect(names()).toContain('readme.md');
-    row('doc').click();
+    row('doc').querySelector<HTMLElement>('.chevron')!.click();
     expect(sent.at(-1)).toEqual({ type: 'expand', id: id('/doc'), open: false });
     expect(names()).not.toContain('readme.md');
   });
@@ -93,7 +97,7 @@ describe('Project webview', () => {
   });
 
   it('moves with the arrows and opens or closes folders with Right and Left', () => {
-    row('src').click();
+    doubleClick('src');
     press('ArrowDown');
     expect(sent.at(-1)).toEqual({ type: 'select', ids: [id('/src/A.java')] });
     press('ArrowLeft');
@@ -114,7 +118,7 @@ describe('Project webview', () => {
     row('pom.xml').click();
     row('notes.txt').dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
     row('notes.txt').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
-    expect(JSON.parse(tree().dataset.vscodeContext!)).toEqual({ webviewSection: 'file', ids: [id('/pom.xml'), id('/notes.txt')], preventDefaultContextMenuItems: true });
+    expect(JSON.parse(tree().dataset.vscodeContext!)).toEqual({ webviewSection: 'file', ids: [id('/pom.xml'), id('/notes.txt')], notInGit: true, preventDefaultContextMenuItems: true });
     // The menu of a row outside the selection is the row's own.
     row('src').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
     expect(JSON.parse(tree().dataset.vscodeContext!)).toMatchObject({ webviewSection: 'folder', ids: [id('/src')] });
