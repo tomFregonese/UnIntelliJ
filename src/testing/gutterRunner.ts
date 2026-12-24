@@ -495,7 +495,9 @@ export class GutterRunner implements vscode.Disposable {
       }
     }
     // Other tests ran: the exit code says nothing about the files left out.
-    const ran = code === 0 || [...files.values()].some((file) => file.tests.length > 0);
+    const reported = [...files.values()].some((file) => file.tests.length > 0);
+    const ran = code === 0 || reported;
+    const counts = { passed: 0, failed: 0, skipped: 0 };
     for (const { item, action } of leaves) {
       const uri = item.uri!;
       const results = files.get(uri.toString())!;
@@ -503,6 +505,9 @@ export class GutterRunner implements vscode.Disposable {
       const result = names && resultOf(names, results.tests);
       if (result?.output) {
         run.appendOutput(result.output.replace(/\r?\n/g, '\r\n'), undefined, item);
+      }
+      if (result) {
+        counts[result.outcome]++;
       }
       if (result?.outcome === 'passed') {
         run.passed(item, result.ms);
@@ -524,6 +529,12 @@ export class GutterRunner implements vscode.Disposable {
       } else {
         run.errored(item, new vscode.TestMessage(exitMessage));
       }
+    }
+    if (reported) {
+      run.appendOutput(`${t('{0} failed, {1} passed, {2} skipped', counts.failed, counts.passed, counts.skipped)}\r\n`);
+      // The command's own output may end with a success although tests failed. Without results (the code does
+      // not compile), it is the one to read.
+      void vscode.commands.executeCommand('workbench.panel.testResults.view.focus', { preserveFocus: true });
     }
   }
 

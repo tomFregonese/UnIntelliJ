@@ -484,6 +484,7 @@ export const FR: Record<string, string> = {
   "{0} test files": "{0} fichiers de test",
   "Run All Tests": "Exécuter tous les tests",
   "Debug All Tests": "Déboguer tous les tests",
+  "{0} failed, {1} passed, {2} skipped": "{0} en échec, {1} réussis, {2} ignorés",
   "Tests in {0}": "Tests dans {0}",
   "No tests in {0}": "Aucun test dans {0}",
   "Debugging Java tests needs the \"Debugger for Java\" extension; running instead.": "Le débogage des tests Java nécessite l'extension « Debugger for Java » ; exécution simple à la place.",
