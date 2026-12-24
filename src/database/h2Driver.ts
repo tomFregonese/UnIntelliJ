@@ -4,11 +4,12 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { DATA_DIR } from '../config/dataDir';
 import { t } from '../i18n/i18n';
 import { JdbcBridge } from './jdbcBridge';
 import { compareVersions, H2_DOWNLOAD_VERSION, h2JarVersion } from './h2DriverLogic';
 
-const DRIVERS_DIR = path.join(process.env.UNINTELLIJ_DATA_DIR ?? path.join(os.homedir(), '.unintellij'), 'drivers');
+const DRIVERS_DIR = path.join(DATA_DIR, 'drivers');
 
 /** Maven's local repository: `<localRepository>` of ~/.m2/settings.xml, else ~/.m2/repository. */
 function mavenRepository(): string {
