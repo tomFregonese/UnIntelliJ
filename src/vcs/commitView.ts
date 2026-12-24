@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { openFile } from '../editor/openFile';
 import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { getSetting } from '../config/settings';
@@ -43,7 +44,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       }),
       vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('unintellij') && this.postState()),
       vscode.commands.registerCommand('unintellij.commit.showDiff', (ctx: RowContext) => this.forPaths(ctx, (p) => Promise.all(p.map((x) => this.showDiff(x, false))))),
-      vscode.commands.registerCommand('unintellij.commit.jumpToSource', (ctx: RowContext) => this.forPaths(ctx, (p) => Promise.all(p.map((x) => vscode.window.showTextDocument(vscode.Uri.file(x), { preview: false }))))),
+      vscode.commands.registerCommand('unintellij.commit.jumpToSource', (ctx: RowContext) => this.forPaths(ctx, (p) => Promise.all(p.map((x) => openFile(vscode.Uri.file(x), { preview: false }))))),
       vscode.commands.registerCommand('unintellij.commit.rollback', (ctx: RowContext) => this.forPaths(ctx, (p) => this.rollback(p))),
       vscode.commands.registerCommand('unintellij.commit.addToVcs', (ctx: RowContext) => this.forPaths(ctx, (p) => this.vcs.addToVcs(p))),
       vscode.commands.registerCommand('unintellij.commit.moveToChangelist', (ctx: RowContext) => this.forPaths(ctx, (p) => this.moveToChangelist(p))),
@@ -349,9 +350,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     const options = { preview: true, preserveFocus: asPreview };
     const previous = this.previewTab;
     if (!change || !api || change.status === 'A' || change.status === 'U') {
-      await vscode.window.showTextDocument(uri, options);
+      await openFile(uri, options);
     } else if (change.status === 'D') {
-      await vscode.window.showTextDocument(api.toGitUri(uri, 'HEAD'), options);
+      await openFile(api.toGitUri(uri, 'HEAD'), options);
     } else {
       await vscode.commands.executeCommand('vscode.diff', api.toGitUri(uri, 'HEAD'), uri, `${path.basename(filePath)} (${this.headLabel()} ↔ ${t('Your version')})`, options);
     }

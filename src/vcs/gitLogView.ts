@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { openFile } from '../editor/openFile';
 import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
@@ -222,9 +223,9 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     const before = vscode.Uri.joinPath(root, file.oldPath ?? file.path);
     const title = `${path.basename(file.path)} (${short(hash)}^ ↔ ${short(hash)})`;
     if (file.status === 'A') {
-      await vscode.window.showTextDocument(api.toGitUri(after, hash), { preview: true });
+      await openFile(api.toGitUri(after, hash), { preview: true });
     } else if (file.status === 'D') {
-      await vscode.window.showTextDocument(api.toGitUri(before, `${hash}^`), { preview: true });
+      await openFile(api.toGitUri(before, `${hash}^`), { preview: true });
     } else {
       await vscode.commands.executeCommand('vscode.diff', api.toGitUri(before, `${hash}^`), api.toGitUri(after, hash), title, { preview: true });
     }

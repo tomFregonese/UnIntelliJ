@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { openFile } from '../editor/openFile';
 import { writeFilesToClipboard } from './fileClipboard';
 import { VcsService } from '../vcs/vcsService';
 import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, oneAtATime, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
@@ -628,7 +629,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       const edit = new vscode.WorkspaceEdit();
       edit.createFile(uri, { ignoreIfExists: true });
       await vscode.workspace.applyEdit(edit);
-      await vscode.window.showTextDocument(uri);
+      await openFile(uri);
     }
     this.refresh();
   }
@@ -763,7 +764,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     }
     this.refresh();
     if (opened) {
-      await vscode.window.showTextDocument(opened);
+      await openFile(opened);
     }
   }
 
