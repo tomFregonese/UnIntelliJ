@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+
+- Run/Debug Configurations: a new type, Database Script, runs a `.sql` file on the data source of your choice, or on one asked at each run. Edit Configurations… › + now offers npm and Database Script. A script that empties or drops tables asks first, naming the database.
+- Database: statements executed together share one tab of the Services view, one per file, instead of one tab each. It has the log of what ran and the rows of each query; running the file again takes the place of its tab.
+- Database: `UPDATE` and `DELETE` without `WHERE` are confirmed once for all the selected statements, before the first one runs.
+- Services: a middle click closes a results tab.
+
 ## 0.11.2
 
 - Search Everywhere: a line of code selected before double Shift is found much faster. The search sometimes went through dependencies and build output although the text was in the project, and it waited for the language servers first.
