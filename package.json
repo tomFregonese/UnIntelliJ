@@ -912,16 +912,19 @@
         "icon": "$(repo-fetch)"
       },
       {
-        "command": "unintellij.change.showDiff",
-        "title": "%command.unintellij.change.showDiff%",
-        "category": "%command.category%",
-        "icon": "$(diff)"
+        "command": "unintellij.change.next",
+        "title": "%command.unintellij.change.next%",
+        "category": "%command.category%"
       },
       {
-        "command": "unintellij.change.copyOriginal",
-        "title": "%command.unintellij.change.copyOriginal%",
-        "category": "%command.category%",
-        "icon": "$(copy)"
+        "command": "unintellij.change.previous",
+        "title": "%command.unintellij.change.previous%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.change.close",
+        "title": "%command.unintellij.change.close%",
+        "category": "%command.category%"
       },
       {
         "command": "unintellij.updateProject",
@@ -1172,11 +1175,7 @@
           "when": "false"
         },
         {
-          "command": "unintellij.change.showDiff",
-          "when": "false"
-        },
-        {
-          "command": "unintellij.change.copyOriginal",
+          "command": "unintellij.change.close",
           "when": "false"
         }
       ],
@@ -1405,16 +1404,6 @@
           "command": "unintellij.commit.deleteChangelist",
           "group": "1_changelist@4",
           "when": "webviewId == 'unintellij.commit' && webviewSection == 'changelist' && config.unintellij.vcs.changelists.enabled"
-        }
-      ],
-      "scm/change/title": [
-        {
-          "command": "unintellij.change.showDiff",
-          "group": "navigation@1"
-        },
-        {
-          "command": "unintellij.change.copyOriginal",
-          "group": "navigation@2"
         }
       ],
       "editor/title": [
@@ -2148,13 +2137,18 @@
       },
       {
         "key": "ctrl+alt+shift+down",
-        "command": "workbench.action.editor.nextChange",
+        "command": "unintellij.change.next",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.VcsShowNextChangeMarker && (editorTextFocus)"
       },
       {
         "key": "ctrl+alt+shift+up",
-        "command": "workbench.action.editor.previousChange",
+        "command": "unintellij.change.previous",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.VcsShowPrevChangeMarker && (editorTextFocus)"
+      },
+      {
+        "key": "escape",
+        "command": "unintellij.change.close",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.EditorEscape && (editorTextFocus && unintellij.changePopup)"
       },
       {
         "key": "f7",
@@ -2829,13 +2823,18 @@
       },
       {
         "key": "ctrl+alt+shift+down",
-        "command": "workbench.action.editor.nextChange",
+        "command": "unintellij.change.next",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.VcsShowNextChangeMarker && (editorTextFocus)"
       },
       {
         "key": "ctrl+alt+shift+up",
-        "command": "workbench.action.editor.previousChange",
+        "command": "unintellij.change.previous",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.VcsShowPrevChangeMarker && (editorTextFocus)"
+      },
+      {
+        "key": "escape",
+        "command": "unintellij.change.close",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.EditorEscape && (editorTextFocus && unintellij.changePopup)"
       },
       {
         "key": "f7",

@@ -128,6 +128,7 @@ UnIntelliJ reproduces IntelliJ's default **Windows** and **macOS** keymaps. The 
 | Branches… | `Ctrl+Shift+`` | `⌘⇧`` | `Git.Branches` |
 | Next Change | `Ctrl+Alt+Shift+↓` | `⌃⌥⇧↓` | `VcsShowNextChangeMarker` |
 | Previous Change | `Ctrl+Alt+Shift+↑` | `⌃⌥⇧↑` | `VcsShowPrevChangeMarker` |
+| Close Change Popup | `Esc` | `⎋` | `EditorEscape` |
 | Next Difference | `F7` | `F7` | `NextDiff` |
 | Previous Difference | `Shift+F7` | `⇧F7` | `PreviousDiff` |
 

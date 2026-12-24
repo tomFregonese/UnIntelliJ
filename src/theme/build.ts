@@ -302,6 +302,10 @@ export function buildWorkbenchColors(p: ThemePalette): Record<string, string> {
     'editorGutter.addedBackground': e.gutterAdded,
     'editorGutter.modifiedBackground': e.gutterModified,
     'editorGutter.deletedBackground': e.gutterDeleted,
+    // What is in the index (a resolved conflict, `git add` in a terminal) is a change like any other: VS Code fades it.
+    'editorGutter.addedSecondaryBackground': e.gutterAdded,
+    'editorGutter.modifiedSecondaryBackground': e.gutterModified,
+    'editorGutter.deletedSecondaryBackground': e.gutterDeleted,
     'editorGutter.foldingControlForeground': ui.secondaryForeground,
     'editorOverviewRuler.border': TRANSPARENT,
     'editorOverviewRuler.errorForeground': e.errorUnderline,

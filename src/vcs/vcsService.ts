@@ -291,7 +291,15 @@ export class VcsService implements vscode.Disposable {
   /** Commits exactly `paths` (IntelliJ ignores the staging area), optionally amending. */
   async commit(paths: readonly string[], message: string, amend: boolean): Promise<void> {
     await this.stage(paths);
-    await this.requireRepository().commit(message, { amend });
+    try {
+      await this.requireRepository().commit(message, { amend });
+    } catch (error) {
+      // Refused, by a hook for instance. A merge under way keeps its resolved files in the index.
+      if (!(await this.refreshOperation())) {
+        await this.unstageModified();
+      }
+      throw error;
+    }
   }
 
   /** Stages exactly `paths`, unstaging the rest. */
@@ -350,8 +358,20 @@ export class VcsService implements vscode.Disposable {
     const first = (await this.git(['rev-list', '--count', 'HEAD'], false)).trim() === '1';
     // `--soft`: a file the commit added stays an added file, not an unversioned one.
     await this.git(first ? ['update-ref', '-d', 'HEAD'] : ['reset', '--soft', 'HEAD~1'], false);
+    await this.unstageModified();
     await repository.status();
     return undefined;
+  }
+
+  /**
+   * Takes the modified files out of the index, where a soft reset or a refused commit leaves them: VS Code compares an open file
+   * with the index first, so its change bars would only show what is typed from now on.
+   */
+  private async unstageModified(): Promise<void> {
+    const names = (await this.git(['diff', '--cached', '--name-only', '--no-renames', '--diff-filter=MT', '-z'], false)).split('\0').filter(Boolean);
+    for (let i = 0; i < names.length; i += GIT_ARGS_BATCH) {
+      await this.git(['--literal-pathspecs', 'reset', '--quiet', 'HEAD', '--', ...names.slice(i, i + GIT_ARGS_BATCH)], false);
+    }
   }
 
   /** The commits of the branch after `hash`, oldest first. */
@@ -476,7 +496,7 @@ export class VcsService implements vscode.Disposable {
    * Amends an older commit with exactly `paths` and `message`: they are committed (hooks run),
    * then a rebase folds that commit into `target` and replays the commits after it, other local
    * changes stashed meanwhile. If a later commit conflicts, everything is undone and false is
-   * returned: the branch is as before and the changes are back in the working tree (staged).
+   * returned: the branch is as before and the changes are back in the working tree.
    * Returns undefined when amended, else git's output about the conflict.
    */
   async amendOlder(target: string, paths: readonly string[], message: string): Promise<string | undefined> {
@@ -499,6 +519,7 @@ export class VcsService implements vscode.Disposable {
       const failure = await this.rebaseWithTodo(target, todo);
       if (failure !== undefined && (await this.git(['rev-parse', 'HEAD'], false)).trim() === fixup) {
         await this.git(['reset', '--soft', 'HEAD~1'], false);
+        await this.unstageModified();
       }
       return failure;
     } finally {

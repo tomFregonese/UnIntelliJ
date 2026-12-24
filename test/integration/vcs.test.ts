@@ -222,6 +222,20 @@ suite('Version control', function () {
       rmSync(file('four.txt'));
     });
 
+    test('Undo Commit and a refused commit leave modified files out of the index, for their change bars', async () => {
+      commitFile('bars.txt', '1\n', 'Bars');
+      commitFile('bars.txt', '1\n2\n', 'Bars again');
+      assert.strictEqual(await service().undoCommit(hash('HEAD')), undefined);
+      assert.strictEqual(git('status', '--porcelain', 'bars.txt'), ' M bars.txt\n');
+      const hook = join(root, '.git', 'hooks', 'pre-commit');
+      mkdirSync(join(root, '.git', 'hooks'), { recursive: true });
+      writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+      await assert.rejects(service().commit([file('bars.txt')], 'Refused', false));
+      rmSync(hook);
+      assert.strictEqual(git('status', '--porcelain', 'bars.txt'), ' M bars.txt\n');
+      git('reset', '-q', '--hard', 'HEAD~1');
+    });
+
     test('Undo Commit of an older commit keeps the later ones, its changes and the local ones', async () => {
       writeFileSync(file('a.txt'), 'local change\n');
       commitFile('five.txt', '5\n', 'Five');
@@ -269,6 +283,72 @@ suite('Version control', function () {
       git('reset', '--soft', 'HEAD~2');
       git('reset', '-q');
       rmSync(file('four.txt'));
+    });
+  });
+
+  suite('change popup', () => {
+    const run = (action: string, line?: number) => vscode.commands.executeCommand(`unintellij.change.${action}`, line);
+    const before = 'one\ntwo\nthree\nfour\nfive\nsix\nseven';
+    const open = async (content: string) => {
+      const editor = await vscode.window.showTextDocument(vscode.Uri.file(file('popup.txt')));
+      await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, editor.document.lineCount, 0), content));
+      return editor;
+    };
+
+    suiteSetup(async () => {
+      writeFileSync(file('popup.txt'), before);
+      git('add', 'popup.txt');
+      git('commit', '-q', '-m', 'Popup');
+      await api.vcs.service.repository!.status();
+    });
+
+    suiteTeardown(async () => {
+      await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+      git('reset', '-q', '--hard', 'HEAD~1');
+    });
+
+    test('Rollback gives back the original lines of a block, whatever the change', async () => {
+      for (const [content, line] of [
+        ['one\nTWO\nthree\nfour\nfive\nsix\nseven', 1], // modified
+        ['one\ntwo\nnew\nthree\nfour\nfive\nsix\nseven', 2], // added
+        ['new\none\ntwo\nthree\nfour\nfive\nsix\nseven', 0], // added at the top
+        ['one\ntwo\nthree\nfour\nfive\nsix\nseven\nnew', 7], // added at the end
+        ['one\nfour\nfive\nsix\nseven', 0], // removed
+        ['three\nfour\nfive\nsix\nseven', 0], // removed at the top
+        ['one\ntwo\nthree\nfour', 3], // removed at the end
+      ] as const) {
+        const editor = await open(content);
+        await run('rollback', line);
+        assert.strictEqual(editor.document.getText().replace(/\r/g, ''), before, content);
+      }
+    });
+
+    test('Rollback leaves the other blocks; Next and Previous go round them', async () => {
+      const editor = await open('ONE\ntwo\nthree\nFOUR\nfive\nsix\nSEVEN');
+      const at = () => editor.selection.active.line;
+      editor.selection = new vscode.Selection(1, 0, 1, 0);
+      await run('next');
+      assert.strictEqual(at(), 3);
+      await run('next', 3);
+      assert.strictEqual(at(), 6);
+      await run('next');
+      assert.strictEqual(at(), 0);
+      await run('previous');
+      assert.strictEqual(at(), 6);
+      await run('rollback', 3);
+      assert.strictEqual(editor.document.getText().replace(/\r/g, ''), 'ONE\ntwo\nthree\nfour\nfive\nsix\nSEVEN');
+    });
+
+    test("takes the place of VS Code's inline diff", async () => {
+      const editor = await open('one\ntwo\nthree\nFOUR\nFIVE\nsix\nseven');
+      editor.selection = new vscode.Selection(0, 0, 0, 0);
+      // Until VS Code has computed the changes, its command does nothing.
+      await eventually('the popup on the changed block', async () => {
+        await vscode.commands.executeCommand('editor.action.dirtydiff.next');
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return editor.selection.active.line === 3;
+      });
+      await eventually('the inline diff closed', () => vscode.window.visibleTextEditors.every((e) => e.viewColumn !== undefined));
     });
   });
 
