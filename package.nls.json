@@ -66,6 +66,7 @@
   "command.unintellij.project.selectOpenedFile": "Select Opened File",
   "command.unintellij.project.switch": "Recent Projects…",
   "command.unintellij.project.expandAll": "Expand All",
+  "command.unintellij.project.stopExpanding": "Stop Expanding",
   "command.unintellij.project.collapseAll": "Collapse All",
   "command.unintellij.project.showHiddenFiles": "Show Hidden Files",
   "command.unintellij.project.hideHiddenFiles": "Hide Hidden Files",

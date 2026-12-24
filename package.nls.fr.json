@@ -66,6 +66,7 @@
   "command.unintellij.project.selectOpenedFile": "Sélectionner le fichier ouvert",
   "command.unintellij.project.switch": "Projets récents…",
   "command.unintellij.project.expandAll": "Tout déplier",
+  "command.unintellij.project.stopExpanding": "Arrêter le dépliage",
   "command.unintellij.project.collapseAll": "Tout replier",
   "command.unintellij.project.showHiddenFiles": "Afficher les fichiers masqués",
   "command.unintellij.project.hideHiddenFiles": "Masquer les fichiers masqués",

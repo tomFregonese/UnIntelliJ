@@ -130,7 +130,8 @@ export const MENUS = {
     { command: 'unintellij.project.showHiddenFiles', when: 'view == unintellij.project && !unintellij.project.showHidden', group: 'navigation@2' },
     { command: 'unintellij.project.hideHiddenFiles', when: 'view == unintellij.project && unintellij.project.showHidden', group: 'navigation@2' },
     { command: 'unintellij.project.refresh', when: 'view == unintellij.project', group: 'navigation@3' },
-    { command: 'unintellij.project.expandAll', when: 'view == unintellij.project', group: 'navigation@4' },
+    { command: 'unintellij.project.expandAll', when: 'view == unintellij.project && !unintellij.project.expanding', group: 'navigation@4' },
+    { command: 'unintellij.project.stopExpanding', when: 'view == unintellij.project && unintellij.project.expanding', group: 'navigation@4' },
     { command: 'unintellij.project.collapseAll', when: 'view == unintellij.project', group: 'navigation@5' },
     // IntelliJ's Update / Push / Fetch actions, also on the Commit and Git tool windows.
     ...['unintellij.updateProject', 'unintellij.push', 'unintellij.fetch'].flatMap((command, i) =>

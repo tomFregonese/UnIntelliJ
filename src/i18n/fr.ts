@@ -213,6 +213,7 @@ export const FR: Record<string, string> = {
   "Exited with code {0}. See the Run panel for details.": "Terminé avec le code {0}. Voir le panneau Run pour les détails.",
   "Expand": "Déplier",
   "Expand All": "Tout déplier",
+  "Stop Expanding": "Arrêter le dépliage",
   "Experimental, off by default. Modifies one VS Code file (workbench.html): needs write access to it (not possible with a \"system\" install without admin rights). VS Code may then say once that its installation is corrupt: it is not. Restart VS Code to apply.": "Expérimental, désactivé par défaut. Modifie un fichier de VS Code (workbench.html) : nécessite un accès en écriture (impossible avec une installation « système » sans droits administrateur). VS Code peut alors indiquer une fois que son installation est corrompue : elle ne l'est pas. Redémarrez VS Code pour l'appliquer.",
   "Export to CSV…": "Exporter en CSV…",
   "Extend Selection": "Étendre la sélection",

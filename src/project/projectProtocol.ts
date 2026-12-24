@@ -37,8 +37,8 @@ export interface GitDecorations {
 
 export type ToProjectView =
   | { type: 'snapshot'; snapshot: ProjectSnapshot; iconBase: string }
-  /** Children of folders just opened (and of the folders open inside them). */
-  | { type: 'children'; children: Record<string, ProjectNode[]> }
+  /** Children of folders just opened (and of the folders open inside them); `open`: folders that Expand All opened. */
+  | { type: 'children'; children: Record<string, ProjectNode[]>; open?: string[] }
   | { type: 'git'; git: GitDecorations }
   /** Select (and scroll to) these rows once the snapshot is shown; the first one gets the focus. */
   | { type: 'select'; ids: string[] }
