@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+
+- Change bars: a click on a bar opens IntelliJ's popup instead of VS Code's inline diff. It shows the lines of the last commit over the current ones, in IntelliJ's colors: replaced words in blue, new words in green, removed words in gray. Buttons: Previous, Next, Rollback, Show Diff and Copy. Ctrl+Alt+Shift+Down / Up open it on the next or previous change.
+- Change bars no longer fade or disappear after Undo Commit, or after a commit refused by a hook: the changes stayed in Git's staging area, which VS Code treats apart. Bars of staged changes now have the same color as the others.
+
 ## 0.10.0
 
 - Git log: select several commits (Shift+click, Shift+Up / Down, Ctrl+click), then right-click › Squash Commits… makes one commit of them, with their messages joined and editable. Cherry-Pick works on several commits too.
