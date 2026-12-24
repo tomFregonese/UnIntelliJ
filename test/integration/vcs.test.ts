@@ -323,7 +323,7 @@ suite('Version control', function () {
       }
     });
 
-    test('Rollback leaves the other blocks; Next and Previous go round them', async () => {
+    test('Rollback leaves the other blocks; Next and Previous stop at the ends', async () => {
       const editor = await open('ONE\ntwo\nthree\nFOUR\nfive\nsix\nSEVEN');
       const at = () => editor.selection.active.line;
       editor.selection = new vscode.Selection(1, 0, 1, 0);
@@ -332,9 +332,11 @@ suite('Version control', function () {
       await run('next', 3);
       assert.strictEqual(at(), 6);
       await run('next');
-      assert.strictEqual(at(), 0);
-      await run('previous');
       assert.strictEqual(at(), 6);
+      await run('previous');
+      assert.strictEqual(at(), 3);
+      await run('previous', 0);
+      assert.strictEqual(at(), 3);
       await run('rollback', 3);
       assert.strictEqual(editor.document.getText().replace(/\r/g, ''), 'ONE\ntwo\nthree\nfour\nfive\nsix\nSEVEN');
     });

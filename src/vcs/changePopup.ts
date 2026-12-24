@@ -18,9 +18,13 @@ const BUTTONS: Record<Action, [icon: string, title: string]> = {
 };
 
 const CONTEXT = 'unintellij.changePopup';
-/** What went and what came: translucent, to suit the dark and the light theme. */
-const REMOVED = '#F8514940';
-const ADDED = '#2EA04340';
+/** IntelliJ's diff colors: words that changed, words only in the new lines, words only in the old ones. */
+const COLORS = {
+  light: { modified: '#C2D8F2', added: '#BEE6BE', removed: '#D6D6D6' },
+  dark: { modified: '#385570', added: '#294436', removed: '#484A4A' },
+};
+/** IntelliJ's shade of the lines around the words: the same color, at 40%. */
+const LINE_OPACITY = '66';
 /** Lines shown at most. */
 const MAX_LINES = 300;
 
@@ -44,8 +48,12 @@ const lines = (document: vscode.TextDocument, start = 0, end = document.lineCoun
 export class ChangePopup implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[];
   private readonly colors: CodeColors;
-  private readonly added = vscode.window.createTextEditorDecorationType({ backgroundColor: ADDED });
-  /** Where the popup was opened: what is new is marked in the editor until it closes. */
+  private readonly marks = {
+    line: background('modified', { isWholeLine: true }, LINE_OPACITY),
+    modified: background('modified'),
+    added: background('added'),
+  };
+  /** Where the popup was opened: the current lines are marked in the editor until it closes. */
   private shown: { editor: vscode.TextEditor; position: vscode.Position } | undefined;
   /** The content of the hover being opened; the hovers of the mouse get nothing. */
   private pending: { uri: string; position: vscode.Position; content: vscode.MarkdownString } | undefined;
@@ -57,7 +65,7 @@ export class ChangePopup implements vscode.Disposable {
     this.colors = new CodeColors(extensionUri);
     this.disposables = [
       this.colors,
-      this.added,
+      ...Object.values(this.marks),
       vscode.window.onDidChangeTextEditorSelection((e) => this.shown && !e.selections[0].active.isEqual(this.shown.position) && this.clear()),
       vscode.window.onDidChangeTextEditorVisibleRanges((e) => this.shown?.editor === e.textEditor && this.clear()),
       vscode.window.onDidChangeActiveTextEditor(() => this.clear()),
@@ -116,9 +124,9 @@ export class ChangePopup implements vscode.Disposable {
       case 'open':
         return this.show(found, index);
       case 'next':
-        return this.show(found, line === undefined ? wrap(blocks.findIndex((b) => anchorLine(b) > from), 0) : (index + 1) % blocks.length);
+        return this.show(found, line === undefined ? blocks.findIndex((b) => anchorLine(b) > from) : index + 1);
       case 'previous':
-        return this.show(found, line === undefined ? wrap(blocks.filter((b) => anchorLine(b) < from).length - 1, blocks.length - 1) : (index + blocks.length - 1) % blocks.length);
+        return this.show(found, line === undefined ? blocks.filter((b) => anchorLine(b) < from).length - 1 : index - 1);
       case 'rollback':
         await this.close();
         await editor.edit((edit) => replaceBlock(edit, editor.document, block, lines(before, block.oldStart, block.oldEnd)));
@@ -140,21 +148,25 @@ export class ChangePopup implements vscode.Disposable {
 
   private async show({ editor, before, blocks }: Comparison, index: number): Promise<void> {
     const block = blocks[index];
+    if (!block) {
+      return; // no change after the last one, nor before the first
+    }
     const position = new vscode.Position(anchorLine(block), 0);
     const content = new vscode.MarkdownString('', true);
     content.isTrusted = { enabledCommands: COMMANDS.map((action) => `unintellij.change.${action}`) };
-    const added = block.oldStart === block.oldEnd;
-    const words = changedWords(lines(before, block.oldStart, block.oldEnd), lines(editor.document, block.newStart, block.newEnd));
+    const modified = block.oldEnd > block.oldStart && block.newEnd > block.newStart;
+    // Like IntelliJ, no marks where everything was added or removed.
+    const words = modified ? changedWords(lines(before, block.oldStart, block.oldEnd), lines(editor.document, block.newStart, block.newEnd)) : { removed: [], added: [] };
+    const disabled: Partial<Record<Action, boolean>> = { previous: index === 0, next: index === blocks.length - 1, copyOriginal: block.oldStart === block.oldEnd };
+    content.supportHtml = true;
     content.appendMarkdown(
-      COMMANDS.filter((action) => !(added && action === 'copyOriginal'))
-        .map((action) => {
-          const [icon, title] = BUTTONS[action];
-          return `[$(${icon})](command:unintellij.change.${action}?${encodeURIComponent(JSON.stringify([position.line]))} "${t(title)}")`;
-        })
-        .join('&nbsp;&nbsp;&nbsp;'),
+      COMMANDS.map((action) => {
+        const [icon, title] = BUTTONS[action];
+        const image = `<span style="color:var(--vscode-${disabled[action] ? 'disabledForeground' : 'icon-foreground'});">$(${icon})</span>`;
+        return disabled[action] ? image : `[${image}](command:unintellij.change.${action}?${encodeURIComponent(JSON.stringify([position.line]))} "${t(title)}")`;
+      }).join('&nbsp;&nbsp;&nbsp;'),
     );
-    if (!added) {
-      content.supportHtml = true;
+    if (block.oldEnd > block.oldStart) {
       content.appendMarkdown(`\n\n---\n\n${await this.toHtml(before, block, words.removed, editor)}`);
     }
     editor.selection = new vscode.Selection(position, position);
@@ -162,10 +174,10 @@ export class ChangePopup implements vscode.Disposable {
     this.clear();
     await vscode.commands.executeCommand('setContext', CONTEXT, true);
     this.shown = { editor, position };
-    editor.setDecorations(
-      this.added,
-      words.added.flatMap((spans, i) => spans.map(([start, end]) => new vscode.Range(block.newStart + i, start, block.newStart + i, end))),
-    );
+    const spans = words.added.flatMap((all, i) => all.map((s) => ({ replaced: s.replaced, range: new vscode.Range(block.newStart + i, s.start, block.newStart + i, s.end) })));
+    editor.setDecorations(this.marks.line, modified ? [new vscode.Range(block.newStart, 0, block.newEnd - 1, 0)] : []);
+    editor.setDecorations(this.marks.modified, spans.filter((s) => s.replaced).map((s) => s.range));
+    editor.setDecorations(this.marks.added, spans.filter((s) => !s.replaced).map((s) => s.range));
     this.pending = { uri: editor.document.uri.toString(), position, content };
     await vscode.commands.executeCommand('editor.action.showHover', { focus: 'noAutoFocus' });
   }
@@ -177,7 +189,9 @@ export class ChangePopup implements vscode.Disposable {
 
   private clear(): void {
     if (this.shown) {
-      this.shown.editor.setDecorations(this.added, []);
+      for (const mark of Object.values(this.marks)) {
+        this.shown.editor.setDecorations(mark, []);
+      }
       this.shown = undefined;
       void vscode.commands.executeCommand('setContext', CONTEXT, false);
     }
@@ -191,7 +205,8 @@ export class ChangePopup implements vscode.Disposable {
     const tab = ' '.repeat(Number(editor.options.tabSize) || 4);
     const html = numbers.map((line, i) => {
       const { indent, segments } = colored.get(`${uri}#${line}`) ?? { indent: 0, segments: [{ text: before.lineAt(line).text }] };
-      return `${before.lineAt(line).text.slice(0, indent).replace(/\t/g, tab)}${segmentsHtml(segments, indent, removed[i])}`;
+      // One space less: the popup's own margin is about as wide, and the code lines up with the editor's.
+      return `${before.lineAt(line).text.slice(0, indent).replace(/\t/g, tab).slice(1)}${segmentsHtml(segments, indent, removed[i] ?? [])}`;
     });
     return `<pre>${html.join('\n').replace(/\n$/, '\n ')}${numbers.length < block.oldEnd - block.oldStart ? '\n…' : ''}</pre>`;
   }
@@ -204,26 +219,31 @@ export class ChangePopup implements vscode.Disposable {
 /** The path in the working tree of a `git:` document: its own may end with an extra `.git`. */
 const committedPath = (uri: vscode.Uri) => uri.path.replace(/\.git$/, '');
 
-/** A line of code from character `at`, the characters of `marks` on red. VS Code lets no other style than colors through. */
+/** A line of code from character `at`, the characters of `marks` highlighted. VS Code lets no other style than colors through. */
 function segmentsHtml(segments: readonly Segment[], at: number, marks: readonly Span[]): string {
   const escape = (text: string) => text.replace(/[&<>$]/g, (c) => `&#${c.charCodeAt(0)};`); // $: not the start of an icon
+  const colors = isLight() ? COLORS.light : COLORS.dark;
   let html = '';
   for (const { text, color, bold, italic } of segments) {
     const end = at + text.length;
-    const cuts = [at, ...marks.flat().filter((cut) => cut > at && cut < end), end];
+    const cuts = [at, ...marks.flatMap((m) => [m.start, m.end]).filter((cut) => cut > at && cut < end), end];
     for (let i = 0; i + 1 < cuts.length; i++) {
-      const marked = marks.some(([from, to]) => from <= cuts[i] && cuts[i] < to);
+      const mark = marks.find((m) => m.start <= cuts[i] && cuts[i] < m.end);
       let piece = escape(text.slice(cuts[i] - at, cuts[i + 1] - at));
       piece = italic ? `<em>${piece}</em>` : piece;
       piece = bold ? `<strong>${piece}</strong>` : piece;
-      html += `<span style="${color ? `color:${color};` : ''}${marked ? `background-color:${REMOVED};` : ''}">${piece}</span>`;
+      html += `<span style="${color ? `color:${color};` : ''}${mark ? `background-color:${mark.replaced ? colors.modified : colors.removed};` : ''}">${piece}</span>`;
     }
     at = end;
   }
   return html;
 }
 
-const wrap = (index: number, otherwise: number) => (index === -1 ? otherwise : index);
+const isLight = () => [vscode.ColorThemeKind.Light, vscode.ColorThemeKind.HighContrastLight].includes(vscode.window.activeColorTheme.kind);
+
+function background(color: 'modified' | 'added', options: vscode.DecorationRenderOptions = {}, opacity = ''): vscode.TextEditorDecorationType {
+  return vscode.window.createTextEditorDecorationType({ ...options, light: { backgroundColor: COLORS.light[color] + opacity }, dark: { backgroundColor: COLORS.dark[color] + opacity } });
+}
 
 /** Puts the original lines back in place of a block, line breaks included. */
 function replaceBlock(edit: vscode.TextEditorEdit, document: vscode.TextDocument, block: Block, original: readonly string[]): void {

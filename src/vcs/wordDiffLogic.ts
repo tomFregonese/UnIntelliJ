@@ -1,8 +1,12 @@
 /** The words that differ between the old and the new lines of a changed block. Pure. */
 import { changedBlocks } from './lineDiffLogic';
 
-/** Characters `start` (inclusive) to `end` (exclusive) of a line. */
-export type Span = readonly [start: number, end: number];
+/** Characters `start` (inclusive) to `end` (exclusive) of a line; `replaced`: they have a counterpart on the other side. */
+export interface Span {
+  start: number;
+  end: number;
+  replaced: boolean;
+}
 
 export interface WordDiff {
   /** For each old line, what is no longer there. */
@@ -27,20 +31,21 @@ function compareLine(before: string, after: string): { removed: Span[]; added: S
   const removed: Span[] = [];
   const added: Span[] = [];
   for (const block of changedBlocks(old, now)) {
+    const replaced = block.oldEnd > block.oldStart && block.newEnd > block.newStart;
     if (block.oldEnd > block.oldStart) {
-      removed.push([offset(old, block.oldStart), offset(old, block.oldEnd)]);
+      removed.push({ start: offset(old, block.oldStart), end: offset(old, block.oldEnd), replaced });
     }
     if (block.newEnd > block.newStart) {
-      added.push([offset(now, block.newStart), offset(now, block.newEnd)]);
+      added.push({ start: offset(now, block.newStart), end: offset(now, block.newEnd), replaced });
     }
   }
   const total = size(before) + size(after);
-  const changed = removed.reduce((sum, [s, e]) => sum + size(before.slice(s, e)), 0) + added.reduce((sum, [s, e]) => sum + size(after.slice(s, e)), 0);
+  const changed = removed.reduce((sum, s) => sum + size(before.slice(s.start, s.end)), 0) + added.reduce((sum, s) => sum + size(after.slice(s.start, s.end)), 0);
   return { removed, added, likeness: total === 0 ? 1 : 1 - changed / total };
 }
 
 /** The whole line, its indentation aside. */
-const whole = (line: string): Span[] => (line.trim() ? [[line.length - line.trimStart().length, line.length]] : []);
+const whole = (line: string): Span[] => (line.trim() ? [{ start: line.length - line.trimStart().length, end: line.length, replaced: false }] : []);
 
 /** Pairs the lines that look alike, in order, and compares them word by word; the others differ wholly. */
 export function changedWords(before: readonly string[], after: readonly string[]): WordDiff {
