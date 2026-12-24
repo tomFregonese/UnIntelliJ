@@ -1,5 +1,5 @@
 /**
- * Saved npm run configurations (IntelliJ "Run/Debug Configurations › npm"). Pure: no `vscode` import.
+ * Saved run configurations (IntelliJ's "Run/Debug Configurations": npm, Database Script). Pure: no `vscode` import.
  */
 /** Same as packageManager.ts (kept here so that the webview bundle needs no Node types). */
 type PackageManager = 'npm' | 'yarn' | 'pnpm';
@@ -14,6 +14,28 @@ export interface NpmConfigData {
   args: string;
   /** Environment variables, IntelliJ style: `NAME=value;OTHER=value`. */
   env: string;
+}
+
+/** IntelliJ's "Database Script": a .sql file run on a data source. */
+export interface SqlConfigData {
+  kind: 'sql';
+  id: string;
+  name: string;
+  /** Path of the .sql file. */
+  file: string;
+  /** Data source id; empty: asked at each run. */
+  sourceId: string;
+  /** Database of the server; empty: the data source's own. */
+  database: string;
+  /** Search path; empty: the server's default. */
+  schema: string;
+}
+
+/** npm ones have no `kind`: they were the only ones first. */
+export type SavedConfigData = NpmConfigData | SqlConfigData;
+
+export function isSqlConfig(config: SavedConfigData): config is SqlConfigData {
+  return 'kind' in config && config.kind === 'sql';
 }
 
 /** `NAME=value;OTHER=value` → object; entries without `=` are ignored. */

@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { language, t } from '../i18n/i18n';
 import { Connections, QueryResult } from './connections';
-import { COLOR_VALUES, DataSource } from './dataSourceLogic';
+import { COLOR_VALUES, DataSource, targetName } from './dataSourceLogic';
 import type { FromResultsWebview, ResultTab, RowChange, ToResultsWebview } from './resultsProtocol';
-import { formatValue, quoteIdent, toCsv } from './sqlLogic';
+import { formatValue, quoteIdent, Statement, toCsv } from './sqlLogic';
 import { dialectOf } from './dialect';
 import { changeStatements, ColumnRow, TableInfo, tableInfo } from './tableEdit';
 
@@ -25,9 +25,50 @@ interface TabState {
   info?: TableInfo;
   /** Table editor without primary key: row id of each shown row (ctid, _ROWID_). */
   rowIds: string[];
+  /** Tab of a file or of a run configuration (see runScript). */
+  script?: { key: string; sets: ResultSet[]; stop(): void; rerun(): void };
 }
 
-/** Bottom panel with one tab per executed query, like IntelliJ's Services › Database results; table data opens as editor tabs. */
+/** The output of a script, or the rows of one of its queries. */
+interface ResultSet {
+  title: string;
+  columns: string[];
+  raw: unknown[][];
+  rowCount: number | null;
+  truncated: boolean;
+  command: string;
+  durationMs: number;
+}
+
+/** What runs the statements of a script. */
+export interface ScriptSession {
+  query(sql: string): Promise<Omit<QueryResult, 'durationMs'>>;
+  cancel(): Promise<void>;
+  close(): Promise<void>;
+}
+
+export interface ScriptRun {
+  /** Running the same file or configuration again takes the place of its previous tab. */
+  key: string;
+  title: string;
+  /** File name shown with an error. */
+  file: string;
+  /** Whole text of the file, where `statements` have their offsets. */
+  text: string;
+  statements: readonly Statement[];
+  source: DataSource;
+  open(): Promise<ScriptSession>;
+  rerun(): void;
+  token?: vscode.CancellationToken;
+}
+
+export interface ScriptFailure {
+  /** Missing when the connection failed. */
+  statement?: Statement;
+  error: unknown;
+}
+
+/** Bottom panel with one tab per executed file or run configuration, like IntelliJ's Services › Database results; table data opens as editor tabs. */
 export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposable {
   static readonly viewId = 'unintellij.dbResults';
   private view: vscode.WebviewView | undefined;
@@ -78,12 +119,6 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   private async reveal(): Promise<void> {
     await vscode.commands.executeCommand(`${ResultsView.viewId}.focus`, { preserveFocus: true });
-  }
-
-  /** Runs `sql` on `source` in a new tab (or `reuse`), resolves with the result or rejects with the server error. */
-  async run(source: DataSource, sql: string, schema?: string, title?: string): Promise<QueryResult> {
-    const state = this.newTab(source, sql, schema, title ?? firstLine(sql));
-    return this.execute(state);
   }
 
   /**
@@ -156,7 +191,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
       tab: {
         id,
         title,
-        source: source.name,
+        source: targetName(source),
         color: source.color !== 'none' ? COLOR_VALUES[source.color] : undefined,
         sql,
         columns: [],
@@ -188,7 +223,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
       state.rowIds = withRowId ? rows.map((r) => String(r[0])) : [];
       state.raw = withRowId ? rows.map((r) => r.slice(1)) : rows;
       tab.columns = withRowId ? result.columns.slice(1) : result.columns;
-      tab.rows = state.raw.map((r) => r.map((v) => (v === null || v === undefined ? null : formatValue(v))));
+      tab.rows = displayed(state.raw);
       if (tab.edit) {
         tab.edit = { ...tab.edit, version: tab.edit.version + 1, submitError: undefined };
       }
@@ -206,6 +241,115 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     }
   }
 
+  /**
+   * Runs statements one after the other in a single tab: the log of what ran, and the rows of each
+   * query that returned some. Stops at the first error, which it returns.
+   */
+  async runScript(script: ScriptRun): Promise<ScriptFailure | undefined> {
+    const { statements } = script;
+    for (let i = this.tabs.length - 1; i >= 0; i--) {
+      if (this.tabs[i].script?.key === script.key && !this.tabs[i].tab.running) {
+        this.tabs.splice(i, 1);
+      }
+    }
+    const state = this.newTab(script.source, statements.length === 1 ? statements[0].text : script.file, undefined, script.title);
+    const tab = state.tab;
+    const stop = new vscode.CancellationTokenSource();
+    script.token?.onCancellationRequested(() => stop.cancel());
+    const output: ResultSet = { title: t('Output'), columns: [], raw: [], rowCount: null, truncated: false, command: '', durationMs: 0 };
+    const sets = [output];
+    state.script = { key: script.key, sets, stop: () => stop.cancel(), rerun: script.rerun };
+    this.post(state);
+    void this.reveal();
+    const started = Date.now();
+    // A long script has thousands of statements: its log is shown as it goes, not redrawn for each.
+    let logged = 0;
+    const refresh = setInterval(() => {
+      if (tab.notices.length !== logged) {
+        logged = tab.notices.length;
+        this.post(state);
+      }
+    }, 200);
+    let session: ScriptSession | undefined;
+    let current: Statement | undefined;
+    let failure: ScriptFailure | undefined;
+    let done = 0;
+    try {
+      const running = await script.open();
+      session = running;
+      stop.token.onCancellationRequested(() => void running.cancel().catch(() => undefined));
+      for (const statement of statements) {
+        if (stop.token.isCancellationRequested) {
+          break;
+        }
+        current = statement;
+        if (statements.length > 1) {
+          tab.notices.push(`> ${firstLine(statement.text)}`);
+        }
+        const before = Date.now();
+        const { columns, rows, rowCount, command } = await session.query(statement.text);
+        const durationMs = Date.now() - before;
+        const set: ResultSet = { title: firstLine(statement.text), columns, raw: rows.slice(0, MAX_ROWS), rowCount, truncated: rows.length > MAX_ROWS, command, durationMs };
+        done++;
+        if (statements.length === 1) {
+          sets[0] = set;
+          break;
+        }
+        const time = t('{0} ms', durationMs);
+        if (columns.length > 0) {
+          sets.push(set);
+          tab.notices.push(t('{0} retrieved in {1}', t('{0} rows', rows.length), time));
+        } else {
+          tab.notices.push(rowCount !== null ? t('{0}: {1} rows affected in {2}', command || 'OK', rowCount, time) : t('{0} in {1}', command || 'OK', time));
+        }
+      }
+    } catch (error) {
+      if (!stop.token.isCancellationRequested) {
+        failure = { statement: current, error };
+        const message = error instanceof Error ? error.message : String(error);
+        const position = Number((error as { position?: string }).position);
+        const offset = current ? current.start + (position > 0 ? position - 1 : 0) : 0;
+        tab.error = current ? `${message}\n${t('{0}, line {1}', script.file, script.text.slice(0, offset).split('\n').length)}` : message;
+      }
+    }
+    clearInterval(refresh);
+    if (stop.token.isCancellationRequested && done < statements.length) {
+      tab.error = t('Stopped.');
+    }
+    if (statements.length > 1) {
+      if (done < statements.length) {
+        tab.notices.push(t('{0} of {1} statements executed.', done, statements.length));
+      }
+      output.command = t('{0} statements', done);
+      output.durationMs = Date.now() - started;
+    }
+    tab.running = false;
+    this.showSet(state, tab.error ? 0 : sets.length - 1);
+    stop.dispose();
+    await session?.close().catch(() => undefined);
+    return failure;
+  }
+
+  /** Shows the output (0) or one of the results of a script's tab. */
+  private showSet(state: TabState, index: number): void {
+    const sets = state.script?.sets ?? [];
+    const set = sets[index];
+    if (!set) {
+      return;
+    }
+    state.raw = set.raw;
+    Object.assign(state.tab, {
+      columns: set.columns,
+      rows: displayed(set.raw),
+      rowCount: set.rowCount,
+      truncated: set.truncated,
+      command: set.command,
+      durationMs: set.durationMs,
+      results: sets.length > 1 ? { titles: sets.map((s) => s.title), shown: index } : undefined,
+    } satisfies Partial<ResultTab>);
+    this.post(state);
+  }
+
   private find(id: string): TabState | undefined {
     return this.tabs.find((s) => s.tab.id === id);
   }
@@ -218,6 +362,11 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
         break;
       case 'select':
         this.active = message.id;
+        break;
+      case 'result':
+        if (state) {
+          this.showSet(state, message.index);
+        }
         break;
       case 'close': {
         if (panelState) {
@@ -254,12 +403,16 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
         await vscode.env.clipboard.writeText(message.text);
         break;
       case 'rerun':
-        if (state && (await this.discardPending(message.pending))) {
+        if (state?.script) {
+          state.script.rerun();
+        } else if (state && (await this.discardPending(message.pending))) {
           await this.execute(state).catch(() => undefined);
         }
         break;
       case 'cancel':
-        if (state) {
+        if (state?.script) {
+          state.script.stop();
+        } else if (state) {
           await this.connections.cancel(state.source);
         }
         break;
@@ -332,6 +485,10 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     [...this.tables.values()].forEach((s) => s.panel?.dispose());
     this.disposables.forEach((d) => d.dispose());
   }
+}
+
+function displayed(rows: readonly unknown[][]): (string | null)[][] {
+  return rows.map((r) => r.map((v) => (v === null || v === undefined ? null : formatValue(v))));
 }
 
 function firstLine(sql: string): string {

@@ -131,3 +131,27 @@ describe('after a reload', () => {
     expect(document.querySelector('td.cursor')!.getAttribute('data-r')).toBe('0');
   });
 });
+
+describe('results panel', () => {
+  const script: ResultTab = { ...tab, id: 's1', title: 'wipe.sql', table: undefined, edit: undefined, error: 'no such table', notices: ['> select 1'], results: { titles: ['Output', 'select 1'], shown: 0 } };
+
+  it('a middle click closes a tab, a right click does not', async () => {
+    await deliver({ tabs: [script], active: 's1' });
+    sent.length = 0;
+    const strip = document.querySelector('.tabs .tab')!;
+    strip.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 2 }));
+    expect(sent).toEqual([]);
+    strip.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, button: 1 }));
+    expect(sent).toEqual([{ type: 'close', id: 's1' }]);
+  });
+
+  it('a script has one tab: its log and error, and the rows of each query on demand', async () => {
+    await deliver({ tabs: [script], active: 's1' });
+    expect(document.querySelector('.error')!.textContent).toBe('no such table');
+    document.querySelectorAll<HTMLElement>('.results .tab')[1].click();
+    expect(sent.at(-1)).toEqual({ type: 'result', id: 's1', index: 1 });
+    await deliver({ tabs: [{ ...script, results: { titles: ['Output', 'select 1'], shown: 1 } }], active: 's1' });
+    expect(document.querySelector('.error')).toBeNull();
+    expect(document.querySelectorAll('.grid tbody tr')).toHaveLength(2);
+  });
+});

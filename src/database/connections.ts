@@ -111,7 +111,7 @@ export class DataSourceStore implements vscode.Disposable {
 }
 
 /** An open connection, whatever the database. */
-interface Session {
+export interface Session {
   query(sql: string, values: readonly unknown[] | undefined, rawText: boolean): Promise<Omit<QueryResult, 'durationMs'>>;
   cancel(): Promise<void>;
   close(): Promise<void>;
@@ -121,6 +121,13 @@ interface Session {
 interface SessionEvents {
   notice(message: string): void;
   ended(): void;
+}
+
+/** Makes `schema` (or a comma-separated list) the search path of the session. */
+export async function useSchema(session: Session, source: DataSource, schema: string): Promise<void> {
+  for (const statement of dialectOf(source).searchPathSql(schema.split(',').map((s) => s.trim()))) {
+    await session.query(statement, undefined, false);
+  }
 }
 
 async function openPostgres(source: DataSource, password: string | undefined, events: SessionEvents): Promise<Session> {
@@ -207,26 +214,36 @@ export class Connections implements vscode.Disposable {
     return { session: await openPostgres(source, password, events) };
   }
 
+  /** A new session with the stored password, read-only when the source is. */
+  private async connect(source: DataSource, ended: () => void): Promise<Session> {
+    const { session } = await this.open(source, await this.store.password(source.id), {
+      notice: (message) => this.notices.fire({ sourceId: source.id, message }),
+      ended,
+    });
+    const readOnly = dialectOf(source).readOnlySql;
+    if (source.readOnly && readOnly) {
+      // Enforced by the server: every transaction of this session is read-only.
+      await session.query(readOnly, undefined, false);
+    }
+    return session;
+  }
+
+  /** A session apart from the shared one, closed by the caller (scripts). */
+  dedicated(source: DataSource): Promise<Session> {
+    return this.connect(source, () => undefined);
+  }
+
   private session(source: DataSource): Promise<Session> {
     const key = sessionKey(source);
     let session = this.sessions.get(key);
     if (!session) {
       const created = (async () => {
-        const { session: opened } = await this.open(source, await this.store.password(source.id), {
-          notice: (message) => this.notices.fire({ sourceId: source.id, message }),
-          ended: () => {
-            if (this.sessions.get(key) === created) {
-              this.sessions.delete(key);
-              this.states.fire(source.id);
-            }
-          },
+        return this.connect(source, () => {
+          if (this.sessions.get(key) === created) {
+            this.sessions.delete(key);
+            this.states.fire(source.id);
+          }
         });
-        const readOnly = dialectOf(source).readOnlySql;
-        if (source.readOnly && readOnly) {
-          // Enforced by the server: every transaction of this session is read-only.
-          await opened.query(readOnly, undefined, false);
-        }
-        return opened;
       })();
       session = created;
       this.sessions.set(key, session);
@@ -245,9 +262,7 @@ export class Connections implements vscode.Disposable {
   async query(source: DataSource, sql: string, schema?: string, values?: unknown[], rawText = false): Promise<QueryResult> {
     const session = await this.session(source);
     if (schema) {
-      for (const statement of dialectOf(source).searchPathSql(schema.split(',').map((s) => s.trim()))) {
-        await session.query(statement, undefined, false);
-      }
+      await useSchema(session, source, schema);
     }
     const started = Date.now();
     const result = await session.query(sql, values, rawText);

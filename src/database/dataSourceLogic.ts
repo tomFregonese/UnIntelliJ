@@ -118,6 +118,11 @@ export function describeSource(source: DataSource): string {
   return `${source.user}@${source.host}:${source.port}/${source.database}`;
 }
 
+/** Name of a place to run SQL on: with the database when the source shows several. */
+export function targetName(source: DataSource): string {
+  return shownDatabases(source).length > 1 ? `${source.name} › ${source.database}` : source.name;
+}
+
 /** Moves the pre-0.4 `schemas` text into `schemaFilter` (stored sources are normalized when read). */
 export function normalizeSource(source: DataSource): DataSource {
   const legacy = (source.schemas ?? '')
