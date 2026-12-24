@@ -80,6 +80,7 @@
   "command.unintellij.project.copyRelativePath": "Copier le chemin depuis la racine du contenu",
   "command.unintellij.project.rename": "Renommer…",
   "command.unintellij.project.delete": "Supprimer…",
+  "command.unintellij.project.addToGit": "Ajouter à Git",
   "command.unintellij.project.revealInOs": "Ouvrir dans le gestionnaire de fichiers",
   "command.unintellij.project.openInTerminal": "Ouvrir dans le terminal",
   "command.unintellij.run": "Exécuter",

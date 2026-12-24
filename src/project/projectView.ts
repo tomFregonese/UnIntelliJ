@@ -104,6 +104,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       vscode.commands.registerCommand('unintellij.project.copyRelativePath', (ctx?: ProjectContext) => this.copyPaths(ctx, true)),
       vscode.commands.registerCommand('unintellij.project.revealInOs', (ctx?: ProjectContext) => this.withUri(ctx, (uri) => vscode.commands.executeCommand('revealFileInOS', uri))),
       vscode.commands.registerCommand('unintellij.project.openInTerminal', (ctx?: ProjectContext) => this.withUri(ctx, (uri, dir) => vscode.window.createTerminal({ cwd: dir ? uri : vscode.Uri.joinPath(uri, '..') }).show())),
+      vscode.commands.registerCommand('unintellij.project.addToGit', (ctx?: ProjectContext) => vscode.commands.executeCommand('unintellij.vcs.addNew', this.selected(ctx).map((x) => x.uri))),
       vscode.commands.registerCommand('unintellij.project.refresh', () => this.refresh()),
       vscode.commands.registerCommand('unintellij.project.collapseAll', () => this.collapseAll()),
       vscode.commands.registerCommand('unintellij.project.expandAll', () => this.expandAll()),
@@ -742,6 +743,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       return;
     }
     const edit = new vscode.WorkspaceEdit();
+    const copies: vscode.Uri[] = [];
     let opened: vscode.Uri | undefined;
     for (const uri of sources) {
       const name = await this.pasteName(uri, dest, !clip.cut && clip.uris.length === 1);
@@ -754,6 +756,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
         edit.renameFile(uri, to);
       } else {
         await vscode.workspace.fs.copy(uri, to, { overwrite: false });
+        copies.push(to);
         opened = clip.uris.length === 1 && (await vscode.workspace.fs.stat(to)).type & vscode.FileType.File ? to : undefined;
       }
     }
@@ -765,6 +768,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     if (opened) {
       await vscode.window.showTextDocument(opened);
     }
+    void vscode.commands.executeCommand('unintellij.vcs.warnIgnored', copies);
   }
 
   /** The name in `dest`: asked for a single copy and when the name is taken there, else kept. */

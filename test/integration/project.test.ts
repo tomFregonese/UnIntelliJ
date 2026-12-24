@@ -164,6 +164,23 @@ suite('Project view', function () {
     assert.ok(!decorations.ignored.includes(uriOf('docs')));
   });
 
+  test('an ignored file is found with its rule, and added only when forced; an unversioned one is added', async () => {
+    write('src/main/java/com/target/New.java', 'class New {}\n');
+    write('docs/plain.md', 'x\n');
+    const uris = ['src/main/java/com/target/New.java', 'docs/plain.md', 'pom.xml'].map((name) => vscode.Uri.file(file(name)));
+    const rules = await api.vcs.service.ignoreRules(uris);
+    assert.strictEqual(rules.length, 1);
+    assert.ok(same(rules[0].path, file('src/main/java/com/target/New.java')), rules[0].path);
+    assert.ok(same(rules[0].source, file('.gitignore')), rules[0].source);
+    assert.deepStrictEqual([rules[0].line, rules[0].pattern], [1, 'target/']);
+
+    const added = () => git('diff', '--cached', '--name-only').split('\n').filter((name) => name.endsWith('New.java') || name.endsWith('plain.md'));
+    await api.vcs.service.addNew(uris, false);
+    assert.deepStrictEqual(added(), ['docs/plain.md']);
+    await api.vcs.service.addNew([uris[0]], true);
+    assert.deepStrictEqual(added(), ['docs/plain.md', 'src/main/java/com/target/New.java']);
+  });
+
   test('Copy Path commands act on the rows of the menu', async () => {
     await snapshot();
     await vscode.commands.executeCommand('unintellij.project.copyPath', { webviewSection: 'file', ids: [uriOf('pom.xml'), uriOf('docs/readme.md')] });

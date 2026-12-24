@@ -20,6 +20,7 @@ import {
   renameChangelist,
   setActiveChangelist,
   syncAssignments,
+  IgnoreRule, parseCheckIgnore,
 } from './changesLogic';
 import { getGitApi, GitApi, Repository } from './gitApi';
 import { runGit } from './gitCli';
@@ -537,6 +538,41 @@ export class VcsService implements vscode.Disposable {
       await repository.revert(staged);
     }
     await repository.clean(changes.map((c) => c.path));
+  }
+
+  /** The new files and folders that Git ignores, with the rule of each (full paths); tracked files never are. */
+  async ignoreRules(uris: readonly vscode.Uri[]): Promise<IgnoreRule[]> {
+    const rules: IgnoreRule[] = [];
+    for (const [repository, paths] of this.byRepository(uris)) {
+      const root = repository.rootUri.fsPath;
+      // Git exits with 1, and says nothing, when nothing is ignored.
+      const output = await runGit(this.api!.git.path, root, ['check-ignore', '-v', '-z', '--stdin'], undefined, {}, paths.join('\0')).then((r) => r.stdout, () => '');
+      rules.push(...parseCheckIgnore(output).map((rule) => ({ ...rule, path: vscode.Uri.file(rule.path).fsPath, source: path.resolve(root, rule.source) })));
+    }
+    return rules;
+  }
+
+  /** Adds unversioned files to Git, `ignored` ones included or not; the changes of tracked files stay out of the index. */
+  async addNew(uris: readonly vscode.Uri[], ignored: boolean): Promise<void> {
+    for (const [repository, paths] of this.byRepository(uris)) {
+      const git = (args: string[]) => runGit(this.api!.git.path, repository.rootUri.fsPath, ['--literal-pathspecs', ...args]);
+      const files = ignored ? paths : (await git(['ls-files', '--others', '--exclude-standard', '-z', '--', ...paths])).stdout.split('\0').filter(Boolean);
+      for (let i = 0; i < files.length; i += GIT_ARGS_BATCH) {
+        await git(['add', ...(ignored ? ['-f'] : []), '--', ...files.slice(i, i + GIT_ARGS_BATCH)]);
+      }
+      await repository.status();
+    }
+  }
+
+  private byRepository(uris: readonly vscode.Uri[]): Map<Repository, string[]> {
+    const result = new Map<Repository, string[]>();
+    for (const uri of uris) {
+      const repository = uri.scheme === 'file' ? this.api?.getRepository(uri) : undefined;
+      if (repository) {
+        result.set(repository, [...(result.get(repository) ?? []), uri.fsPath]);
+      }
+    }
+    return result;
   }
 
   async addToVcs(paths: readonly string[]): Promise<void> {

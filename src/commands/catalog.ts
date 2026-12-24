@@ -103,6 +103,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.project.copyRelativePath', title: 'Copy Path from Content Root', hidden: true },
   { command: 'unintellij.project.rename', title: 'Rename…', hidden: true },
   { command: 'unintellij.project.delete', title: 'Delete…', hidden: true },
+  { command: 'unintellij.project.addToGit', title: 'Add to Git', hidden: true },
   { command: 'unintellij.project.revealInOs', title: 'Open in File Manager', hidden: true },
   { command: 'unintellij.project.openInTerminal', title: 'Open in Terminal', hidden: true },
   { command: 'unintellij.run', title: 'Run', icon: '$(play)' },

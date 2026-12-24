@@ -54,6 +54,7 @@ export const MENUS = {
     { command: 'unintellij.project.copyRelativePath', when: PROJECT_ITEM, group: '2_copy@2' },
     { command: 'unintellij.project.rename', when: PROJECT_ITEM, group: '3_modify@1' },
     { command: 'unintellij.project.delete', when: PROJECT_ITEM, group: '3_modify@2' },
+    { command: 'unintellij.project.addToGit', when: `${PROJECT_ITEM} && notInGit`, group: '3_modify@3' },
     { command: 'unintellij.project.revealInOs', when: PROJECT_ITEM, group: '4_os@1' },
     { command: 'unintellij.project.openInTerminal', when: PROJECT_ITEM, group: '4_os@2' },
     { command: 'unintellij.database.openTable', when: "webviewId == 'unintellij.database' && webviewSection == 'table'", group: '1_open@1' },
