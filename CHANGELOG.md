@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.2
+
+- Project view: Run All Tests and Debug All Tests, in the menu of a project, a module, a folder, a package or a test file. In a Maven project with several modules, the modules they depend on are built first, without installing anything.
+- New Tests tab in the bottom panel: each test by module and class, with its result and time. A click shows its error, with the expected and actual values. Buttons: Rerun, Rerun Failed Tests, Stop and Show only failures.
+- Tests: a double click on a failed test opens the file on the line that failed. The line is highlighted with its error until you change it or run the test again.
+
 ## 0.12.1
 
 - Project view and Git: when a file you create or paste is ignored by Git, a message says which rule does it, with its file and line. Add Anyway adds the file, Open Rule goes to the line.
