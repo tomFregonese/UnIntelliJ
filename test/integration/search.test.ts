@@ -117,8 +117,10 @@ suite('Search Everywhere', () => {
     try {
       await popup['update']();
       await second;
+      // The popup may search once more by itself: the rows are those of the last search.
+      const found = await eventually(async () => labels([...popup['quickPick']!.items]), (rows) => rows.includes('findUser(id: string): User | undefined {'));
+      assert.ok(found.includes('findUser(id: string): User | undefined {'), found.join(', '));
       assert.deepStrictEqual([...new Set(wide)], [false]);
-      assert.ok(labels([...popup['quickPick']!.items]).includes('findUser(id: string): User | undefined {'));
     } finally {
       delete (popup as unknown as { textItems?: unknown }).textItems;
       popup['quickPick']?.hide();
@@ -135,8 +137,7 @@ suite('Search Everywhere', () => {
     await eventually(async () => vscode.window.activeTextEditor!.selection.isEmpty, (empty) => !empty);
     popup.show('all');
     try {
-      await popup['update']();
-      const [section, first] = popup['quickPick']!.items;
+      const [section, first] = await eventually(async () => popup['quickPick']!.items, (items) => items.length > 0);
       assert.deepStrictEqual([section.label, first.label], ['Selected Code', 'findUser(id: string): User | undefined {']);
       popup['quickPick']!.hide();
       await first.open!(false);
