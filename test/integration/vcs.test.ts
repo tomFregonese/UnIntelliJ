@@ -491,6 +491,29 @@ suite('Version control', function () {
       assert.strictEqual(service().operation, undefined);
     });
 
+    test('one warning per conflict, naming the operation', async () => {
+      const shown: string[] = [];
+      const original = vscode.window.showWarningMessage;
+      (vscode.window as { showWarningMessage: unknown }).showWarningMessage = (message: string) => {
+        shown.push(message);
+        return Promise.resolve(undefined);
+      };
+      try {
+        git('checkout', '-b', 'warned', 'base');
+        commitFile('a.txt', 'warned\n', 'Warned');
+        git('checkout', 'main');
+        commitFile('a.txt', 'main\n', 'Main');
+        await stoppedOn(undefined, []);
+        stopping('merge', 'warned');
+        await stoppedOn('merge', ['a.txt']);
+        await eventually('the warning', () => shown.length > 0);
+        await new Promise((resolve) => setTimeout(resolve, 1000)); // a second one would come right after
+        assert.deepStrictEqual(shown, ['Merge stopped on conflicts in 1 file']);
+      } finally {
+        vscode.window.showWarningMessage = original;
+      }
+    });
+
     test('nothing is reported when no operation is under way', async () => {
       await stoppedOn(undefined, []);
       assert.strictEqual(service().operation, undefined);
