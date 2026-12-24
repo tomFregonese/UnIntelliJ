@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { Branches } from './branches';
 import { BranchWidget } from './branchWidget';
-import { registerChangeActions } from './changeActions';
+import { ChangePopup } from './changePopup';
 import { CommitView } from './commitView';
 import { Conflicts } from './conflicts';
 import { GitLogView } from './gitLogView';
@@ -38,7 +38,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       branches,
       new BranchWidget(service, branches, log),
       new UnusedImports(service, log),
-      ...registerChangeActions(service),
+      new ChangePopup(service, context.extensionUri),
       vscode.commands.registerCommand('unintellij.fetch', () => branches.fetch()),
       vscode.commands.registerCommand('unintellij.commit', () => commitView.focus()),
       vscode.commands.registerCommand('unintellij.push', () => branches.push()),

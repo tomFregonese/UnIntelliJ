@@ -42,9 +42,7 @@ export class Usages {
 
   register(): vscode.Disposable[] {
     return [
-      vscode.window.onDidChangeActiveColorTheme(() => this.colors.reset()),
-      vscode.extensions.onDidChange(() => this.colors.reset()),
-      vscode.workspace.onDidChangeConfiguration((e) => (e.affectsConfiguration('editor.tokenColorCustomizations') || e.affectsConfiguration('editor.semanticTokenColorCustomizations') || e.affectsConfiguration('editor.semanticHighlighting')) && this.colors.reset()),
+      this.colors,
       ...(this.bridge
         ? [
             this.bridge.onMessage((message) => {

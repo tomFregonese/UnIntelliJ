@@ -103,11 +103,6 @@ export const MENUS = {
       CHANGELISTS_ON,
     ),
   ],
-  // Change popup (quick diff peek): IntelliJ's Show Diff and Copy next to VS Code's own actions.
-  'scm/change/title': [
-    { command: 'unintellij.change.showDiff', group: 'navigation@1' },
-    { command: 'unintellij.change.copyOriginal', group: 'navigation@2' },
-  ],
   // IntelliJ's inspection widget at the top right of the editor (state from editor/statusDetails.ts).
   'editor/title': [
     { command: 'unintellij.eclipse.run', when: "resourceExtname == .launch", group: 'navigation@-300' },

@@ -353,7 +353,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     } else if (change.status === 'D') {
       await vscode.window.showTextDocument(api.toGitUri(uri, 'HEAD'), options);
     } else {
-      await vscode.commands.executeCommand('vscode.diff', api.toGitUri(uri, 'HEAD'), uri, `${path.basename(filePath)} (${this.headLabel()} ↔ Your version)`, options);
+      await vscode.commands.executeCommand('vscode.diff', api.toGitUri(uri, 'HEAD'), uri, `${path.basename(filePath)} (${this.headLabel()} ↔ ${t('Your version')})`, options);
     }
     const active = vscode.window.tabGroups.activeTabGroup.activeTab;
     if (previous && previous !== active && !previous.isDirty && !previous.isPinned && vscode.window.tabGroups.all.some((g) => g.tabs.includes(previous))) {

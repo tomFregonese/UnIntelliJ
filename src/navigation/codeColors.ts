@@ -38,14 +38,28 @@ let wasmLoaded: Promise<void> | undefined;
  * Colors lines of code like the editor does, for popups drawn outside an editor: the grammars of the
  * installed extensions and the active color theme (TextMate rules, then semantic token rules).
  */
-export class CodeColors {
+export class CodeColors implements vscode.Disposable {
   private registry: Registry | undefined;
   private theme: Theme | undefined;
   private readonly grammars = new Map<string, Promise<IGrammar | null>>();
   /** The window's classes, one of which names the theme it shows (sent by Islands+). */
   private windowClasses: Set<string> | undefined;
 
-  constructor(private readonly extensionUri: vscode.Uri) {}
+  private readonly disposables: vscode.Disposable[];
+
+  constructor(private readonly extensionUri: vscode.Uri) {
+    this.disposables = [
+      vscode.window.onDidChangeActiveColorTheme(() => this.reset()),
+      vscode.extensions.onDidChange(() => this.reset()),
+      vscode.workspace.onDidChangeConfiguration(
+        (e) => ['tokenColorCustomizations', 'semanticTokenColorCustomizations', 'semanticHighlighting'].some((key) => e.affectsConfiguration(`editor.${key}`)) && this.reset(),
+      ),
+    ];
+  }
+
+  dispose(): void {
+    this.disposables.forEach((d) => d.dispose());
+  }
 
   /** The theme the window shows, from its classes: exact even when VS Code chose it (system light / dark). */
   setWindowClasses(classes: readonly string[]): void {
@@ -57,7 +71,7 @@ export class CodeColors {
   }
 
   /** Forgets the theme and grammars (another theme or new extensions). */
-  reset(): void {
+  private reset(): void {
     this.registry = undefined;
     this.theme = undefined;
     this.grammars.clear();
