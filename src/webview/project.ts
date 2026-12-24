@@ -164,7 +164,9 @@ function rowElement(row: Row, index: number): HTMLElement {
 
 let frame = 0;
 function render(): void {
-  const [first, end] = visibleRange(tree.scrollTop, tree.clientHeight, ROW_HEIGHT, rows.length);
+  // At least as many rows as the screen can show. A hidden view is 150 px high, whatever it was, and nothing tells
+  // the page when it is back to its size: the rows drawn meanwhile must be enough.
+  const [first, end] = visibleRange(tree.scrollTop, Math.max(tree.clientHeight, window.screen.height), ROW_HEIGHT, rows.length);
   const fragment = document.createDocumentFragment();
   for (let i = first; i < end; i++) {
     fragment.append(rowElement(rows[i], i));
@@ -409,6 +411,7 @@ window.addEventListener('message', (event: MessageEvent<ToProjectView>) => {
       break;
     case 'children':
       children = { ...children, ...message.children };
+      message.open?.forEach((id) => open.add(id));
       setRows();
       break;
     case 'git':

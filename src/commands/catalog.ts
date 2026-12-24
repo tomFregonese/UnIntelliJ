@@ -89,6 +89,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.project.selectOpenedFile', title: 'Select Opened File', icon: '$(target)' },
   { command: 'unintellij.project.switch', title: 'Recent Projects…' },
   { command: 'unintellij.project.expandAll', title: 'Expand All', icon: '$(expand-all)' },
+  { command: 'unintellij.project.stopExpanding', title: 'Stop Expanding', icon: '$(debug-stop)' },
   { command: 'unintellij.project.collapseAll', title: 'Collapse All', icon: '$(collapse-all)' },
   { command: 'unintellij.project.showHiddenFiles', title: 'Show Hidden Files', icon: '$(eye-closed)' },
   { command: 'unintellij.project.hideHiddenFiles', title: 'Hide Hidden Files', icon: '$(eye)' },

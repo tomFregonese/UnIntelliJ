@@ -616,6 +616,12 @@
         "icon": "$(expand-all)"
       },
       {
+        "command": "unintellij.project.stopExpanding",
+        "title": "%command.unintellij.project.stopExpanding%",
+        "category": "%command.category%",
+        "icon": "$(debug-stop)"
+      },
+      {
         "command": "unintellij.project.collapseAll",
         "title": "%command.unintellij.project.collapseAll%",
         "category": "%command.category%",
@@ -1526,7 +1532,12 @@
         },
         {
           "command": "unintellij.project.expandAll",
-          "when": "view == unintellij.project",
+          "when": "view == unintellij.project && !unintellij.project.expanding",
+          "group": "navigation@4"
+        },
+        {
+          "command": "unintellij.project.stopExpanding",
+          "when": "view == unintellij.project && unintellij.project.expanding",
           "group": "navigation@4"
         },
         {

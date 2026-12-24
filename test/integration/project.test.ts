@@ -89,6 +89,21 @@ suite('Project view', function () {
     assert.strictEqual(byName(uriOf('src/main/java/com/acme'), 'App.java').icon?.dark, 'files/java.svg');
   });
 
+  test('Collapse All, or closing a folder, stops an Expand All under way', async () => {
+    // Called directly: they read the selection at once, before the view can send its own.
+    const onRoot = (action: 'collapseAll' | 'expandAll'): Promise<void> => {
+      api.project['selection'] = [rootId];
+      return api.project[action]();
+    };
+    for (const stop of [() => onRoot('collapseAll'), () => api.project['onMessage']({ type: 'expand', id: rootId, open: false })]) {
+      await onRoot('collapseAll');
+      const expanding = onRoot('expandAll');
+      await stop();
+      await expanding;
+      assert.deepStrictEqual((await snapshot()).open.filter((id) => id.startsWith(rootId)), []);
+    }
+  });
+
   test('Collapse All closes every folder and Expand All opens them, but not dependencies or build output', async () => {
     // Both act on the selected folders. The project root is selected: the scope is then the whole tree. The view
     // may still send its own selection, the file opened above, when its page is slow: then once more.

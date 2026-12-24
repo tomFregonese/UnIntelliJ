@@ -179,4 +179,18 @@ describe('Project webview', () => {
     row('No open files').click();
     expect(sent.at(-1)).not.toEqual({ type: 'open', id: 'message:No open files' });
   });
+
+  it('shows the folders that Expand All opens as they are read', async () => {
+    await deliver(snapshot([id('')], { [id('')]: [folder('/src'), folder('/doc')] }));
+    await deliver({ type: 'children', children: { [id('/src')]: [file('/src/A.java')] }, open: [id('/src')] });
+    expect(names()).toEqual(['p', 'src', 'A.java', 'doc']);
+  });
+
+  it('draws enough rows for the whole screen while hidden, when the page is 150 px high', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 150 });
+    Object.defineProperty(window.screen, 'height', { configurable: true, get: () => 1100 });
+    await deliver(snapshot([id('')], { [id('')]: Array.from({ length: 200 }, (_, i) => file(`/f${i}.txt`)) }));
+    expect(rows().length).toBeGreaterThanOrEqual(50);
+    expect(rows().length).toBeLessThan(100);
+  });
 });
