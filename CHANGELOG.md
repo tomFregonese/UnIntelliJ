@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.2
+
+- Search Everywhere: a line of code selected before double Shift is found much faster. The search sometimes went through dependencies and build output although the text was in the project, and it waited for the language servers first.
+- Search Everywhere: from a diff, the first result is the selected code itself, in its file. Enter opens the file on that line.
+
 ## 0.11.1
 
 - Project view: Expand All can be stopped. Its button becomes Stop while it runs; Collapse All or closing a folder stops it too. The folders show as they are read, and it is faster.
