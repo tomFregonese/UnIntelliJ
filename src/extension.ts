@@ -31,6 +31,7 @@ import { ProjectView } from './project/projectView';
 import { reopenSideView } from './appearance/sideView';
 import { RunWidget } from './run/runWidget';
 import { registerLaunchFileActions } from './run/launchFile';
+import { TestsView } from './testing/testsView';
 import { GutterRunner } from './testing/gutterRunner';
 import { registerVcsCommands } from './vcs/commands';
 import { isRegistered } from './vcs/uninstallLogic';
@@ -51,6 +52,8 @@ export interface UnIntelliJApi {
   vcs: { service: VcsService; commitState(): CommitViewState; commitView: CommitView; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
   /** Project tool window (used by tests). */
   project: ProjectView;
+  /** Tests tool window (used by tests). */
+  tests: TestsView;
   /** User keybindings written for reassigned shortcuts (used by tests). */
   keymap: { file: string; sync(): Promise<void> };
   /** Settings window operations (used by tests). */
@@ -131,6 +134,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   } catch (error) {
     log.warn(`Cannot watch the extensions folder: ${String(error)}`);
   }
+  const tests = new TestsView(context.extensionUri);
   const project = new ProjectView(context, vcs.service, log);
   const setup = new SetupPrompt(context, log);
   const packs = new ExtensionPacks();
@@ -146,7 +150,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     syncDisabledActions(),
     userKeybindings,
     new RunWidget(context.workspaceState, context.extensionUri, database.scripts),
-    new GutterRunner(log, project),
+    tests,
+    new GutterRunner(log, project, tests),
     registerLaunchFileActions(),
     new StatusDetails(),
     ...database.disposables,
@@ -186,6 +191,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     searchEverywhere: navigation.searchEverywhere,
     vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), commitView: vcs.commitView, gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
     project,
+    tests,
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
     settings: {
       applyChanges,

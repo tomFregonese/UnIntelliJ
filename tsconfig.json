@@ -36,6 +36,7 @@
     "test/unit/runConfigsWebview.test.ts",
     "test/unit/gitLogWebview.test.ts",
     "test/unit/conflictsWebview.test.ts",
-    "test/unit/projectWebview.test.ts"
+    "test/unit/projectWebview.test.ts",
+    "test/unit/testsWebview.test.ts"
   ]
 }

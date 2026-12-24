@@ -14,12 +14,14 @@ import { mavenReactor, startJavaApp } from '../run/javaRunner';
 import { freePort, untilListening } from './debugPort';
 import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenDebugArg, mavenRunArgs, packagePattern, packageScripts, relativeTarget, Runnable } from './discovery';
 import { jsResults, resultOf, surefireResults, TestResult } from './results';
+import type { TestState } from './testsProtocol';
+import { RunActions, ShownTest, TestsView } from './testsView';
 import { t } from '../i18n/i18n';
 
 /** What a gutter item runs. */
 type Action =
   | { kind: 'script'; packageJson: vscode.Uri; script: string }
-  | { kind: 'javaTest'; file: vscode.Uri; className: string; nested: boolean; method?: string }
+  | { kind: 'javaTest'; file: vscode.Uri; className: string; nested: boolean; method?: string; line: number }
   | { kind: 'javaMain'; file: vscode.Uri; className: string }
   | { kind: 'jsTest'; file: vscode.Uri; names?: string[] }
   | { kind: 'eclipse'; file: vscode.Uri };
@@ -38,6 +40,13 @@ interface FileResults {
   /** The run wrote its report without this file: it was left out (abstract class, excluded by the build…). */
   absent?: boolean;
   error?: string;
+}
+
+/** A run in the Tests tool window. */
+interface Shown {
+  actions: RunActions;
+  /** A report was read, or a run could not start. */
+  results: boolean;
 }
 
 const JS_TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
@@ -86,13 +95,14 @@ export class GutterRunner implements vscode.Disposable {
   private readonly controller = vscode.tests.createTestController('unintellij.gutter', 'UnIntelliJ');
   private readonly actions = new WeakMap<vscode.TestItem, Action>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
-  /** Files found by a folder run: their tests stay listed when the file is not open. */
+  /** Files that ran, or found by a folder run: their tests stay listed when the file is not open. */
   private readonly kept = new Set<string>();
   private readonly disposables: vscode.Disposable[] = [this.controller];
 
   constructor(
     private readonly log: vscode.LogOutputChannel,
     project: ProjectView,
+    private readonly tests: TestsView,
   ) {
     this.controller.createRunProfile(t('Run'), vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token, false), true);
     this.controller.createRunProfile(t('Debug'), vscode.TestRunProfileKind.Debug, (request, token) => this.run(request, token, true), true);
@@ -198,7 +208,7 @@ export class GutterRunner implements vscode.Disposable {
     }
     const source = new vscode.CancellationTokenSource();
     try {
-      await this.run(new vscode.TestRunRequest(items), source.token, debug, targets.map((target) => target.fsPath));
+      await this.run(new vscode.TestRunRequest(items), source.token, debug, targets.map((target) => target.fsPath), () => this.runTestsIn(targets, debug));
     } finally {
       source.dispose();
     }
@@ -243,9 +253,9 @@ export class GutterRunner implements vscode.Disposable {
       // Test Runner for Java draws its own ▶ on tests: avoid two icons on the same line.
       const javaTestExtension = vscode.extensions.getExtension(INTEGRATIONS.javaTest.extensionId) !== undefined;
       if (java && java.tests.length > 0 && (!javaTestExtension || this.kept.has(id))) {
-        const cls = this.item(`${id}#class`, java.className.split('.').pop()!, uri, java.classLine, { kind: 'javaTest', file: uri, className: java.className, nested: java.nested });
+        const cls = this.item(`${id}#class`, java.className.split('.').pop()!, uri, java.classLine, { kind: 'javaTest', file: uri, className: java.className, nested: java.nested, line: java.classLine });
         for (const test of java.tests) {
-          cls.children.add(this.item(`${id}#test:${test.name}`, test.name, uri, test.line, { kind: 'javaTest', file: uri, className: java.className, nested: java.nested, method: test.name }));
+          cls.children.add(this.item(`${id}#test:${test.name}`, test.name, uri, test.line, { kind: 'javaTest', file: uri, className: java.className, nested: java.nested, method: test.name, line: test.line }));
         }
         if (javaTestExtension) {
           // Listed for a folder run, without a place in the file.
@@ -288,7 +298,12 @@ export class GutterRunner implements vscode.Disposable {
     this.controller.items.add(root);
   }
 
-  private async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, debug: boolean, targets: readonly string[] = []): Promise<void> {
+  private async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, debug: boolean, targets: readonly string[] = [], again?: () => Promise<void>): Promise<void> {
+    const asked = (request.include ?? []).map((item) => item.id);
+    const actions: RunActions = {
+      stop: () => stop.cancel(),
+      rerun: (ids) => void (ids || !again ? this.runAgain(ids ?? asked, debug) : again()),
+    };
     const run = this.controller.createTestRun(request);
     // Stop in the Testing view, for a run started by a command.
     const stop = new vscode.CancellationTokenSource();
@@ -326,10 +341,17 @@ export class GutterRunner implements vscode.Disposable {
     } else {
       this.controller.items.forEach((item) => add(item, false));
     }
+    const tested = [...java.values(), ...js.values()].flat();
+    // Closing their file must not prevent running them again from the results.
+    tested.forEach(({ action }) => this.kept.add(action.file.toString()));
+    if (tested.length > 0) {
+      this.tests.begin(actions);
+    }
+    const shown: Shown = { actions, results: false };
     const jobs = [
       ...others.map((other) => ({ items: [other.item], start: () => this.execute(other.action, debug) })),
-      ...[...java].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJavaTests(dir, tests, run, debug, targets, stop.token) })),
-      ...[...js].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJsTests(dir, tests, run, debug, targets, stop.token) })),
+      ...[...java].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJavaTests(dir, tests, run, shown, debug, targets, stop.token) })),
+      ...[...js].map(([dir, tests]) => ({ items: tests.map((s) => s.item), start: () => this.runJsTests(dir, tests, run, shown, debug, targets, stop.token) })),
     ];
     for (const job of jobs) {
       if (stop.token.isCancellationRequested) {
@@ -340,11 +362,38 @@ export class GutterRunner implements vscode.Disposable {
       } catch (error) {
         const message = new vscode.TestMessage(String(error instanceof Error ? error.message : error));
         job.items.forEach((item) => run.errored(item, message));
+        const failed = tested.filter((s) => job.items.includes(s.item));
+        if (failed.length > 0 && this.tests.shows(actions)) {
+          this.tests.update(this.leavesOf(failed).map((leaf) => this.shownTest(leaf, 'failed', { message: String(message.message) })));
+          shown.results = true;
+        }
       }
     }
     run.end();
+    if (tested.length > 0 && this.tests.shows(actions)) {
+      this.tests.end();
+      // The command's own output may end with a success although tests failed. Without results (the code does
+      // not compile), it is the one to read: the terminal stays.
+      if (shown.results) {
+        await this.tests.reveal();
+      }
+    }
     listeners.forEach((listener) => listener.dispose());
     stop.dispose();
+  }
+
+  /** Tests by their ids: an edit of their file makes new items. */
+  private async runAgain(ids: readonly string[], debug: boolean): Promise<void> {
+    const wanted = new Set(ids);
+    const items: vscode.TestItem[] = [];
+    const collect = (item: vscode.TestItem): void => (wanted.has(item.id) ? void items.push(item) : item.children.forEach(collect));
+    this.controller.items.forEach(collect);
+    const source = new vscode.CancellationTokenSource();
+    try {
+      await this.run(new vscode.TestRunRequest(ids.length > 0 ? items : undefined), source.token, debug);
+    } finally {
+      source.dispose();
+    }
   }
 
   private async execute(action: Action, debug: boolean): Promise<void> {
@@ -384,7 +433,7 @@ export class GutterRunner implements vscode.Disposable {
     }
   }
 
-  private async runJavaTests(dir: string, tests: Selected<JavaTest>[], run: vscode.TestRun, debug: boolean, targets: readonly string[], token: vscode.CancellationToken): Promise<void> {
+  private async runJavaTests(dir: string, tests: Selected<JavaTest>[], run: vscode.TestRun, shown: Shown, debug: boolean, targets: readonly string[], token: vscode.CancellationToken): Promise<void> {
     if (!dir) {
       throw new Error(t('No pom.xml found: install "Test Runner for Java" to run tests of other build tools.'));
     }
@@ -397,17 +446,19 @@ export class GutterRunner implements vscode.Disposable {
       const methods = actions.map((a) => a.method);
       return { className, nested: actions[0].nested, methods: methods.includes(undefined) ? undefined : (methods as string[]) };
     });
-    const leaves = this.startLeaves(tests, run);
+    const leaves = this.startLeaves(tests, run, shown);
     const [first] = classes;
     const name = first.className.split('.').pop()!;
     const folderName = targets.length === 1 && classes.length > 1 ? path.basename(targets[0]) : undefined;
     const label = folderName ? t('Tests in {0}', folderName) : classes.length > 1 ? t('{0} test classes', classes.length) : first.methods?.length === 1 ? `${name}.${first.methods[0]}` : name;
-    const started = Date.now();
+    const moduleOf = (file: vscode.Uri): string => findUp(file, 'pom.xml')!;
+    const reportsOf = (file: vscode.Uri): string => path.join(moduleOf(file), 'target', 'surefire-reports');
+    // Reports of an earlier run: Maven writes again those of the classes it runs.
+    const earlier = new Map(tests.flatMap(({ action }) => surefireReports(reportsOf(action.file), action.className)).map((file) => [file, statSync(file).mtimeMs]));
     const packages = tests.map((s) => targets.map((target) => packagePattern(target, s.action.file.fsPath, s.action.className)).find((pattern) => pattern !== undefined));
     const folder = vscode.workspace.getWorkspaceFolder(tests[0].action.file);
     const top = folder?.uri.fsPath;
     const { root, modules } = mavenReactor(dir, top);
-    const moduleOf = (file: vscode.Uri): string => findUp(file, 'pom.xml')!;
     const everything = !debug && targets.some((target) => root === target || root.startsWith(target + path.sep));
     const selectors = everything ? undefined : [...new Set(tests.map((s) => moduleOf(s.action.file)))].map((module) => mavenReactor(module, top).selector);
     const args = mavenRunArgs(classes, packages.every((pattern) => pattern !== undefined) ? [...new Set(packages)] : undefined, modules ? { selectors } : undefined);
@@ -425,14 +476,17 @@ export class GutterRunner implements vscode.Disposable {
       ended.cancel();
       ended.dispose();
     }
-    this.report(run, leaves, token.isCancellationRequested ? 'stopped' : code, t('Maven exited with code {0}. See the Run panel for details.', code), (file) => {
+    const exitMessage = t('Maven exited with code {0}. See the Run panel for details.', code);
+    this.report(run, shown, leaves, token.isCancellationRequested ? 'stopped' : code, exitMessage, (file) => {
       const { className } = tests.find((s) => s.action.file.toString() === file.toString())!.action;
-      const results = readSurefireReports(path.join(moduleOf(file), 'target', 'surefire-reports'), className, started);
-      return { tests: results ?? [], absent: !results };
+      const results = readSurefireReports(reportsOf(file), className, earlier);
+      // With several modules, failed tests do not fail the command: when it fails, a module did not compile, and its tests are not merely left out.
+      const broken = modules && !results && code !== 0 && !token.isCancellationRequested;
+      return { tests: results ?? [], absent: !results && !broken, error: broken ? exitMessage : undefined };
     });
   }
 
-  private async runJsTests(dir: string, tests: Selected<JsTest>[], run: vscode.TestRun, debug: boolean, targets: readonly string[], token: vscode.CancellationToken): Promise<void> {
+  private async runJsTests(dir: string, tests: Selected<JsTest>[], run: vscode.TestRun, shown: Shown, debug: boolean, targets: readonly string[], token: vscode.CancellationToken): Promise<void> {
     if (!dir) {
       throw new Error(t('No package.json found for this test file.'));
     }
@@ -456,11 +510,11 @@ export class GutterRunner implements vscode.Disposable {
       if (!command) {
         throw new Error(t('No test runner (Vitest, Jest or Karma) found in package.json.'));
       }
-      const leaves = this.startLeaves(tests, run);
+      const leaves = this.startLeaves(tests, run, shown);
       const code = await runTask(label, dir, command, folder, token);
       this.log.info(`Gutter run '${command}' exited with ${code}`);
       const json = existsSync(reportFile) ? readFileSync(reportFile, 'utf8') : undefined;
-      this.report(run, leaves, token.isCancellationRequested ? 'stopped' : code, t('Exited with code {0}. See the Run panel for details.', code), (file) => {
+      this.report(run, shown, leaves, token.isCancellationRequested ? 'stopped' : code, t('Exited with code {0}. See the Run panel for details.', code), (file) => {
         const results = json ? jsResults(json, realpathSync(file.fsPath)) : { tests: [] };
         return { ...results, absent: json !== undefined && !results.error && results.tests.length === 0 };
       });
@@ -469,22 +523,51 @@ export class GutterRunner implements vscode.Disposable {
     }
   }
 
-  /** The tests of the selected blocks, shown as running. */
-  private startLeaves(selected: readonly Selected<Action>[], run: vscode.TestRun): Selected<Action>[] {
+  private leavesOf(selected: readonly Selected<Action>[]): Selected<Action>[] {
     const leaves = new Map<vscode.TestItem, Action>();
     const add = (item: vscode.TestItem): void => {
       item.children.forEach(add);
       if (item.children.size === 0) {
         leaves.set(item, this.actions.get(item)!);
-        run.started(item);
       }
     };
     selected.forEach((s) => add(s.item));
     return [...leaves].map(([item, action]) => ({ item, action }));
   }
 
+  /** The tests of the selected blocks, shown as running. */
+  private startLeaves(selected: readonly Selected<Action>[], run: vscode.TestRun, shown: Shown): Selected<Action>[] {
+    const leaves = this.leavesOf(selected);
+    leaves.forEach(({ item }) => run.started(item));
+    if (this.tests.shows(shown.actions)) {
+      this.tests.update(leaves.map((leaf) => this.shownTest(leaf, 'running')));
+    }
+    return leaves;
+  }
+
+  /** A test for the Tests tool window: under its module, then its class or its file and `describe` blocks. */
+  private shownTest({ item, action }: Selected<Action>, state: TestState, result?: ShownTest['result']): ShownTest {
+    const java = action.kind === 'javaTest';
+    const uri = item.uri!;
+    const dir = findUp(uri, java ? 'pom.xml' : 'package.json') ?? path.dirname(uri.fsPath);
+    const parents: { id: string; label: string }[] = [];
+    for (let parent = item.parent; parent; parent = parent.parent) {
+      // The file of a Java class says nothing more than the class.
+      if (parent.parent || !java) {
+        parents.unshift({ id: parent.id, label: parent.parent ? parent.label : path.basename(uri.fsPath) });
+      }
+    }
+    return {
+      row: { id: item.id, label: item.label, parents: [{ id: dir, label: path.basename(dir) }, ...parents], state, ms: result?.ms },
+      uri,
+      line: java ? action.line : (item.range?.start.line ?? 0),
+      dir,
+      result,
+    };
+  }
+
   /** Marks each test with its own result; those without one (no report, name computed by code) follow the exit code. */
-  private report(run: vscode.TestRun, leaves: Selected<Action>[], code: number | 'stopped' | undefined, exitMessage: string, read: (file: vscode.Uri) => FileResults): void {
+  private report(run: vscode.TestRun, shown: Shown, leaves: Selected<Action>[], code: number | 'stopped' | undefined, exitMessage: string, read: (file: vscode.Uri) => FileResults): void {
     const files = new Map<string, FileResults>();
     for (const uri of new Map(leaves.map(({ item }) => [item.uri!.toString(), item.uri!])).values()) {
       try {
@@ -497,7 +580,7 @@ export class GutterRunner implements vscode.Disposable {
     // Other tests ran: the exit code says nothing about the files left out.
     const reported = [...files.values()].some((file) => file.tests.length > 0);
     const ran = code === 0 || reported;
-    const counts = { passed: 0, failed: 0, skipped: 0 };
+    const rows: ShownTest[] = [];
     for (const { item, action } of leaves) {
       const uri = item.uri!;
       const results = files.get(uri.toString())!;
@@ -506,13 +589,12 @@ export class GutterRunner implements vscode.Disposable {
       if (result?.output) {
         run.appendOutput(result.output.replace(/\r?\n/g, '\r\n'), undefined, item);
       }
-      if (result) {
-        counts[result.outcome]++;
-      }
       if (result?.outcome === 'passed') {
         run.passed(item, result.ms);
+        rows.push(this.shownTest({ item, action }, 'passed', result));
       } else if (result?.outcome === 'skipped') {
         run.skipped(item);
+        rows.push(this.shownTest({ item, action }, 'skipped', result));
       } else if (result) {
         const message = new vscode.TestMessage(result.message ?? exitMessage);
         message.expectedOutput = result.expected;
@@ -520,22 +602,25 @@ export class GutterRunner implements vscode.Disposable {
         const place = result.line === undefined ? item.range : new vscode.Position(result.line, 0);
         message.location = place && new vscode.Location(uri, place);
         run.failed(item, message, result.ms);
+        rows.push(this.shownTest({ item, action }, 'failed', { ...result, message: result.message ?? exitMessage }));
       } else if (results.error) {
         run.errored(item, new vscode.TestMessage(results.error));
+        rows.push(this.shownTest({ item, action }, 'failed', { message: results.error }));
       } else if (code === 'stopped' || (results.absent && ran)) {
         run.skipped(item);
+        rows.push(this.shownTest({ item, action }, 'skipped'));
       } else if (code === 0) {
         run.passed(item);
+        rows.push(this.shownTest({ item, action }, 'passed'));
       } else {
         run.errored(item, new vscode.TestMessage(exitMessage));
+        rows.push(this.shownTest({ item, action }, 'failed', { message: exitMessage }));
       }
     }
-    if (reported) {
-      run.appendOutput(`${t('{0} failed, {1} passed, {2} skipped', counts.failed, counts.passed, counts.skipped)}\r\n`);
-      // The command's own output may end with a success although tests failed. Without results (the code does
-      // not compile), it is the one to read.
-      void vscode.commands.executeCommand('workbench.panel.testResults.view.focus', { preserveFocus: true });
+    if (this.tests.shows(shown.actions)) {
+      this.tests.update(rows);
     }
+    shown.results ||= reported;
   }
 
   dispose(): void {
@@ -544,9 +629,14 @@ export class GutterRunner implements vscode.Disposable {
   }
 }
 
-/** Surefire's reports of a class and its nested classes, written since `started`; undefined when there is none. */
-function readSurefireReports(dir: string, className: string, started: number): TestResult[] | undefined {
-  const reports = existsSync(dir) ? readdirSync(dir).filter((name) => name === `TEST-${className}.xml` || (name.startsWith(`TEST-${className}$`) && name.endsWith('.xml'))) : [];
-  const written = reports.map((name) => path.join(dir, name)).filter((file) => statSync(file).mtimeMs >= started - 1000);
+/** Files of Surefire's reports of a class and its nested classes. */
+function surefireReports(dir: string, className: string): string[] {
+  const names = existsSync(dir) ? readdirSync(dir).filter((name) => name === `TEST-${className}.xml` || (name.startsWith(`TEST-${className}$`) && name.endsWith('.xml'))) : [];
+  return names.map((name) => path.join(dir, name));
+}
+
+/** Results of a class and its nested classes, without the reports of `earlier` runs (file → time); undefined when there is none. */
+function readSurefireReports(dir: string, className: string, earlier: ReadonlyMap<string, number>): TestResult[] | undefined {
+  const written = surefireReports(dir, className).filter((file) => statSync(file).mtimeMs !== earlier.get(file));
   return written.length === 0 ? undefined : written.flatMap((file) => surefireResults(readFileSync(file, 'utf8')));
 }

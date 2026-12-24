@@ -3126,6 +3126,11 @@
           "id": "unintellij-services",
           "title": "%viewContainer.panel.unintellij-services%",
           "icon": "media/database.svg"
+        },
+        {
+          "id": "unintellij-tests",
+          "title": "%viewContainer.panel.unintellij-tests%",
+          "icon": "media/tests.svg"
         }
       ]
     },
@@ -3156,6 +3161,13 @@
           "type": "webview",
           "id": "unintellij.dbResults",
           "name": "%view.unintellij.dbResults%"
+        }
+      ],
+      "unintellij-tests": [
+        {
+          "type": "webview",
+          "id": "unintellij.tests",
+          "name": "%view.unintellij.tests%"
         }
       ],
       "unintellij-git": [

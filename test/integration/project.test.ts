@@ -221,4 +221,35 @@ suite('Project view', function () {
     assert.deepStrictEqual(args.slice(0, 3), ['run', 'src/app/', '--reporter=default']);
     rmSync(file('front'), { recursive: true, force: true });
   });
+
+  test('a failed test leads to the line that failed, highlighted until it changes', async () => {
+    write('shop/package.json', '{ "devDependencies": { "vitest": "*" } }\n');
+    write('shop/src/sum.spec.ts', "it('adds', () => {\n  expect(1).toBe(2);\n});\nit('works', () => {});\n");
+    write(
+      'shop/node_modules/vitest.js',
+      "const fs = require('node:fs'); const path = require('node:path'); const name = fs.realpathSync.native(path.resolve('src/sum.spec.ts')); const report = { testResults: [{ name, assertionResults: [{ ancestorTitles: [], title: 'adds', status: 'failed', duration: 3, failureMessages: ['AssertionError: expected 1 to be 2\\n    at ' + name + ':2:13'] }, { ancestorTitles: [], title: 'works', status: 'passed', duration: 1 }] }] }; fs.writeFileSync(process.argv.at(-1).split('=')[1], JSON.stringify(report)); process.exitCode = 1;\n",
+    );
+    write('shop/node_modules/.bin/vitest', '#!/bin/sh\nexec node "$(dirname "$0")/../vitest.js" "$@"\n');
+    write('shop/node_modules/.bin/vitest.cmd', '@node "%~dp0\\..\\vitest.js" %*\r\n');
+    chmodSync(file('shop/node_modules/.bin/vitest'), 0o755);
+    await vscode.commands.executeCommand('unintellij.project.expandAll');
+    await eventually('folder read', async () => names((await snapshot()).children[uriOf('shop/src')]).includes('sum.spec.ts'));
+    await vscode.commands.executeCommand('unintellij.project.runTests', { ids: [uriOf('shop/src')] });
+
+    const { running, tests, selected } = api.tests.model();
+    assert.strictEqual(running, false);
+    assert.deepStrictEqual(tests.map((x) => [x.parents.map((p) => p.label).join('/'), x.label, x.state]), [['sum.spec.ts', 'adds', 'failed'], ['sum.spec.ts', 'works', 'passed']]);
+    const spec = vscode.Uri.file(file('shop/src/sum.spec.ts'));
+    await api.tests.open(selected!);
+    const editor = vscode.window.activeTextEditor!;
+    assert.strictEqual(editor.document.uri.toString(), spec.toString());
+    assert.deepStrictEqual([editor.selection.active.line, editor.selection.active.character], [1, 2]);
+    assert.deepStrictEqual(api.tests.failedLines(spec), [1]);
+    await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), '// new\n'));
+    assert.deepStrictEqual(api.tests.failedLines(spec), [2]);
+    await editor.edit((edit) => edit.insert(new vscode.Position(2, 4), 'x'));
+    assert.deepStrictEqual(api.tests.failedLines(spec), []);
+    await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+    rmSync(file('shop'), { recursive: true, force: true });
+  });
 });

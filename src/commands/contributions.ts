@@ -18,6 +18,7 @@ export const VIEW_CONTAINERS = {
     // IntelliJ's Git tool window (log), at the bottom: the log needs the width.
     { id: 'unintellij-git', title: 'Git', icon: 'media/git.svg' },
     { id: 'unintellij-services', title: 'Services', icon: 'media/database.svg' },
+    { id: 'unintellij-tests', title: 'Tests', icon: 'media/tests.svg' },
   ],
 };
 
@@ -26,6 +27,7 @@ export const VIEWS = {
   'unintellij-database': [{ type: 'webview', id: 'unintellij.database', name: 'Database' }],
   'unintellij-maven': [{ id: 'unintellij.maven', name: 'Maven', when: 'unintellij.mavenProjects' }],
   'unintellij-services': [{ type: 'webview', id: 'unintellij.dbResults', name: 'Database' }],
+  'unintellij-tests': [{ type: 'webview', id: 'unintellij.tests', name: 'Results' }],
   'unintellij-git': [{ type: 'webview', id: 'unintellij.gitLog', name: 'Log' }],
   // In VS Code's Source Control container, whose native views UnIntelliJ hides (see scmViews.ts).
   // Expanded by default: contributed views are otherwise added collapsed at the bottom.
