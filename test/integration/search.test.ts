@@ -110,7 +110,9 @@ suite('Search Everywhere', () => {
       const items = textItems(...args);
       // As when a language server answers late: a new search, which cancels this one. It has then no result, and
       // that does not mean that the project has none.
-      second ??= popup['update']();
+      if (wide.length === 1) {
+        second = popup['update']();
+      }
       return items;
     };
     popup.show('all', 'findUser(id: string)');
