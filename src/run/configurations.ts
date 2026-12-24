@@ -9,7 +9,7 @@ import { mavenModuleOf, startJavaApp } from './javaRunner';
 import { DEBUG_PORT, splitArguments } from './javaLaunchLogic';
 import { EclipseLaunch, eclipseProjectName, junitMavenArgs, m2eArgs, parseLaunch, resolveVariables, vmArgsWithProfile } from './eclipseLaunch';
 import { detectPackageManager, PackageManager, scriptCommandLine } from './packageManager';
-import { MavenRunData, NpmConfigData, npmCommandLine, parseEnv } from './runConfigLogic';
+import { isSqlConfig, MavenRunData, npmCommandLine, parseEnv, SavedConfigData, SqlConfigData } from './runConfigLogic';
 
 export { scriptCommandLine };
 
@@ -29,6 +29,7 @@ export type RunConfiguration =
       env?: string;
       saved?: boolean;
     }
+  | { kind: 'sql'; id: string; name: string; config: SqlConfigData }
   | { kind: 'launch'; id: string; name: string; folder: vscode.WorkspaceFolder | undefined; type: string }
   | { kind: 'maven'; id: string; name: string; folder: vscode.WorkspaceFolder | undefined; cwd: string; executable: string; args: string[] }
   | {
@@ -87,10 +88,14 @@ export async function findPackageScripts(): Promise<PackageScripts[]> {
 }
 
 /** Saved configurations first (IntelliJ order), then every package.json script, then launch.json. */
-export async function collectRunConfigurations(saved: readonly NpmConfigData[] = [], maven: readonly MavenRunData[] = []): Promise<RunConfiguration[]> {
+export async function collectRunConfigurations(saved: readonly SavedConfigData[] = [], maven: readonly MavenRunData[] = []): Promise<RunConfiguration[]> {
   const configurations: RunConfiguration[] = maven.map(mavenConfiguration);
   const packages = await findPackageScripts();
   for (const config of saved) {
+    if (isSqlConfig(config)) {
+      configurations.push({ kind: 'sql', id: config.id, name: config.name, config });
+      continue;
+    }
     const pkg = packages.find((p) => p.packageJson.toString() === config.packageJson);
     if (pkg) {
       configurations.push({
@@ -300,8 +305,8 @@ async function startBuiltIn(
   });
 }
 
-/** Runs or debugs a configuration. Resolves with the started task execution, if any. */
-export async function startConfiguration(configuration: RunConfiguration, debug: boolean): Promise<vscode.TaskExecution | undefined> {
+/** Runs or debugs a configuration (database scripts: see SqlScripts). Resolves with the started task execution, if any. */
+export async function startConfiguration(configuration: Exclude<RunConfiguration, { kind: 'sql' }>, debug: boolean): Promise<vscode.TaskExecution | undefined> {
   if (configuration.kind === 'launch') {
     await vscode.debug.startDebugging(configuration.folder, configuration.name, { noDebug: !debug });
     return undefined;
@@ -336,6 +341,8 @@ export function configurationIcon(configuration: RunConfiguration): vscode.Theme
   switch (configuration.kind) {
     case 'npm':
       return new vscode.ThemeIcon('package');
+    case 'sql':
+      return new vscode.ThemeIcon('database');
     case 'maven':
       return new vscode.ThemeIcon('gear');
     case 'eclipse':

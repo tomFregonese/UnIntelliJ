@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isModification, jdbcParameters, isUnsafeModification, quoteIdent, splitStatements, statementAt, toCsv } from '../../src/database/sqlLogic';
+import { isDestructive, isModification, jdbcParameters, isUnsafeModification, quoteIdent, splitStatements, statementAt, toCsv } from '../../src/database/sqlLogic';
 
 describe('sqlLogic', () => {
   it('splits statements, ignoring ; in strings, comments and dollar quotes', () => {
@@ -31,6 +31,8 @@ select "we;ird" from t`;
     expect(isUnsafeModification("update users set a = 'where' ")).toBe(true);
     expect(isUnsafeModification('delete from users where id = 1')).toBe(false);
     expect(isUnsafeModification('select * from users')).toBe(false);
+    expect(['truncate a, b', 'DROP TABLE a', '-- wipe\ndelete from a'].map(isDestructive)).toEqual([true, true, true]);
+    expect(['delete from a where id = 1', "insert into a values ('drop')", 'create table a (id int)'].map(isDestructive)).toEqual([false, false, false]);
     expect(isModification('insert into t values (1)')).toBe(true);
     expect(isModification('select 1')).toBe(false);
   });

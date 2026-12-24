@@ -134,6 +134,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   const project = new ProjectView(context, vcs.service, log);
   const setup = new SetupPrompt(context, log);
   const packs = new ExtensionPacks();
+  const database = registerDatabase(context);
   const maven = new MavenView(context.workspaceState);
   context.subscriptions.push(
     javaServer,
@@ -144,11 +145,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...vcs.disposables,
     syncDisabledActions(),
     userKeybindings,
-    new RunWidget(context.workspaceState, context.extensionUri),
+    new RunWidget(context.workspaceState, context.extensionUri, database.scripts),
     new GutterRunner(log),
     registerLaunchFileActions(),
     new StatusDetails(),
-    ...registerDatabase(context),
+    ...database.disposables,
     new PdfEditorProvider(context.extensionUri),
     project,
     new ProjectWidget(),

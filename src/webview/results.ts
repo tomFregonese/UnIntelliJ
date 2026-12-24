@@ -20,11 +20,14 @@ let lastShown: string | undefined;
 const tool = (icon: string, title: string, onClick: () => void, disabled = false): HTMLElement =>
   h('button', { className: 'tool', title, disabled, onClick }, h('span', { className: `icon icon-${icon}` }));
 
+/** The error of a script belongs to its output, not to the results it got before. */
+const failed = (tab: ResultTab): boolean => tab.error !== undefined && !tab.results?.shown;
+
 function status(tab: ResultTab): string {
   if (tab.running) {
     return t('Running…');
   }
-  if (tab.error) {
+  if (failed(tab)) {
     return t('Failed');
   }
   const time = t('{0} ms', tab.durationMs);
@@ -55,7 +58,14 @@ function render(): void {
     ...model.tabs.map((x) =>
       h(
         'div',
-        { className: `tab${x.id === tab.id ? ' active' : ''}`, title: x.sql, onClick: () => ((active = x.id), vscode.postMessage({ type: 'select', id: x.id }), render()) },
+        {
+          className: `tab${x.id === tab.id ? ' active' : ''}`,
+          title: x.sql,
+          onClick: () => ((active = x.id), vscode.postMessage({ type: 'select', id: x.id }), render()),
+          // A middle click closes; its press alone would start Chromium's autoscroll on Windows.
+          onMouseDown: (e: MouseEvent) => e.button === 1 && e.preventDefault(),
+          onAuxClick: (e: MouseEvent) => e.button === 1 && vscode.postMessage({ type: 'close', id: x.id }),
+        },
         x.color && h('span', { className: 'dot', style: `background:${x.color}` }),
         h('span', { className: x.error ? 'error-text' : '' }, `${x.source}: ${x.title}`),
         h('span', { className: 'close icon icon-close', title: t('Close Tab'), onClick: (e: Event) => (e.stopPropagation(), vscode.postMessage({ type: 'close', id: x.id })) }),
@@ -70,13 +80,23 @@ function render(): void {
     tool('copy', t('Copy'), () => vscode.postMessage({ type: 'copy', id: tab.id }), tab.rows.length === 0),
     tool('export', t('Export to CSV…'), () => vscode.postMessage({ type: 'exportCsv', id: tab.id }), tab.rows.length === 0),
     ...toolbarItems(tab, tool, render),
-    h('span', { className: `status${tab.error ? ' error-text' : ''}` }, status(tab)),
+    h('span', { className: `status${failed(tab) ? ' error-text' : ''}` }, status(tab)),
   );
   const body: HTMLElement[] = [];
   if (tab.table) {
     body.push(renderTableFilters(tab, post, pendingCount, tool));
   }
-  if (tab.error) {
+  if (tab.results) {
+    const { titles, shown } = tab.results;
+    body.push(
+      h(
+        'div',
+        { className: 'tabs results' },
+        ...titles.map((title, index) => h('div', { className: `tab${index === shown ? ' active' : ''}`, title, onClick: () => post({ type: 'result', id: tab.id, index }) }, title)),
+      ),
+    );
+  }
+  if (failed(tab)) {
     body.push(h('pre', { className: 'error' }, tab.error));
   } else if (tab.edit && tab.columns.length > 0) {
     const bar = pendingBar(tab, post, render);
@@ -98,11 +118,11 @@ function render(): void {
       ),
     );
   }
-  if (tab.notices.length > 0) {
+  if (tab.notices.length > 0 && !tab.results?.shown) {
     body.push(h('pre', { className: 'notices' }, tab.notices.join('\n')));
   }
   // The same rows (not another tab, a reload or a page): the grid stays where it was scrolled.
-  const shown = `${tab.id}:${tab.edit?.version}:${tab.table?.page}:${tab.rows.length}`;
+  const shown = `${tab.id}:${tab.edit?.version}:${tab.table?.page}:${tab.rows.length}:${tab.results?.shown}`;
   const scrolled = shown === lastShown ? document.querySelector('.grid-wrap') : null;
   lastShown = shown;
   const { scrollTop, scrollLeft } = scrolled ?? { scrollTop: 0, scrollLeft: 0 };

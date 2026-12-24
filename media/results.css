@@ -58,6 +58,20 @@ body {
   opacity: 0.8;
 }
 
+/* Output and results of a script, under the toolbar. */
+.tabs.results {
+  padding-top: 0;
+  border-bottom: 1px solid var(--vscode-panel-border);
+}
+
+.tabs.results .tab {
+  flex: none;
+  max-width: 220px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .dot {
   width: 8px;
   height: 8px;
