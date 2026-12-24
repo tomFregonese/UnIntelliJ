@@ -9,6 +9,7 @@ import { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode
 import { fileIcons, folderIcons, IconPair } from '../search/fileIconTheme';
 import { t } from '../i18n/i18n';
 import { rememberSideView } from '../appearance/sideView';
+import { followFocus } from '../appearance/viewFocus';
 
 export const PROJECT_VIEW = 'unintellij.project';
 const MODE_KEY = 'project.mode';
@@ -116,7 +117,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
-    this.disposables.push(rememberSideView(this.context.workspaceState, PROJECT_VIEW, view));
+    this.disposables.push(rememberSideView(this.context.workspaceState, PROJECT_VIEW, view), followFocus(PROJECT_VIEW, view));
     const dist = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview');
     const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
     const icons = vscode.Uri.joinPath(this.context.extensionUri, 'icons');

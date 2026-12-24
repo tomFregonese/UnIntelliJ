@@ -88,6 +88,12 @@ describe('buildKeybindings', () => {
     expect(project.map((b) => b.command)).toEqual(['workbench.view.extension.unintellij-project', 'workbench.action.closeSidebar']);
   });
 
+  it('hides our own views on a second press, although VS Code does not see their focus', () => {
+    for (const [key, view] of [['alt+1', 'project'], ['alt+0', 'commit'], ['alt+9', 'gitLog']]) {
+      expect(bindings.filter((b) => b.key === key).at(-1)?.when).toContain(`unintellij.focusedView == 'unintellij.${view}'`);
+    }
+  });
+
   it('passes args through', () => {
     const extract = bindings.find((b) => b.key === 'ctrl+alt+m');
     expect(extract?.args).toEqual({ kind: 'refactor.extract.function', apply: 'ifSingle' });
@@ -143,7 +149,7 @@ describe('customKeybindings', () => {
     expect(customKeybindings({ ReformatCode: 'ctrl+shift+l', ActivateProjectToolWindow: 'f1' })).toEqual([
       { key: 'ctrl+shift+l', command: 'editor.action.formatDocument', when: 'editorTextFocus && !editorReadonly && !editorHasSelection' },
       { key: 'f1', command: 'workbench.view.extension.unintellij-project' },
-      { key: 'f1', command: 'workbench.action.closeSidebar', when: "sideBarFocus && activeViewlet == 'workbench.view.extension.unintellij-project'" },
+      { key: 'f1', command: 'workbench.action.closeSidebar', when: "sideBarFocus && activeViewlet == 'workbench.view.extension.unintellij-project' || unintellij.focusedView == 'unintellij.project'" },
     ]);
   });
 });

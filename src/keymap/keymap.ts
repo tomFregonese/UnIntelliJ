@@ -8,7 +8,7 @@
  * extension turns into the `unintellij.keymap.disabled.<id>` context keys.
  */
 
-import { containerCommand } from '../commands/contributions';
+import { containerCommand, FOCUSED_VIEW } from '../commands/contributions';
 
 export interface KeymapAction {
   /** IntelliJ action ID (as shown in Settings › Keymap). */
@@ -40,6 +40,9 @@ const DEBUGGING = 'inDebugMode';
 
 const sideBarShows = (viewlet: string): string => `sideBarFocus && activeViewlet == '${viewlet}'`;
 const panelShows = (panel: string): string => `panelFocus && activePanel == '${panel}'`;
+
+/** Focus inside one of our own views, which VS Code does not count as focus of the side bar or panel. */
+const inView = (...views: string[]): string => views.map((view) => `${FOCUSED_VIEW} == 'unintellij.${view}'`).join(' || ');
 
 /** IntelliJ tool window shortcuts toggle: show and focus, or hide when it already has focus. */
 function toolWindow(id: string, name: string, windows: string, macos: string, show: string, focusedWhen?: string): KeymapAction[] {
@@ -133,17 +136,17 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'Move', name: 'Move…', category: 'Refactoring', windows: 'f6', macos: 'f6', command: 'editor.action.codeAction', args: { kind: 'refactor.move', apply: 'never' }, when: EDITOR_WRITABLE },
 
   // Tool windows
-  ...toolWindow('ActivateProjectToolWindow', 'Project', 'alt+1', 'cmd+1', containerCommand('unintellij-project'), sideBarShows(containerCommand('unintellij-project'))),
+  ...toolWindow('ActivateProjectToolWindow', 'Project', 'alt+1', 'cmd+1', containerCommand('unintellij-project'), `${sideBarShows(containerCommand('unintellij-project'))} || ${inView('project')}`),
   ...toolWindow('ActivateFindToolWindow', 'Find', 'alt+3', 'cmd+3', 'workbench.view.search', sideBarShows('workbench.view.search')),
   ...toolWindow('ActivateRunToolWindow', 'Run', 'alt+4', 'cmd+4', 'workbench.debug.action.toggleRepl'),
   ...toolWindow('ActivateDebugToolWindow', 'Debug', 'alt+5', 'cmd+5', 'workbench.view.debug', sideBarShows('workbench.view.debug')),
   ...toolWindow('ActivateProblemsViewToolWindow', 'Problems', 'alt+6', 'cmd+6', 'workbench.actions.view.problems', panelShows('workbench.panel.markers')),
   ...toolWindow('ActivateStructureToolWindow', 'Structure', 'alt+7', 'cmd+7', 'outline.focus', "focusedView == 'outline'"),
-  ...toolWindow('ActivateVersionControlToolWindow', 'Git', 'alt+9', 'cmd+9', containerCommand('unintellij-git'), panelShows(containerCommand('unintellij-git'))),
+  ...toolWindow('ActivateVersionControlToolWindow', 'Git', 'alt+9', 'cmd+9', containerCommand('unintellij-git'), `${panelShows(containerCommand('unintellij-git'))} || ${inView('gitLog')}`),
   // Focusing the Commit view (not just the container) expands it, which also hides VS Code's own views.
-  ...toolWindow('ActivateCommitToolWindow', 'Commit', 'alt+0', 'cmd+0', 'unintellij.commit.focus', sideBarShows('workbench.view.scm')),
+  ...toolWindow('ActivateCommitToolWindow', 'Commit', 'alt+0', 'cmd+0', 'unintellij.commit.focus', `${sideBarShows('workbench.view.scm')} || ${inView('commit')}`),
   ...toolWindow('ActivateTerminalToolWindow', 'Terminal', 'alt+f12', 'alt+f12', 'terminal.focus', 'terminalFocus'),
-  { id: 'HideActiveWindow', name: 'Hide Active Tool Window', category: 'Tool Windows', windows: 'shift+escape', macos: 'shift+escape', command: 'workbench.action.closeSidebar', when: 'sideBarFocus', variants: [{ command: 'workbench.action.closePanel', when: 'panelFocus' }] },
+  { id: 'HideActiveWindow', name: 'Hide Active Tool Window', category: 'Tool Windows', windows: 'shift+escape', macos: 'shift+escape', command: 'workbench.action.closeSidebar', when: `sideBarFocus || ${inView('project', 'commit', 'database')}`, variants: [{ command: 'workbench.action.closePanel', when: `panelFocus || ${inView('gitLog', 'dbResults')}` }] },
   { id: 'FocusEditor', name: 'Focus Editor', category: 'Tool Windows', windows: 'escape', macos: 'escape', command: 'workbench.action.focusActiveEditorGroup', when: '(sideBarFocus || panelFocus && !terminalFocus) && !inputFocus && !listHasSelectionOrFocus' },
   { id: 'HideAllWindows', name: 'Hide All Tool Windows', category: 'Tool Windows', windows: 'ctrl+shift+f12', macos: 'cmd+shift+f12', command: 'workbench.action.maximizeEditorHideSidebar' },
   { id: 'MaximizeToolWindow', name: 'Maximize Tool Window', category: 'Tool Windows', windows: "ctrl+shift+'", macos: "cmd+shift+'", command: 'workbench.action.toggleMaximizedPanel', when: 'panelFocus' },

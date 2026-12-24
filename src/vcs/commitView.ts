@@ -11,6 +11,7 @@ import { analyze, hasFindings, Problem } from './commitAnalysis';
 import { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from './commitProtocol';
 import { VcsService } from './vcsService';
 import { rememberSideView } from '../appearance/sideView';
+import { followFocus } from '../appearance/viewFocus';
 
 export const COMMIT_VIEW = 'unintellij.commit';
 
@@ -66,7 +67,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
-    this.disposables.push(rememberSideView(this.context.workspaceState, COMMIT_VIEW, view));
+    this.disposables.push(rememberSideView(this.context.workspaceState, COMMIT_VIEW, view), followFocus(COMMIT_VIEW, view));
     const dist = vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview');
     const media = vscode.Uri.joinPath(this.context.extensionUri, 'media');
     const icons = vscode.Uri.joinPath(this.context.extensionUri, 'icons');

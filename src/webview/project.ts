@@ -5,8 +5,10 @@
  */
 import type { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode, ToProjectView } from '../project/projectProtocol';
 import { click, flatten, folderStatuses, isIgnored, Modifiers, onKey, Row, scrollToShow, TreeState, typeAhead, visibleRange } from '../project/treeLogic';
+import { reportFocus } from './focus';
+import type { ViewFocus } from '../appearance/viewFocusProtocol';
 
-declare function acquireVsCodeApi(): { postMessage(message: FromProjectView): void };
+declare function acquireVsCodeApi(): { postMessage(message: FromProjectView | ViewFocus): void };
 const vscode = acquireVsCodeApi();
 
 const ROW_HEIGHT = 22;
@@ -287,6 +289,7 @@ new ResizeObserver(renderSoon).observe(tree);
 window.addEventListener('focus', () => tree.focus());
 // The focused look is CSS only. Rebuilding the rows here would remove the row under the pointer between the
 // press and the release of the click that gives the focus, and that click would be lost.
+reportFocus((message) => vscode.postMessage(message));
 tree.addEventListener('focus', () => post({ type: 'focus', focused: true }));
 tree.addEventListener('blur', () => post({ type: 'focus', focused: false }));
 new MutationObserver(render).observe(document.body, { attributes: true, attributeFilter: ['class'] });

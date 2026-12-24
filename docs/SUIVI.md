@@ -58,6 +58,8 @@ Cocher et dater quand c'est réglé.
 - [ ] **Java (Run/Debug, Spring Boot, JUnit, Maven, Services)** : reporté en v2 comme prévu. Les configurations `launch.json` existantes apparaissent déjà dans le widget Run.
 - [ ] Debug d'un script npm = « JavaScript Debug Terminal » de VS Code : à essayer avec `ng serve` (le debug Angular se fait surtout côté navigateur).
 
+- [x] **Second appui sur le raccourci d'une fenêtre d'outils** (Alt+1, Alt+0, Alt+9, Maj+Échap) : ne la refermait plus depuis que ces vues sont des webviews — corrigé le 2026-12-21.
+
 ## Lot 8 — Git : Commit, changelists, branches, Push
 
 - [ ] **Rendu non vérifié à l'écran** (testé : logique, dépôt Git réel temporaire, interface sous jsdom).

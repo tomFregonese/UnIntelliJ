@@ -32,6 +32,9 @@ export const VIEWS = {
   scm: [{ type: 'webview', id: 'unintellij.commit', name: 'Commit', visibility: 'visible' }],
 };
 
+/** Context key: id of the UnIntelliJ view that has the keyboard focus, set by `followFocus`. */
+export const FOCUSED_VIEW = 'unintellij.focusedView';
+
 /** Activity bar container command for a container id, used by the keymap. */
 export const containerCommand = (id: string): string => `workbench.view.extension.${id}`;
 

@@ -2004,7 +2004,7 @@
       {
         "key": "alt+1",
         "command": "workbench.action.closeSidebar",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateProjectToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.extension.unintellij-project')"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateProjectToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.extension.unintellij-project' || unintellij.focusedView == 'unintellij.project')"
       },
       {
         "key": "alt+3",
@@ -2059,7 +2059,7 @@
       {
         "key": "alt+9",
         "command": "workbench.action.closePanel",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateVersionControlToolWindow && (panelFocus && activePanel == 'workbench.view.extension.unintellij-git')"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateVersionControlToolWindow && (panelFocus && activePanel == 'workbench.view.extension.unintellij-git' || unintellij.focusedView == 'unintellij.gitLog')"
       },
       {
         "key": "alt+0",
@@ -2069,7 +2069,7 @@
       {
         "key": "alt+0",
         "command": "workbench.action.closeSidebar",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateCommitToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.scm')"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.ActivateCommitToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.scm' || unintellij.focusedView == 'unintellij.commit')"
       },
       {
         "key": "alt+f12",
@@ -2084,12 +2084,12 @@
       {
         "key": "shift+escape",
         "command": "workbench.action.closeSidebar",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.HideActiveWindow && (sideBarFocus)"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.HideActiveWindow && (sideBarFocus || unintellij.focusedView == 'unintellij.project' || unintellij.focusedView == 'unintellij.commit' || unintellij.focusedView == 'unintellij.database')"
       },
       {
         "key": "shift+escape",
         "command": "workbench.action.closePanel",
-        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.HideActiveWindow && (panelFocus)"
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.HideActiveWindow && (panelFocus || unintellij.focusedView == 'unintellij.gitLog' || unintellij.focusedView == 'unintellij.dbResults')"
       },
       {
         "key": "escape",
@@ -2690,7 +2690,7 @@
       {
         "key": "cmd+1",
         "command": "workbench.action.closeSidebar",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateProjectToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.extension.unintellij-project')"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateProjectToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.extension.unintellij-project' || unintellij.focusedView == 'unintellij.project')"
       },
       {
         "key": "cmd+3",
@@ -2745,7 +2745,7 @@
       {
         "key": "cmd+9",
         "command": "workbench.action.closePanel",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateVersionControlToolWindow && (panelFocus && activePanel == 'workbench.view.extension.unintellij-git')"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateVersionControlToolWindow && (panelFocus && activePanel == 'workbench.view.extension.unintellij-git' || unintellij.focusedView == 'unintellij.gitLog')"
       },
       {
         "key": "cmd+0",
@@ -2755,7 +2755,7 @@
       {
         "key": "cmd+0",
         "command": "workbench.action.closeSidebar",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateCommitToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.scm')"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.ActivateCommitToolWindow && (sideBarFocus && activeViewlet == 'workbench.view.scm' || unintellij.focusedView == 'unintellij.commit')"
       },
       {
         "key": "alt+f12",
@@ -2770,12 +2770,12 @@
       {
         "key": "shift+escape",
         "command": "workbench.action.closeSidebar",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.HideActiveWindow && (sideBarFocus)"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.HideActiveWindow && (sideBarFocus || unintellij.focusedView == 'unintellij.project' || unintellij.focusedView == 'unintellij.commit' || unintellij.focusedView == 'unintellij.database')"
       },
       {
         "key": "shift+escape",
         "command": "workbench.action.closePanel",
-        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.HideActiveWindow && (panelFocus)"
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.HideActiveWindow && (panelFocus || unintellij.focusedView == 'unintellij.gitLog' || unintellij.focusedView == 'unintellij.dbResults')"
       },
       {
         "key": "escape",

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { followFocus } from '../appearance/viewFocus';
 import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
@@ -72,6 +73,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
+    this.disposables.push(followFocus(GIT_LOG_VIEW, view));
     const roots = ['dist/webview', 'media', 'icons'].map((p) => vscode.Uri.joinPath(this.context.extensionUri, ...p.split('/')));
     view.webview.options = { enableScripts: true, localResourceRoots: roots };
     view.webview.html = this.html(view.webview);
