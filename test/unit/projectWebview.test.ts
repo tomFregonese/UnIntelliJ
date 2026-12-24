@@ -24,6 +24,7 @@ const deliver = async (data: ToProjectView) => {
 const rows = () => [...document.querySelectorAll<HTMLElement>('.row')];
 const row = (name: string) => rows().find((r) => r.querySelector('.name')!.textContent === name)!;
 const names = () => rows().map((r) => r.querySelector('.name')!.textContent);
+const doubleClick = (name: string) => [1, 2].forEach((detail) => row(name).dispatchEvent(new MouseEvent('click', { bubbles: true, detail })));
 const tree = () => document.querySelector<HTMLElement>('.tree')!;
 const press = (key: string, init: KeyboardEventInit = {}) => tree().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
 
@@ -51,21 +52,25 @@ describe('Project webview', () => {
     expect(row('pom.xml').querySelector('img')!.getAttribute('src')).toBe('vscode-resource://icons/files/java.svg');
   });
 
-  it('opens a folder with a click and asks the extension for its children', async () => {
+  it('selects a folder with a click, opens it with a double click or its arrow, and asks for its children', async () => {
     row('doc').click();
+    expect(sent.at(-1)).toEqual({ type: 'select', ids: [id('/doc')] });
+    expect(row('doc').getAttribute('aria-expanded')).toBe('false');
+    doubleClick('doc');
     expect(sent.at(-1)).toEqual({ type: 'expand', id: id('/doc'), open: true });
     expect(row('doc').getAttribute('aria-expanded')).toBe('true');
     await deliver({ type: 'children', children: { [id('/doc')]: [file('/doc/readme.md')] } });
     expect(names()).toContain('readme.md');
-    row('doc').click();
+    row('doc').querySelector<HTMLElement>('.chevron')!.click();
     expect(sent.at(-1)).toEqual({ type: 'expand', id: id('/doc'), open: false });
     expect(names()).not.toContain('readme.md');
   });
 
-  it('opens a file with a click', () => {
-    row('pom.xml').click();
+  it('selects a file with a click and opens it with a double click', () => {
+    row('pom.xml').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(sent.at(-1)).toEqual({ type: 'select', ids: [id('/pom.xml')] });
+    row('pom.xml').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
     expect(sent.at(-1)).toEqual({ type: 'open', id: id('/pom.xml') });
-    expect(sent).toContainEqual({ type: 'select', ids: [id('/pom.xml')] });
   });
 
   it('keeps the Git color of a selected row (a modified, added or untracked file did turn black)', async () => {
@@ -92,7 +97,7 @@ describe('Project webview', () => {
   });
 
   it('moves with the arrows and opens or closes folders with Right and Left', () => {
-    row('src').click();
+    doubleClick('src');
     press('ArrowDown');
     expect(sent.at(-1)).toEqual({ type: 'select', ids: [id('/src/A.java')] });
     press('ArrowLeft');
@@ -113,7 +118,7 @@ describe('Project webview', () => {
     row('pom.xml').click();
     row('notes.txt').dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
     row('notes.txt').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
-    expect(JSON.parse(tree().dataset.vscodeContext!)).toEqual({ webviewSection: 'file', mayHaveTests: false, ids: [id('/pom.xml'), id('/notes.txt')], preventDefaultContextMenuItems: true });
+    expect(JSON.parse(tree().dataset.vscodeContext!)).toEqual({ webviewSection: 'file', mayHaveTests: false, ids: [id('/pom.xml'), id('/notes.txt')], notInGit: true, preventDefaultContextMenuItems: true });
     // The menu of a row outside the selection is the row's own.
     row('src').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
     expect(JSON.parse(tree().dataset.vscodeContext!)).toMatchObject({ webviewSection: 'folder', mayHaveTests: true, ids: [id('/src')] });
@@ -133,6 +138,13 @@ describe('Project webview', () => {
     tree().dispatchEvent(new FocusEvent('focus'));
     tree().dispatchEvent(new FocusEvent('blur'));
     await frame();
+    expect(row('p')).toBe(before);
+  });
+
+  it('does not redraw while the pointer moves', async () => {
+    const before = row('p');
+    window.dispatchEvent(new MouseEvent('mousemove'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(row('p')).toBe(before);
   });
 
@@ -170,5 +182,19 @@ describe('Project webview', () => {
     expect(names()).toEqual(['No open files']);
     row('No open files').click();
     expect(sent.at(-1)).not.toEqual({ type: 'open', id: 'message:No open files' });
+  });
+
+  it('shows the folders that Expand All opens as they are read', async () => {
+    await deliver(snapshot([id('')], { [id('')]: [folder('/src'), folder('/doc')] }));
+    await deliver({ type: 'children', children: { [id('/src')]: [file('/src/A.java')] }, open: [id('/src')] });
+    expect(names()).toEqual(['p', 'src', 'A.java', 'doc']);
+  });
+
+  it('draws enough rows for the whole screen while hidden, when the page is 150 px high', async () => {
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 150 });
+    Object.defineProperty(window.screen, 'height', { configurable: true, get: () => 1100 });
+    await deliver(snapshot([id('')], { [id('')]: Array.from({ length: 200 }, (_, i) => file(`/f${i}.txt`)) }));
+    expect(rows().length).toBeGreaterThanOrEqual(50);
+    expect(rows().length).toBeLessThan(100);
   });
 });

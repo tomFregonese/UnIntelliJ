@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { AMEND_LOG_FORMAT, AMEND_TARGETS, fixupTodo, parseAmendTargets, sequenceEditor } from './amendLogic';
 import type { AmendTarget } from './commitProtocol';
+import { squashTodo } from './historyRewriteLogic';
 import { getSetting } from '../config/settings';
 import {
   Changelist,
@@ -19,6 +20,7 @@ import {
   renameChangelist,
   setActiveChangelist,
   syncAssignments,
+  IgnoreRule, parseCheckIgnore,
 } from './changesLogic';
 import { getGitApi, GitApi, Repository } from './gitApi';
 import { runGit } from './gitCli';
@@ -290,7 +292,15 @@ export class VcsService implements vscode.Disposable {
   /** Commits exactly `paths` (IntelliJ ignores the staging area), optionally amending. */
   async commit(paths: readonly string[], message: string, amend: boolean): Promise<void> {
     await this.stage(paths);
-    await this.requireRepository().commit(message, { amend });
+    try {
+      await this.requireRepository().commit(message, { amend });
+    } catch (error) {
+      // Refused, by a hook for instance. A merge under way keeps its resolved files in the index.
+      if (!(await this.refreshOperation())) {
+        await this.unstageModified();
+      }
+      throw error;
+    }
   }
 
   /** Stages exactly `paths`, unstaging the rest. */
@@ -311,31 +321,115 @@ export class VcsService implements vscode.Disposable {
   }
 
   /**
-   * IntelliJ's Drop Commit: the commit leaves the branch and its changes go back to the local
-   * changes, the commits after it kept. The commit is moved last by a rebase, then undone with
-   * `reset --mixed`. If the later commits conflict without it, everything is undone and git's
-   * output is returned; undefined when dropped.
+   * IntelliJ's Drop Commit: the commit leaves the branch and its changes are lost, the commits after
+   * it and the local changes kept. If the later commits conflict without it, everything is undone and
+   * git's output is returned; undefined when dropped.
    */
   async dropCommit(hash: string): Promise<string | undefined> {
+    const later = await this.commitsAfter(hash);
+    return this.rewriteFrom(hash, [`drop ${hash}`, ...later.map((c) => `pick ${c}`)]);
+  }
+
+  /** The files of a commit that also have local changes: these could not be put back without the commit. */
+  async localChangesIn(hash: string): Promise<string[]> {
+    const names = async (args: string[]) => (await this.git([...args, '-z'], false)).split('\0').filter(Boolean);
+    const [changed, untracked, inCommit] = await Promise.all([
+      names(['diff', '--name-only', '--no-renames', 'HEAD']),
+      names(['ls-files', '--others', '--exclude-standard', '--full-name', ':/']),
+      names(['diff-tree', '--no-commit-id', '--name-only', '--no-renames', '-r', hash]),
+    ]);
+    const local = new Set([...changed, ...untracked]);
+    return inCommit.filter((name) => local.has(name));
+  }
+
+  /**
+   * Undo Commit, of any commit of the branch: it leaves the branch and its changes are local changes
+   * again, the commits after it kept. An older commit is first moved last by a rebase; if the later
+   * commits conflict without it, everything is undone and git's output is returned.
+   */
+  async undoCommit(hash: string): Promise<string | undefined> {
     const repository = this.requireRepository();
+    const later = await this.commitsAfter(hash);
+    if (later.length > 0) {
+      const failure = await this.rewriteFrom(hash, [...later, hash].map((c) => `pick ${c}`));
+      if (failure !== undefined) {
+        return failure;
+      }
+    }
+    const first = (await this.git(['rev-list', '--count', 'HEAD'], false)).trim() === '1';
+    // `--soft`: a file the commit added stays an added file, not an unversioned one.
+    await this.git(first ? ['update-ref', '-d', 'HEAD'] : ['reset', '--soft', 'HEAD~1'], false);
+    await this.unstageModified();
+    await repository.status();
+    return undefined;
+  }
+
+  /**
+   * Takes the modified files out of the index, where a soft reset or a refused commit leaves them: VS Code compares an open file
+   * with the index first, so its change bars would only show what is typed from now on.
+   */
+  private async unstageModified(): Promise<void> {
+    const names = (await this.git(['diff', '--cached', '--name-only', '--no-renames', '--diff-filter=MT', '-z'], false)).split('\0').filter(Boolean);
+    for (let i = 0; i < names.length; i += GIT_ARGS_BATCH) {
+      await this.git(['--literal-pathspecs', 'reset', '--quiet', 'HEAD', '--', ...names.slice(i, i + GIT_ARGS_BATCH)], false);
+    }
+  }
+
+  /** The commits of the branch after `hash`, oldest first. */
+  private async commitsAfter(hash: string): Promise<string[]> {
+    return (await this.git(['rev-list', '--reverse', `${hash}..HEAD`], false)).split('\n').filter(Boolean);
+  }
+
+  /** Replays the branch from `hash` with these rebase instructions; see {@link rebaseWithTodo}. */
+  private async rewriteFrom(hash: string, instructions: readonly string[]): Promise<string | undefined> {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-rewrite-'));
     try {
-      const later = (await this.git(['rev-list', '--reverse', `${hash}..HEAD`], false)).split('\n').filter(Boolean);
-      if (later.length > 0) {
-        const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-drop-'));
-        try {
-          const todo = path.join(dir, 'git-rebase-todo');
-          await writeFile(todo, [...later, hash].map((c) => `pick ${c}\n`).join(''));
-          const failure = await this.rebaseWithTodo(hash, todo);
-          if (failure !== undefined) {
-            return failure;
-          }
-        } finally {
-          await rm(dir, { recursive: true, force: true });
+      const todo = path.join(dir, 'git-rebase-todo');
+      await writeFile(todo, instructions.map((line) => `${line}\n`).join(''));
+      return await this.rebaseWithTodo(hash, todo);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+      await this.requireRepository().status();
+    }
+  }
+
+  /** Whether a commit is on a remote branch, as last fetched. */
+  async isPushed(hash: string): Promise<boolean> {
+    return (await this.git(['branch', '-r', '--contains', hash], false)).trim() !== '';
+  }
+
+  /**
+   * Replaces commits of the current branch (newest first) by one with their changes and `message`, in
+   * the place of the oldest; a single commit only gets the new message. If other commits conflict once
+   * moved, everything is undone and git's output is returned; undefined when done.
+   */
+  async squash(hashes: readonly string[], message: string): Promise<string | undefined> {
+    const repository = this.requireRepository();
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-message-'));
+    try {
+      const messageFile = path.join(dir, 'MESSAGE');
+      await writeFile(messageFile, message);
+      const head = (await this.git(['rev-parse', 'HEAD'], false)).trim();
+      if (hashes.length === 1 && hashes[0] === head) {
+        await this.git(['commit', '--amend', '--only', '--allow-empty', '--cleanup=whitespace', '-F', messageFile], false);
+        return undefined;
+      }
+      // The branch may have moved while the message was being written.
+      for (const hash of hashes) {
+        const problem = await this.rewriteProblem(hash);
+        if (problem) {
+          throw new Error(`${hash.slice(0, 8)}: ${problem}`);
         }
       }
-      await this.git(['reset', '--mixed', 'HEAD~1'], false);
-      return undefined;
+      const oldest = hashes.at(-1)!;
+      const later = await this.commitsAfter(oldest);
+      // An empty commit outside the branch, which only brings the message.
+      const messageCommit = (await this.git(['commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-F', messageFile], false)).trim();
+      const todo = path.join(dir, 'git-rebase-todo');
+      await writeFile(todo, squashTodo([oldest, ...later], hashes, messageCommit));
+      return await this.rebaseWithTodo(oldest, todo);
     } finally {
+      await rm(dir, { recursive: true, force: true });
       await repository.status();
     }
   }
@@ -403,7 +497,7 @@ export class VcsService implements vscode.Disposable {
    * Amends an older commit with exactly `paths` and `message`: they are committed (hooks run),
    * then a rebase folds that commit into `target` and replays the commits after it, other local
    * changes stashed meanwhile. If a later commit conflicts, everything is undone and false is
-   * returned: the branch is as before and the changes are back in the working tree (staged).
+   * returned: the branch is as before and the changes are back in the working tree.
    * Returns undefined when amended, else git's output about the conflict.
    */
   async amendOlder(target: string, paths: readonly string[], message: string): Promise<string | undefined> {
@@ -426,6 +520,7 @@ export class VcsService implements vscode.Disposable {
       const failure = await this.rebaseWithTodo(target, todo);
       if (failure !== undefined && (await this.git(['rev-parse', 'HEAD'], false)).trim() === fixup) {
         await this.git(['reset', '--soft', 'HEAD~1'], false);
+        await this.unstageModified();
       }
       return failure;
     } finally {
@@ -443,6 +538,41 @@ export class VcsService implements vscode.Disposable {
       await repository.revert(staged);
     }
     await repository.clean(changes.map((c) => c.path));
+  }
+
+  /** The new files and folders that Git ignores, with the rule of each (full paths); tracked files never are. */
+  async ignoreRules(uris: readonly vscode.Uri[]): Promise<IgnoreRule[]> {
+    const rules: IgnoreRule[] = [];
+    for (const [repository, paths] of this.byRepository(uris)) {
+      const root = repository.rootUri.fsPath;
+      // Git exits with 1, and says nothing, when nothing is ignored.
+      const output = await runGit(this.api!.git.path, root, ['check-ignore', '-v', '-z', '--stdin'], undefined, {}, paths.join('\0')).then((r) => r.stdout, () => '');
+      rules.push(...parseCheckIgnore(output).map((rule) => ({ ...rule, path: vscode.Uri.file(rule.path).fsPath, source: path.resolve(root, rule.source) })));
+    }
+    return rules;
+  }
+
+  /** Adds unversioned files to Git, `ignored` ones included or not; the changes of tracked files stay out of the index. */
+  async addNew(uris: readonly vscode.Uri[], ignored: boolean): Promise<void> {
+    for (const [repository, paths] of this.byRepository(uris)) {
+      const git = (args: string[]) => runGit(this.api!.git.path, repository.rootUri.fsPath, ['--literal-pathspecs', ...args]);
+      const files = ignored ? paths : (await git(['ls-files', '--others', '--exclude-standard', '-z', '--', ...paths])).stdout.split('\0').filter(Boolean);
+      for (let i = 0; i < files.length; i += GIT_ARGS_BATCH) {
+        await git(['add', ...(ignored ? ['-f'] : []), '--', ...files.slice(i, i + GIT_ARGS_BATCH)]);
+      }
+      await repository.status();
+    }
+  }
+
+  private byRepository(uris: readonly vscode.Uri[]): Map<Repository, string[]> {
+    const result = new Map<Repository, string[]>();
+    for (const uri of uris) {
+      const repository = uri.scheme === 'file' ? this.api?.getRepository(uri) : undefined;
+      if (repository) {
+        result.set(repository, [...(result.get(repository) ?? []), uri.fsPath]);
+      }
+    }
+    return result;
   }
 
   async addToVcs(paths: readonly string[]): Promise<void> {

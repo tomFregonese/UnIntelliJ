@@ -18,6 +18,8 @@ export interface ResultTab {
   error?: string;
   notices: string[];
   running: boolean;
+  /** Several statements: the output (0, `notices` is its log) and the results of the queries, and the one shown. */
+  results?: { titles: string[]; shown: number };
   /** Set for "open table data": filter, sort and pages are applied server side. */
   table?: { where: string; orderBy: string; page: number; pageSize: number };
   /** Table data tabs: what the table editor needs to change the data. */
@@ -73,6 +75,7 @@ export type ToResultsWebview = { type: 'model'; model: ResultsModel };
 export type FromResultsWebview =
   | { type: 'ready' }
   | { type: 'select'; id: string }
+  | { type: 'result'; id: string; index: number }
   | { type: 'close'; id: string }
   | { type: 'exportCsv'; id: string }
   | { type: 'copy'; id: string }

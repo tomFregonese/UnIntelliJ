@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { covers, ctrlClickTarget, isTestPath, matchRange, Spot, usagesOf } from '../../src/navigation/usagesLogic';
+import { covers, ctrlClickTarget, importLines, isTestPath, matchRange, Spot, usagesOf } from '../../src/navigation/usagesLogic';
 
 const spot = (path: string, line: number, from: number, to = from + 4): Spot => ({ path, start: { line, character: from }, end: { line, character: to } });
 
@@ -42,5 +42,21 @@ describe('usages popup rows', () => {
     // Java: the reference is the whole call, IntelliJ marks the name only.
     const call = { path: 'a', start: { line: 3, character: 17 }, end: { line: 3, character: 35 } };
     expect(matchRange(call, 4, '    int x = Calc.computeTotal(1, 2);', 'computeTotal')).toEqual([13, 25]);
+  });
+});
+
+describe('imports among usages', () => {
+  const lines = (text: string) => [...importLines(text)].sort((a, b) => a - b);
+
+  it('finds Java imports, not the code after them', () => {
+    expect(lines('package a;\r\n\r\nimport a.b.Doc;\r\nimport static a.b.Doc.of;\r\nimport a.b.*;\r\nclass C {\r\n  Doc doc = new Doc();\r\n}')).toEqual([2, 3, 4]);
+  });
+
+  it('finds TypeScript imports on one or several lines', () => {
+    expect(lines("import { Doc } from './doc';\nimport {\n  A,\n  Doc as D,\n} from \"./doc\";\nimport type { B } from './b'\nimport './c';\nconst d = new Doc();")).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  it('keeps real usages that look like imports', () => {
+    expect(lines("@Component({\n  imports: [Doc],\n})\nconst r = {\n  load: () =>\n    import('./doc').then((m) => m.Doc),\n};\nimportDoc(Doc);\nexport { Doc } from './doc';")).toEqual([]);
   });
 });

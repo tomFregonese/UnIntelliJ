@@ -89,13 +89,32 @@ suite('Project view', function () {
     assert.strictEqual(byName(uriOf('src/main/java/com/acme'), 'App.java').icon?.dark, 'files/java.svg');
   });
 
+  test('Collapse All, or closing a folder, stops an Expand All under way', async () => {
+    // Called directly: they read the selection at once, before the view can send its own.
+    const onRoot = (action: 'collapseAll' | 'expandAll'): Promise<void> => {
+      api.project['selection'] = [rootId];
+      return api.project[action]();
+    };
+    for (const stop of [() => onRoot('collapseAll'), () => api.project['onMessage']({ type: 'expand', id: rootId, open: false })]) {
+      await onRoot('collapseAll');
+      const expanding = onRoot('expandAll');
+      await stop();
+      await expanding;
+      assert.deepStrictEqual((await snapshot()).open.filter((id) => id.startsWith(rootId)), []);
+    }
+  });
+
   test('Collapse All closes every folder and Expand All opens them, but not dependencies or build output', async () => {
-    // Both act on the selected folders. The view may or may not have selected the file opened above (it depends on
-    // when its page loads), so the project root is selected: the scope is then the whole tree.
-    await api.project['onMessage']({ type: 'select', ids: [rootId] });
-    await vscode.commands.executeCommand('unintellij.project.collapseAll');
-    assert.deepStrictEqual((await snapshot()).open.filter((id) => id.startsWith(rootId)), []);
-    await vscode.commands.executeCommand('unintellij.project.expandAll');
+    // Both act on the selected folders. The project root is selected: the scope is then the whole tree. The view
+    // may still send its own selection, the file opened above, when its page is slow: then once more.
+    const onRoot = (command: string, done: (open: string[]) => boolean) =>
+      eventually(command, async () => {
+        await api.project['onMessage']({ type: 'select', ids: [rootId] });
+        await vscode.commands.executeCommand(`unintellij.project.${command}`);
+        return done((await snapshot()).open);
+      });
+    await onRoot('collapseAll', (open) => !open.some((id) => id.startsWith(rootId)));
+    await onRoot('expandAll', (open) => open.includes(uriOf('docs')));
     const { open, children } = await snapshot();
     assert.ok(open.includes(uriOf('docs')) && open.includes(uriOf('src/test/java/com/acme')));
     assert.ok(!open.includes(uriOf('node_modules')) && !open.includes(uriOf('target')), 'dependencies and build output stay closed');
@@ -145,6 +164,23 @@ suite('Project view', function () {
     assert.ok(!decorations.ignored.includes(uriOf('docs')));
   });
 
+  test('an ignored file is found with its rule, and added only when forced; an unversioned one is added', async () => {
+    write('src/main/java/com/target/New.java', 'class New {}\n');
+    write('docs/plain.md', 'x\n');
+    const uris = ['src/main/java/com/target/New.java', 'docs/plain.md', 'pom.xml'].map((name) => vscode.Uri.file(file(name)));
+    const rules = await api.vcs.service.ignoreRules(uris);
+    assert.strictEqual(rules.length, 1);
+    assert.ok(same(rules[0].path, file('src/main/java/com/target/New.java')), rules[0].path);
+    assert.ok(same(rules[0].source, file('.gitignore')), rules[0].source);
+    assert.deepStrictEqual([rules[0].line, rules[0].pattern], [1, 'target/']);
+
+    const added = () => git('diff', '--cached', '--name-only').split('\n').filter((name) => name.endsWith('New.java') || name.endsWith('plain.md'));
+    await api.vcs.service.addNew(uris, false);
+    assert.deepStrictEqual(added(), ['docs/plain.md']);
+    await api.vcs.service.addNew([uris[0]], true);
+    assert.deepStrictEqual(added(), ['docs/plain.md', 'src/main/java/com/target/New.java']);
+  });
+
   test('Copy Path commands act on the rows of the menu', async () => {
     await snapshot();
     await vscode.commands.executeCommand('unintellij.project.copyPath', { webviewSection: 'file', ids: [uriOf('pom.xml'), uriOf('docs/readme.md')] });
@@ -153,7 +189,7 @@ suite('Project view', function () {
     assert.ok((await vscode.env.clipboard.readText()).endsWith('pom.xml'));
   });
 
-  test('a click still opens its file while the tree is being read again', async () => {
+  test('a double click still opens its file while the tree is being read again', async () => {
     await snapshot();
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     const reading = snapshot();

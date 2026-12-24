@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenTestArgs, packagePattern, packageScripts, relativeTarget } from '../../src/testing/discovery';
+import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenRunArgs, mavenTestArgs, packagePattern, packageScripts, relativeTarget } from '../../src/testing/discovery';
 
 describe('gutter discovery', () => {
   it('finds package.json scripts with their lines', () => {
@@ -102,5 +102,31 @@ describe('tests of a folder', () => {
     expect(relativeTarget('/p/front', '/p/back')).toBeUndefined();
     expect(jsTestCommand('vitest', ['src/app/'])).toBe('npx vitest run "src/app/"');
     expect(jsTestCommand('karma', ['src/app/'])).toBe('npx ng test --watch=false --include "src/app"');
+  });
+});
+
+describe('Maven arguments in a multi-module project', () => {
+  const classes = [{ className: 'com.acme.ATest', nested: false }, { className: 'com.acme.BTest', nested: true }];
+
+  it('runs in the project alone when it has no modules', () => {
+    expect(mavenRunArgs(classes, ['com/acme/**'], undefined)).toEqual(mavenTestArgs(['com/acme/**']));
+  });
+
+  it('builds the modules the tested ones need, without their tests', () => {
+    expect(mavenRunArgs(classes, ['com/acme/**'], { selectors: ['core', ''] })).toEqual([
+      '-B', '-pl', 'core,.', '-am', 'test', '-Dtest=com.acme.ATest,com.acme.BTest,com.acme.BTest$*', '-Dsurefire.failIfNoSpecifiedTests=false', '-Dmaven.test.failure.ignore=true',
+    ]);
+  });
+
+  it('names no module when every one is asked', () => {
+    const args = mavenRunArgs(classes, ['**'], {});
+    expect(args).not.toContain('-pl');
+    expect(args).toContain('-Dtest=**');
+  });
+
+  it('shortens the names, then gives the package, so that the command fits on Windows', () => {
+    const many = (count: number) => Array.from({ length: count }, (_, i) => ({ className: `com.acme.some.quite.long.package.name.Class${i}Test`, nested: false }));
+    expect(mavenRunArgs(many(200), ['com/acme/**'], { selectors: ['core'] })[5]).toMatch(/^-Dtest=Class0Test,Class1Test,/);
+    expect(mavenRunArgs(many(2000), ['com/acme/**'], { selectors: ['core'] })[5]).toBe('-Dtest=com/acme/**');
   });
 });

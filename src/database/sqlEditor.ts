@@ -1,9 +1,11 @@
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { Connections, DataSourceStore } from './connections';
 import { COLOR_VALUES, DataSource, describeSource, inDatabase, sessionKey, shownDatabases, visibleSchemas } from './dataSourceLogic';
 import { dialectOf } from './dialect';
 import { ResultsView } from './resultsView';
+import { pickSource } from './sourcePick';
 import { isModification, isUnsafeModification, splitStatements, Statement, statementAt } from './sqlLogic';
 
 const ATTACH_KEY = 'database.attachedFiles';
@@ -110,43 +112,18 @@ export class SqlEditor implements vscode.Disposable {
     if (!isSql(document)) {
       return;
     }
-    const sources = this.store.all;
-    if (sources.length === 0) {
-      const add = t('Add Data Source…');
-      if ((await vscode.window.showInformationMessage(t('No PostgreSQL data source yet.'), add)) === add) {
-        await vscode.commands.executeCommand('unintellij.database.addSource');
-      }
-      return;
-    }
     const current = this.attachment(document.uri);
-    const picked = await vscode.window.showQuickPick(
-      sources.map((s) => ({ label: `$(database) ${s.name}`, description: describeSource(s), picked: s.id === current?.source.id, source: s })),
-      { title: t('Data Source for {0}', vscode.workspace.asRelativePath(document.uri)), placeHolder: t('Choose the data source') },
-    );
-    if (!picked) {
+    const source = await pickSource(this.store.all, t('Data Source for {0}', vscode.workspace.asRelativePath(document.uri)), current?.source);
+    if (!source) {
       return;
     }
-    // Databases and schemas chosen in the Database tool window (right-click › Choose Databases / Schemas).
-    const databases = shownDatabases(picked.source);
-    let database = databases[0];
-    if (databases.length > 1) {
-      const choice = await vscode.window.showQuickPick(
-        databases.map((d) => ({ label: d, picked: d === current?.source.database })),
-        { title: t('Database'), placeHolder: t('Choose the database') },
-      );
-      if (!choice) {
-        return;
-      }
-      database = choice.label;
-    }
-    const source = inDatabase(picked.source, database);
     let schemas: string[] = [];
     try {
       schemas = (await this.connections.query(source, dialectOf(source).schemasSql)).rows.map((r) => String(r[0])).sort();
     } catch (error) {
       void vscode.window.showErrorMessage(t('Cannot connect to {0}: {1}', source.name, error instanceof Error ? error.message : String(error)));
     }
-    const shown = visibleSchemas(source, database);
+    const shown = visibleSchemas(source);
     if (shown) {
       schemas = schemas.filter((s) => shown.includes(s));
     }
@@ -257,30 +234,44 @@ export class SqlEditor implements vscode.Disposable {
       return false;
     }
     this.diagnostics.delete(document.uri);
-    for (const statement of statements) {
-      if (target.source.readOnly && isModification(statement.text)) {
-        void vscode.window.showErrorMessage(t('{0} is read-only: this statement modifies data.', target.source.name));
-        return false;
-      }
-      if (isUnsafeModification(statement.text)) {
-        const run = t('Execute');
-        const answer = await vscode.window.showWarningMessage(t('Unsafe query: {0} without WHERE modifies every row. Execute anyway?', statement.text.trim().split(/\s+/)[0].toUpperCase()), { modal: true }, run);
-        if (answer !== run) {
-          return false;
-        }
-      }
-      try {
-        if (this.manual.has(target.source.id) && !this.inTransaction.has(sessionKey(target.source))) {
-          await this.connections.query(target.source, 'BEGIN');
-          this.inTransaction.add(sessionKey(target.source));
-        }
-        await this.results.run(target.source, statement.text, target.schema);
-      } catch (error) {
-        this.reportError(document, statement, error);
+    if (target.source.readOnly && statements.some((s) => isModification(s.text))) {
+      void vscode.window.showErrorMessage(t('{0} is read-only: this statement modifies data.', target.source.name));
+      return false;
+    }
+    // One question for all of them, before anything runs.
+    const unsafe = statements.filter((s) => isUnsafeModification(s.text));
+    if (unsafe.length > 0) {
+      const run = t('Execute');
+      const question =
+        unsafe.length === 1
+          ? t('Unsafe query: {0} without WHERE modifies every row. Execute anyway?', unsafe[0].text.trim().split(/\s+/)[0].toUpperCase())
+          : t('{0} unsafe queries: UPDATE or DELETE without WHERE modifies every row. Execute anyway?', unsafe.length);
+      if ((await vscode.window.showWarningMessage(question, { modal: true }, run)) !== run) {
         return false;
       }
     }
-    return true;
+    const { source, schema } = target;
+    const { version } = document;
+    const failure = await this.results.runScript({
+      key: document.uri.toString(),
+      title: path.basename(document.uri.path),
+      file: path.basename(document.uri.path),
+      text: document.getText(),
+      statements,
+      source,
+      open: async () => {
+        if (this.manual.has(source.id) && !this.inTransaction.has(sessionKey(source))) {
+          await this.connections.query(source, 'BEGIN');
+          this.inTransaction.add(sessionKey(source));
+        }
+        return { query: (sql) => this.connections.query(source, sql, schema), cancel: () => this.connections.cancel(source), close: () => Promise.resolve() };
+      },
+      rerun: () => void this.executeStatements(document, statements),
+    });
+    if (failure && document.version === version) {
+      this.reportError(document, failure.statement ?? statements[0], failure.error);
+    }
+    return !failure;
   }
 
   /** Puts the server error on the failing statement (PostgreSQL gives a 1-based character position). */

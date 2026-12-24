@@ -165,7 +165,9 @@ function rowElement(row: Row, index: number): HTMLElement {
 
 let frame = 0;
 function render(): void {
-  const [first, end] = visibleRange(tree.scrollTop, tree.clientHeight, ROW_HEIGHT, rows.length);
+  // At least as many rows as the screen can show. A hidden view is 150 px high, whatever it was, and nothing tells
+  // the page when it is back to its size: the rows drawn meanwhile must be enough.
+  const [first, end] = visibleRange(tree.scrollTop, Math.max(tree.clientHeight, window.screen.height), ROW_HEIGHT, rows.length);
   const fragment = document.createDocumentFragment();
   for (let i = first; i < end; i++) {
     fragment.append(rowElement(rows[i], i));
@@ -227,7 +229,9 @@ tree.addEventListener('click', (event) => {
   }
   setSelection(click(rows, state, row.node.id, mods));
   render();
-  if (!mods.shift && !mods.mod) {
+  // Like IntelliJ, one click only selects: the arrow or a double click opens a folder, a double click opens a file.
+  // Not `dblclick`: the first click redraws the rows, so the two clicks are not on the same element.
+  if (event.detail === 2 && !mods.shift && !mods.mod) {
     if (row.node.dir) {
       toggle(row.node.id, !row.open);
     } else {
@@ -238,7 +242,7 @@ tree.addEventListener('click', (event) => {
 
 tree.addEventListener('keydown', (event) => {
   // The pointer stays where it was: its hover highlight would show a second row while the keyboard moves the selection.
-  document.body.classList.add('keyboard');
+  document.documentElement.classList.add('keyboard');
   const mods = modifiers(event);
   const page = Math.max(1, Math.floor(tree.clientHeight / ROW_HEIGHT) - 1);
   const outcome = onKey(rows, state, event.key, mods, page);
@@ -276,7 +280,8 @@ function typeName(event: KeyboardEvent): void {
   }
 }
 
-window.addEventListener('mousemove', () => document.body.classList.remove('keyboard'));
+// Not on the body: every change of its classes, even one that changes nothing, redraws the rows (the theme, see below).
+window.addEventListener('mousemove', () => document.documentElement.classList.remove('keyboard'));
 tree.addEventListener('scroll', renderSoon, { passive: true });
 new ResizeObserver(renderSoon).observe(tree);
 // The view was focused from outside (Alt+1, the Project button): the keyboard goes to the list.
@@ -303,7 +308,7 @@ tree.addEventListener(
       renderSoon();
     }
     const webviewSection = row.node.kind === 'file' || row.node.kind === 'folder' ? row.node.kind : 'other';
-    tree.dataset.vscodeContext = JSON.stringify({ webviewSection, mayHaveTests: mayHaveTests(row.node), ids: state.selected, preventDefaultContextMenuItems: true } satisfies ProjectContext);
+    tree.dataset.vscodeContext = JSON.stringify({ webviewSection, mayHaveTests: mayHaveTests(row.node), ids: state.selected, notInGit: statusOf(row.node) === 'U' || isIgnored(row.node.id, ignored), preventDefaultContextMenuItems: true } satisfies ProjectContext);
   },
   true,
 );
@@ -407,6 +412,7 @@ window.addEventListener('message', (event: MessageEvent<ToProjectView>) => {
       break;
     case 'children':
       children = { ...children, ...message.children };
+      message.open?.forEach((id) => open.add(id));
       setRows();
       break;
     case 'git':

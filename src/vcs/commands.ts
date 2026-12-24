@@ -1,11 +1,12 @@
 import * as vscode from 'vscode';
 import { Branches } from './branches';
 import { BranchWidget } from './branchWidget';
-import { registerChangeActions } from './changeActions';
+import { ChangePopup } from './changePopup';
 import { CommitView } from './commitView';
 import { Conflicts } from './conflicts';
 import { GitLogView } from './gitLogView';
 import { NativeScmViews } from './scmViews';
+import { IgnoredFiles } from './ignoredFiles';
 import { UnusedImports } from './unusedImports';
 import { VcsService } from './vcsService';
 
@@ -24,7 +25,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
   const nativeScmViews = new NativeScmViews(context.globalState, log);
   const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible());
   const branches = new Branches(service, context.workspaceState, log);
-  const gitLog = new GitLogView(context, service, log);
+  const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message));
   return {
     service,
     commitView,
@@ -38,7 +39,8 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       branches,
       new BranchWidget(service, branches, log),
       new UnusedImports(service, log),
-      ...registerChangeActions(service),
+      new IgnoredFiles(service, log),
+      new ChangePopup(service, context.extensionUri),
       vscode.commands.registerCommand('unintellij.fetch', () => branches.fetch()),
       vscode.commands.registerCommand('unintellij.commit', () => commitView.focus()),
       vscode.commands.registerCommand('unintellij.push', () => branches.push()),

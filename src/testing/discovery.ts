@@ -167,9 +167,50 @@ export function jsTestCommand(runner: JsRunner, relativeFiles: readonly string[]
   }
 }
 
+/** Which modules of a multi-module project a test run is for: those of `selectors`, or all of them. */
+export interface TestReactor {
+  /** Paths from the aggregator, `''` for itself; undefined for every module. */
+  selectors?: readonly string[];
+}
+
+export interface TestClass {
+  className: string;
+  nested: boolean;
+  methods?: readonly string[];
+}
+
+/** Length of a class filter that still fits in a Windows command line (8191 characters) with the rest of it. */
+const MAX_FILTER = 6000;
+
+/**
+ * Maven arguments of a test run. `packages` (`com/acme/**`) stand for the classes of a folder: hundreds of
+ * names would not fit in a Windows command line. In a multi-module project, Maven also builds the modules the
+ * tested ones depend on (`-am`), and a package would run their tests too: the classes are named when they fit.
+ */
+export function mavenRunArgs(classes: readonly TestClass[], packages: readonly string[] | undefined, reactor: TestReactor | undefined): string[] {
+  if (!reactor) {
+    return mavenTestArgs(packages ?? classes);
+  }
+  const simple = classes.map((c) => ({ ...c, className: c.className.split('.').pop()! }));
+  const fits = (tests: readonly TestClass[]) => testFilter(tests).length <= MAX_FILTER;
+  const named = !packages || fits(classes) ? classes : fits(simple) ? simple : packages;
+  const [, ...args] = mavenTestArgs(reactor.selectors ? named : (packages ?? classes));
+  return [
+    '-B', // no -q: the output says which module is running
+    ...(reactor.selectors ? ['-pl', reactor.selectors.map((s) => s || '.').join(','), '-am'] : []),
+    ...args,
+    // A failed test must not leave out the modules that come after.
+    '-Dmaven.test.failure.ignore=true',
+  ];
+}
+
 /** Maven arguments running packages (`com/acme/**`), or test classes, or some methods of them. */
-export function mavenTestArgs(tests: readonly (string | { className: string; nested: boolean; methods?: readonly string[] })[]): string[] {
-  const filter = tests
+export function mavenTestArgs(tests: readonly (string | TestClass)[]): string[] {
+  return ['-q', 'test', `-Dtest=${testFilter(tests)}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
+}
+
+function testFilter(tests: readonly (string | TestClass)[]): string {
+  return tests
     .flatMap((test) => {
       if (typeof test === 'string') {
         return [test];
@@ -179,7 +220,6 @@ export function mavenTestArgs(tests: readonly (string | { className: string; nes
       return (nested ? [className, `${className}$*`] : [className]).map((name) => `${name}${methods?.length ? `#${methods.join('+')}` : ''}`);
     })
     .join(',');
-  return ['-q', 'test', `-Dtest=${filter}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
 }
 
 /** Maven argument that makes the JVM of the tests wait for a debugger on a local port. */

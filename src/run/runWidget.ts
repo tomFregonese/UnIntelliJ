@@ -1,4 +1,7 @@
 import * as vscode from 'vscode';
+import * as path from 'node:path';
+import { targetName } from '../database/dataSourceLogic';
+import type { SqlScripts } from '../database/sqlScript';
 import { shortcutFor } from '../search/actions';
 import { collectRunConfigurations, configurationIcon, RunConfiguration, startConfiguration } from './configurations';
 import { EditConfigurationsPanel, SavedConfigurations } from './editConfigurations';
@@ -16,7 +19,7 @@ export class RunWidget implements vscode.Disposable {
   private readonly runButton: vscode.StatusBarItem;
   private readonly debugButton: vscode.StatusBarItem;
   private readonly stopButton: vscode.StatusBarItem;
-  private readonly running = new Map<string, vscode.TaskExecution>();
+  private readonly running = new Map<string, { terminate(): void }>();
   private readonly disposables: vscode.Disposable[] = [];
   private selected: RunConfiguration | undefined;
 
@@ -26,9 +29,10 @@ export class RunWidget implements vscode.Disposable {
   constructor(
     private readonly state: vscode.Memento,
     extensionUri: vscode.Uri,
+    private readonly scripts: SqlScripts,
   ) {
     this.saved = new SavedConfigurations(state);
-    this.editor = new EditConfigurationsPanel(extensionUri, this.saved);
+    this.editor = new EditConfigurationsPanel(extensionUri, this.saved, scripts);
     const item = (id: string, priority: number) => vscode.window.createStatusBarItem(`unintellij.run.${id}`, vscode.StatusBarAlignment.Left, priority);
     this.selector = item('selector', 103);
     this.runButton = item('run', 102);
@@ -58,6 +62,13 @@ export class RunWidget implements vscode.Disposable {
       vscode.commands.registerCommand('unintellij.run.refreshConfigurations', () => this.restoreSelection()),
       vscode.commands.registerCommand('unintellij.run.selectConfiguration', () => this.pick('select')),
       vscode.commands.registerCommand('unintellij.run.editConfigurations', () => this.editor.show(this.selected?.id)),
+      // The Rerun button of a script's results.
+      vscode.commands.registerCommand('unintellij.run.rerun', async (id: string) => {
+        const configuration = (await this.configurations()).find((c) => c.id === id);
+        if (configuration) {
+          await this.startConfiguration(configuration, false);
+        }
+      }),
       vscode.commands.registerCommand('unintellij.run', () => this.start(false)),
       vscode.commands.registerCommand('unintellij.debug', () => this.start(true)),
       vscode.commands.registerCommand('unintellij.runAnything', () => this.pick('run')),
@@ -78,9 +89,13 @@ export class RunWidget implements vscode.Disposable {
     void this.restoreSelection();
   }
 
+  private configurations(): Promise<RunConfiguration[]> {
+    return collectRunConfigurations(this.saved.all, this.state.get<MavenRunData[]>(MAVEN_RUNS_KEY, []));
+  }
+
   private async restoreSelection(): Promise<void> {
     const id = this.state.get<string>(SELECTED_KEY);
-    const configurations = await collectRunConfigurations(this.saved.all, this.state.get<MavenRunData[]>(MAVEN_RUNS_KEY, []));
+    const configurations = await this.configurations();
     this.selected = configurations.find((c) => c.id === id) ?? configurations.find((c) => c.kind === 'npm' && c.script === 'start') ?? configurations[0];
     this.render();
   }
@@ -102,7 +117,11 @@ export class RunWidget implements vscode.Disposable {
     this.stopButton.tooltip = t('Stop{0}', hint(shortcutFor('unintellij.stop')));
     this.selector.show();
     this.runButton.show();
-    this.debugButton.show();
+    if (this.selected.kind === 'sql') {
+      this.debugButton.hide(); // Nothing to debug in a script.
+    } else {
+      this.debugButton.show();
+    }
     if (this.running.size > 0 || vscode.debug.activeDebugSession) {
       this.stopButton.show();
     } else {
@@ -111,12 +130,13 @@ export class RunWidget implements vscode.Disposable {
   }
 
   private async pick(then: 'select' | 'run' | 'debug'): Promise<void> {
-    const configurations = await collectRunConfigurations(this.saved.all, this.state.get<MavenRunData[]>(MAVEN_RUNS_KEY, []));
+    const configurations = await this.configurations();
     type Item = vscode.QuickPickItem & { configuration?: RunConfiguration };
     const items: Item[] = [];
     const groups: [string, RunConfiguration[]][] = [
       ['Maven', configurations.filter((c) => c.kind === 'maven')],
       ['npm', configurations.filter((c) => c.kind === 'npm' && c.saved)],
+      [t('Database Script'), configurations.filter((c) => c.kind === 'sql')],
       ['npm scripts', configurations.filter((c) => c.kind === 'npm' && !c.saved)],
       [t('Eclipse Launch Configurations'), configurations.filter((c) => c.kind === 'eclipse')],
       [t('Launch Configurations'), configurations.filter((c) => c.kind === 'launch')],
@@ -127,7 +147,7 @@ export class RunWidget implements vscode.Disposable {
         items.push(
           ...group.map((c) => ({
             label: t('$({0}) {1}', configurationIcon(c).id, c.name),
-            description: description(c),
+            description: this.description(c),
             picked: c.id === this.selected?.id,
             configuration: c,
           })),
@@ -168,6 +188,21 @@ export class RunWidget implements vscode.Disposable {
     const previous = this.running.get(configuration.id);
     // IntelliJ reruns a single-instance configuration: stop the previous run first.
     previous?.terminate();
+    if (configuration.kind === 'sql') {
+      const cancellation = new vscode.CancellationTokenSource();
+      const run = { terminate: () => cancellation.cancel() };
+      this.running.set(configuration.id, run);
+      this.render();
+      try {
+        await this.scripts.run(configuration.config, cancellation.token);
+      } finally {
+        if (this.running.get(configuration.id) === run) {
+          this.running.delete(configuration.id);
+        }
+        this.render();
+      }
+      return;
+    }
     const execution = await startConfiguration(configuration, debug);
     if (execution) {
       this.running.set(configuration.id, execution);
@@ -186,6 +221,14 @@ export class RunWidget implements vscode.Disposable {
     this.render();
   }
 
+  private description(configuration: RunConfiguration): string {
+    if (configuration.kind !== 'sql') {
+      return description(configuration);
+    }
+    const target = this.scripts.target(configuration.config);
+    return `${path.basename(configuration.config.file)}${target ? ` → ${targetName(target)}` : ''}`;
+  }
+
   dispose(): void {
     this.disposables.forEach((d) => d.dispose());
   }
@@ -195,7 +238,7 @@ function hint(shortcut: string | undefined): string {
   return shortcut ? ` (${shortcut})` : '';
 }
 
-function description(configuration: RunConfiguration): string {
+function description(configuration: Exclude<RunConfiguration, { kind: 'sql' }>): string {
   switch (configuration.kind) {
     case 'npm':
       return configuration.command;

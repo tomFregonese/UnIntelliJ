@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.12.1
+
+- Project view and Git: when a file you create or paste is ignored by Git, a message says which rule does it, with its file and line. Add Anyway adds the file, Open Rule goes to the line.
+- Project view: Add to Git, in the menu of unversioned and ignored files.
+- Project view: a click on a folder only selects it. Its arrow or a double click opens and closes it.
+- Show Usages (Ctrl+click on a declaration): the imports come last, behind "Show N imports". A class used in one place opens there directly.
+
+## 0.12.0
+
+- Run/Debug Configurations: a new type, Database Script, runs a `.sql` file on the data source of your choice, or on one asked at each run. Edit Configurations… › + now offers npm and Database Script. A script that empties or drops tables asks first, naming the database.
+- Database: statements executed together share one tab of the Services view, one per file, instead of one tab each. It has the log of what ran and the rows of each query; running the file again takes the place of its tab.
+- Database: `UPDATE` and `DELETE` without `WHERE` are confirmed once for all the selected statements, before the first one runs.
+- Services: a middle click closes a results tab.
+
+## 0.11.2
+
+- Search Everywhere: a line of code selected before double Shift is found much faster. The search sometimes went through dependencies and build output although the text was in the project, and it waited for the language servers first.
+- Search Everywhere: from a diff, the first result is the selected code itself, in its file. Enter opens the file on that line.
+
+## 0.11.1
+
+- Project view: Expand All can be stopped. Its button becomes Stop while it runs; Collapse All or closing a folder stops it too. The folders show as they are read, and it is faster.
+- Project view: rows were sometimes missing until a scroll when the view came back after the side bar had been closed.
+
+## 0.11.0
+
+- Change bars: a click on a bar opens IntelliJ's popup instead of VS Code's inline diff. It shows the lines of the last commit over the current ones, in IntelliJ's colors: replaced words in blue, new words in green, removed words in gray. Buttons: Previous, Next, Rollback, Show Diff and Copy. Ctrl+Alt+Shift+Down / Up open it on the next or previous change.
+- Change bars no longer fade or disappear after Undo Commit, or after a commit refused by a hook: the changes stayed in Git's staging area, which VS Code treats apart. Bars of staged changes now have the same color as the others.
+
+## 0.10.0
+
+- Git log: select several commits (Shift+click, Shift+Up / Down, Ctrl+click), then right-click › Squash Commits… makes one commit of them, with their messages joined and editable. Cherry-Pick works on several commits too.
+- Git log: Edit Commit Message (F2 or Shift+F6), on the last commit or an older one.
+- Git log: Undo Commit takes any commit of the branch back: its changes return to your local changes and its message to the Commit box; the later commits are kept.
+- **Changed:** Drop Commit now removes a commit together with its changes, like IntelliJ, after a warning. To keep the changes, as Drop Commit did until now, use Undo Commit.
+- Database view: the mouse wheel did not always scroll when the pointer was moving.
+
+## 0.9.10
+
+- Project view: a click selects a file and leaves the keyboard in the list, so you can rename or copy it right away; a double click or Enter opens it, like IntelliJ.
+- Commit: a diff opens only with a double click or Enter. Once one is on screen, it follows the file you click, check or uncheck, and the arrow keys; the keyboard stays in the list.
+- Commit: the arrow keys go on working after a click on a checkbox.
+
 ## 0.9.9
 
 - The Project view is back at startup: VS Code opens the Explorer every time it starts, whatever was showing. UnIntelliJ now opens again the tool window you left (Project, Commit, Database or Maven), and the Project view for a project opened for the first time.

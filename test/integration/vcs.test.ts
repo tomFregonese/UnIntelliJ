@@ -78,6 +78,27 @@ suite('Version control', function () {
     assert.strictEqual(state().branch, 'main');
   });
 
+  test('a diff on screen follows the selection; over a source file, only a double click opens one', async () => {
+    const select = (name: string) => api.vcs.commitView['onMessage']({ type: 'preview', path: file(name) });
+    const shown = () => {
+      const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+      return input instanceof vscode.TabInputTextDiff ? `diff ${input.modified.path.split('/').pop()}` : input instanceof vscode.TabInputText ? input.uri.path.split('/').pop() : undefined;
+    };
+    await vscode.window.showTextDocument(vscode.Uri.file(file('a.txt')));
+    await select('b.txt');
+    assert.strictEqual(shown(), 'a.txt');
+    await api.vcs.commitView['onMessage']({ type: 'diff', path: file('a.txt') });
+    assert.strictEqual(shown(), 'diff a.txt');
+    await select('b.txt');
+    assert.strictEqual(shown(), 'diff b.txt');
+    // A new file has no diff: its text is shown, and the next selection still replaces it.
+    await Promise.all([select('c.txt'), select('b.txt')]);
+    assert.strictEqual(shown(), 'diff b.txt');
+    await vscode.window.showTextDocument(vscode.Uri.file(file('a.txt')));
+    await select('b.txt');
+    assert.strictEqual(shown(), 'a.txt');
+  });
+
   test('commits only the checked files, ignoring the staging area', async () => {
     git('add', 'b.txt'); // staged but not checked: must not be committed
     await api.vcs.service.repository!.status();
@@ -135,6 +156,202 @@ suite('Version control', function () {
     await api.vcs.service.git(['checkout', '-b', 'feature/login']);
     await eventually('branch switched', () => api.vcs.service.repository?.state.HEAD?.name === 'feature/login');
     assert.strictEqual(state().branch, 'feature/login');
+  });
+
+  suite('rewriting commits', () => {
+    const service = () => api.vcs.service;
+    const subjects = (count: number) => git('log', `-${count}`, '--format=%s').trim().split('\n');
+    const hash = (rev: string) => git('rev-parse', rev).trim();
+    const commitFile = (name: string, content: string, message: string) => {
+      writeFileSync(file(name), content);
+      git('add', name);
+      git('commit', '-m', message);
+    };
+
+    suiteSetup(() => {
+      git('checkout', '-f', '-b', 'rewrite', 'main');
+      commitFile('one.txt', '1\n', 'One');
+      commitFile('two.txt', '2\n', 'Two');
+      commitFile('three.txt', '3\n', 'Three');
+      writeFileSync(file('a.txt'), 'local change\n');
+    });
+
+    suiteTeardown(() => {
+      git('checkout', '-f', 'main');
+      git('branch', '-D', 'rewrite');
+      rmSync(file('four.txt'), { force: true });
+    });
+
+    test('a message changes on the last commit and on an older one, local changes kept', async () => {
+      assert.strictEqual(await service().squash([hash('HEAD')], 'Three, better'), undefined);
+      const tree = hash('HEAD^{tree}');
+      assert.strictEqual(await service().squash([hash('HEAD~2')], 'One, better\n\n# not a comment'), undefined);
+      assert.deepStrictEqual(subjects(3), ['Three, better', 'Two', 'One, better']);
+      assert.strictEqual(git('log', '-1', '--format=%b', 'HEAD~2').trim(), '# not a comment');
+      assert.strictEqual(hash('HEAD^{tree}'), tree);
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+    });
+
+    test('commits apart from each other become one', async () => {
+      const tree = hash('HEAD^{tree}');
+      assert.strictEqual(await service().squash([hash('HEAD'), hash('HEAD~2')], 'One and three'), undefined);
+      assert.deepStrictEqual(subjects(2), ['Two', 'One and three']);
+      assert.deepStrictEqual(git('show', '--name-only', '--format=', 'HEAD~1').trim().split('\n').sort(), ['one.txt', 'three.txt']);
+      assert.strictEqual(hash('HEAD^{tree}'), tree);
+    });
+
+    test('a squash that conflicts changes nothing', async () => {
+      commitFile('two.txt', '2 changed\n', 'Two again');
+      commitFile('two.txt', '2 changed twice\n', 'Two at last');
+      const head = hash('HEAD');
+      assert.notStrictEqual(await service().squash([head, hash('HEAD~2')], 'Conflict'), undefined);
+      assert.strictEqual(hash('HEAD'), head);
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+      git('reset', '--hard', 'HEAD~2');
+      await assert.rejects(service().squash([head], 'Gone from the branch'), /not in the current branch/);
+      assert.deepStrictEqual(subjects(2), ['Two', 'One and three']);
+    });
+
+    test('Undo Commit puts the changes back, an added file still added', async () => {
+      commitFile('four.txt', '4\n', 'Four');
+      const parent = hash('HEAD~1');
+      assert.strictEqual(await service().undoCommit(hash('HEAD')), undefined);
+      assert.strictEqual(hash('HEAD'), parent);
+      assert.strictEqual(git('status', '--porcelain', 'four.txt').trim(), 'A  four.txt');
+      git('rm', '-f', '--cached', 'four.txt');
+      rmSync(file('four.txt'));
+    });
+
+    test('Undo Commit and a refused commit leave modified files out of the index, for their change bars', async () => {
+      commitFile('bars.txt', '1\n', 'Bars');
+      commitFile('bars.txt', '1\n2\n', 'Bars again');
+      assert.strictEqual(await service().undoCommit(hash('HEAD')), undefined);
+      assert.strictEqual(git('status', '--porcelain', 'bars.txt'), ' M bars.txt\n');
+      const hook = join(root, '.git', 'hooks', 'pre-commit');
+      mkdirSync(join(root, '.git', 'hooks'), { recursive: true });
+      writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+      await assert.rejects(service().commit([file('bars.txt')], 'Refused', false));
+      rmSync(hook);
+      assert.strictEqual(git('status', '--porcelain', 'bars.txt'), ' M bars.txt\n');
+      git('reset', '-q', '--hard', 'HEAD~1');
+    });
+
+    test('Undo Commit of an older commit keeps the later ones, its changes and the local ones', async () => {
+      writeFileSync(file('a.txt'), 'local change\n');
+      commitFile('five.txt', '5\n', 'Five');
+      commitFile('six.txt', '6\n', 'Six');
+      assert.strictEqual(await service().undoCommit(hash('HEAD~1')), undefined);
+      assert.deepStrictEqual(subjects(2), ['Six', 'Two']);
+      assert.strictEqual(git('status', '--porcelain', 'five.txt').trim(), 'A  five.txt');
+      assert.strictEqual(readFileSync(file('five.txt'), 'utf8'), '5\n');
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+      git('commit', '-m', 'Five', 'five.txt');
+    });
+
+    test('Drop Commit loses the changes of the commit, older or last, and nothing else', async () => {
+      // Six, then Five.
+      assert.strictEqual(await service().dropCommit(hash('HEAD~1')), undefined);
+      assert.deepStrictEqual(subjects(2), ['Five', 'Two']);
+      assert.strictEqual(existsSync(file('six.txt')), false);
+      assert.strictEqual(await service().dropCommit(hash('HEAD')), undefined);
+      assert.deepStrictEqual(subjects(1), ['Two']);
+      assert.strictEqual(existsSync(file('five.txt')), false);
+      assert.strictEqual(git('status', '--porcelain').trim(), 'M a.txt');
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local change\n');
+    });
+
+    test('Undo and Drop change nothing when a later commit depends on the commit', async () => {
+      commitFile('two.txt', '2 changed\n', 'Two again');
+      commitFile('two.txt', '2 changed twice\n', 'Two at last');
+      const head = hash('HEAD');
+      assert.notStrictEqual(await service().undoCommit(hash('HEAD~1')), undefined);
+      assert.notStrictEqual(await service().dropCommit(hash('HEAD~1')), undefined);
+      assert.strictEqual(hash('HEAD'), head);
+      assert.strictEqual(git('status', '--porcelain').trim(), 'M a.txt');
+      git('reset', '--hard', 'HEAD~2');
+      writeFileSync(file('a.txt'), 'local change\n');
+    });
+
+    test('the local changes that stand in the way of a drop are found, a new file too', async () => {
+      commitFile('four.txt', '4\n', 'Four');
+      assert.deepStrictEqual(await service().localChangesIn(hash('HEAD')), []);
+      writeFileSync(file('four.txt'), '4 changed\n');
+      assert.deepStrictEqual(await service().localChangesIn(hash('HEAD')), ['four.txt']);
+      git('rm', '--cached', '-q', 'four.txt');
+      git('commit', '-q', '-m', 'No four');
+      assert.deepStrictEqual(await service().localChangesIn(hash('HEAD')), ['four.txt']);
+      git('reset', '--soft', 'HEAD~2');
+      git('reset', '-q');
+      rmSync(file('four.txt'));
+    });
+  });
+
+  suite('change popup', () => {
+    const run = (action: string, line?: number) => vscode.commands.executeCommand(`unintellij.change.${action}`, line);
+    const before = 'one\ntwo\nthree\nfour\nfive\nsix\nseven';
+    const open = async (content: string) => {
+      const editor = await vscode.window.showTextDocument(vscode.Uri.file(file('popup.txt')));
+      await editor.edit((edit) => edit.replace(new vscode.Range(0, 0, editor.document.lineCount, 0), content));
+      return editor;
+    };
+
+    suiteSetup(async () => {
+      writeFileSync(file('popup.txt'), before);
+      git('add', 'popup.txt');
+      git('commit', '-q', '-m', 'Popup');
+      await api.vcs.service.repository!.status();
+    });
+
+    suiteTeardown(async () => {
+      await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
+      git('reset', '-q', '--hard', 'HEAD~1');
+    });
+
+    test('Rollback gives back the original lines of a block, whatever the change', async () => {
+      for (const [content, line] of [
+        ['one\nTWO\nthree\nfour\nfive\nsix\nseven', 1], // modified
+        ['one\ntwo\nnew\nthree\nfour\nfive\nsix\nseven', 2], // added
+        ['new\none\ntwo\nthree\nfour\nfive\nsix\nseven', 0], // added at the top
+        ['one\ntwo\nthree\nfour\nfive\nsix\nseven\nnew', 7], // added at the end
+        ['one\nfour\nfive\nsix\nseven', 0], // removed
+        ['three\nfour\nfive\nsix\nseven', 0], // removed at the top
+        ['one\ntwo\nthree\nfour', 3], // removed at the end
+      ] as const) {
+        const editor = await open(content);
+        await run('rollback', line);
+        assert.strictEqual(editor.document.getText().replace(/\r/g, ''), before, content);
+      }
+    });
+
+    test('Rollback leaves the other blocks; Next and Previous stop at the ends', async () => {
+      const editor = await open('ONE\ntwo\nthree\nFOUR\nfive\nsix\nSEVEN');
+      const at = () => editor.selection.active.line;
+      editor.selection = new vscode.Selection(1, 0, 1, 0);
+      await run('next');
+      assert.strictEqual(at(), 3);
+      await run('next', 3);
+      assert.strictEqual(at(), 6);
+      await run('next');
+      assert.strictEqual(at(), 6);
+      await run('previous');
+      assert.strictEqual(at(), 3);
+      await run('previous', 0);
+      assert.strictEqual(at(), 3);
+      await run('rollback', 3);
+      assert.strictEqual(editor.document.getText().replace(/\r/g, ''), 'ONE\ntwo\nthree\nfour\nfive\nsix\nSEVEN');
+    });
+
+    test("takes the place of VS Code's inline diff", async () => {
+      const editor = await open('one\ntwo\nthree\nFOUR\nFIVE\nsix\nseven');
+      editor.selection = new vscode.Selection(0, 0, 0, 0);
+      // Until VS Code has computed the changes, its command does nothing.
+      await eventually('the popup on the changed block', async () => {
+        await vscode.commands.executeCommand('editor.action.dirtydiff.next');
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return editor.selection.active.line === 3;
+      });
+      await eventually('the inline diff closed', () => vscode.window.visibleTextEditors.every((e) => e.viewColumn !== undefined));
+    });
   });
 
   suite('conflicts', () => {

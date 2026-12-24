@@ -157,8 +157,9 @@ export const KEYMAP: readonly KeymapAction[] = [
   { id: 'ChangesView.Revert', name: 'Rollback…', category: 'Version Control', windows: 'ctrl+alt+z', macos: 'cmd+alt+z', command: 'git.revertSelectedRanges', when: EDITOR_WRITABLE },
   { id: 'Vcs.QuickListPopupAction', name: 'VCS Operations Popup…', category: 'Version Control', windows: 'alt+`', macos: 'ctrl+v', command: 'unintellij.vcsOperations' },
   { id: 'Git.Branches', name: 'Branches…', category: 'Version Control', windows: 'ctrl+shift+`', macos: 'cmd+shift+`', command: 'unintellij.branches' },
-  { id: 'VcsShowNextChangeMarker', name: 'Next Change', category: 'Version Control', windows: 'ctrl+alt+shift+down', macos: 'ctrl+alt+shift+down', command: 'workbench.action.editor.nextChange', when: EDITOR },
-  { id: 'VcsShowPrevChangeMarker', name: 'Previous Change', category: 'Version Control', windows: 'ctrl+alt+shift+up', macos: 'ctrl+alt+shift+up', command: 'workbench.action.editor.previousChange', when: EDITOR },
+  { id: 'VcsShowNextChangeMarker', name: 'Next Change', category: 'Version Control', windows: 'ctrl+alt+shift+down', macos: 'ctrl+alt+shift+down', command: 'unintellij.change.next', when: EDITOR },
+  { id: 'VcsShowPrevChangeMarker', name: 'Previous Change', category: 'Version Control', windows: 'ctrl+alt+shift+up', macos: 'ctrl+alt+shift+up', command: 'unintellij.change.previous', when: EDITOR },
+  { id: 'EditorEscape', name: 'Close Change Popup', category: 'Version Control', windows: 'escape', macos: 'escape', command: 'unintellij.change.close', when: `${EDITOR} && unintellij.changePopup` },
   { id: 'NextDiff', name: 'Next Difference', category: 'Version Control', windows: 'f7', macos: 'f7', command: 'workbench.action.compareEditor.nextChange', when: 'textCompareEditorVisible && !inDebugMode' },
   { id: 'PreviousDiff', name: 'Previous Difference', category: 'Version Control', windows: 'shift+f7', macos: 'shift+f7', command: 'workbench.action.compareEditor.previousChange', when: 'textCompareEditorVisible && !inDebugMode' },
 

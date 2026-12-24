@@ -354,7 +354,7 @@
 
     var rows = message.rows.map(function (row, index) {
       var element = el('div', 'unintellij-usage' + (row.test ? ' test' : ''));
-      element.title = row.path + ':' + row.line;
+      element.title = row.path && row.path + ':' + row.line;
       if (row.icon) {
         var icon = el('img', 'unintellij-usage-icon');
         icon.src = row.icon;
@@ -386,7 +386,7 @@
       return { element: element, index: index, text: (text + ' ' + row.file).toLowerCase() };
     });
 
-    usages = { id: message.id, element: popup, list: list, rows: rows, visible: rows.slice(), selected: 0, filter: '', search: search, empty: empty, shownAt: Date.now() };
+    usages = { id: message.id, element: popup, list: list, rows: rows, visible: rows.slice(), selected: message.selected || 0, filter: '', search: search, empty: empty, shownAt: Date.now() };
     // Inside the workbench, for the theme's colors (CSS variables) and its light / dark class.
     (document.querySelector('.monaco-workbench') || document.body).appendChild(popup);
     var point = anchorPoint();

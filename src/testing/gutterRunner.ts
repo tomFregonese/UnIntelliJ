@@ -10,9 +10,9 @@ import { startLaunchFile } from '../run/launchFile';
 import { parseLaunch } from '../run/eclipseLaunch';
 import { mavenExecution } from '../run/shell';
 import { DEBUG_PORT } from '../run/javaLaunchLogic';
-import { startJavaApp } from '../run/javaRunner';
+import { mavenReactor, startJavaApp } from '../run/javaRunner';
 import { freePort, untilListening } from './debugPort';
-import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenDebugArg, mavenTestArgs, packagePattern, packageScripts, relativeTarget, Runnable } from './discovery';
+import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenDebugArg, mavenRunArgs, packagePattern, packageScripts, relativeTarget, Runnable } from './discovery';
 import { jsResults, resultOf, surefireResults, TestResult } from './results';
 import { t } from '../i18n/i18n';
 
@@ -295,9 +295,10 @@ export class GutterRunner implements vscode.Disposable {
     const listeners = [token, run.token].map((source) => source.onCancellationRequested(() => stop.cancel()));
     const excluded = new Set(request.exclude);
     const others: Selected<Action>[] = [];
-    // One command per project: Maven and the JS runners take several tests at once.
+    // One command per project (all its modules): Maven and the JS runners take several tests at once.
     const java = new Map<string, Selected<JavaTest>[]>();
     const js = new Map<string, Selected<JsTest>[]>();
+    const roots = new Map<string, string>();
     const add = (item: vscode.TestItem, asked: boolean): void => {
       const action = this.actions.get(item);
       if (excluded.has(item)) {
@@ -307,7 +308,13 @@ export class GutterRunner implements vscode.Disposable {
         // A whole file, or everything: only the tests, never the scripts and main classes.
         item.children.forEach((child) => add(child, false));
       } else if (action.kind === 'javaTest' || action.kind === 'jsTest') {
-        const dir = findUp(action.file, action.kind === 'javaTest' ? 'pom.xml' : 'package.json') ?? '';
+        let dir = findUp(action.file, action.kind === 'javaTest' ? 'pom.xml' : 'package.json') ?? '';
+        // Debugged module by module: each has its own JVM, and the debugger attaches to one.
+        if (action.kind === 'javaTest' && dir && !debug) {
+          const module = dir;
+          dir = roots.get(module) ?? mavenReactor(module, vscode.workspace.getWorkspaceFolder(action.file)?.uri.fsPath).root;
+          roots.set(module, dir);
+        }
         const groups: Map<string, Selected<Action>[]> = action.kind === 'javaTest' ? java : js;
         groups.set(dir, [...(groups.get(dir) ?? []), { item, action }]);
       } else if (asked) {
@@ -396,10 +403,14 @@ export class GutterRunner implements vscode.Disposable {
     const folderName = targets.length === 1 && classes.length > 1 ? path.basename(targets[0]) : undefined;
     const label = folderName ? t('Tests in {0}', folderName) : classes.length > 1 ? t('{0} test classes', classes.length) : first.methods?.length === 1 ? `${name}.${first.methods[0]}` : name;
     const started = Date.now();
-    // A folder is given as a package: naming hundreds of classes would not fit in a Windows command line.
     const packages = tests.map((s) => targets.map((target) => packagePattern(target, s.action.file.fsPath, s.action.className)).find((pattern) => pattern !== undefined));
-    const args = packages.every((pattern) => pattern !== undefined) ? mavenTestArgs([...new Set(packages)]) : mavenTestArgs(classes);
     const folder = vscode.workspace.getWorkspaceFolder(tests[0].action.file);
+    const top = folder?.uri.fsPath;
+    const { root, modules } = mavenReactor(dir, top);
+    const moduleOf = (file: vscode.Uri): string => findUp(file, 'pom.xml')!;
+    const everything = !debug && targets.some((target) => root === target || root.startsWith(target + path.sep));
+    const selectors = everything ? undefined : [...new Set(tests.map((s) => moduleOf(s.action.file)))].map((module) => mavenReactor(module, top).selector);
+    const args = mavenRunArgs(classes, packages.every((pattern) => pattern !== undefined) ? [...new Set(packages)] : undefined, modules ? { selectors } : undefined);
     const ended = new vscode.CancellationTokenSource();
     if (debug && hasDebugger) {
       const port = await freePort();
@@ -409,14 +420,14 @@ export class GutterRunner implements vscode.Disposable {
     }
     let code: number | undefined;
     try {
-      code = await runTask(label, dir, mavenExecution(dir, args), folder, token);
+      code = await runTask(label, root, mavenExecution(root, args), folder, token);
     } finally {
       ended.cancel();
       ended.dispose();
     }
     this.report(run, leaves, token.isCancellationRequested ? 'stopped' : code, t('Maven exited with code {0}. See the Run panel for details.', code), (file) => {
       const { className } = tests.find((s) => s.action.file.toString() === file.toString())!.action;
-      const results = readSurefireReports(path.join(dir, 'target', 'surefire-reports'), className, started);
+      const results = readSurefireReports(path.join(moduleOf(file), 'target', 'surefire-reports'), className, started);
       return { tests: results ?? [], absent: !results };
     });
   }

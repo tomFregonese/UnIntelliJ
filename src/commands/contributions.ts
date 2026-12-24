@@ -39,7 +39,7 @@ const commitMenu = (section: string, entries: [string, string][], extraWhen = ''
   entries.map(([command, group]) => ({ command, group, when: `webviewId == 'unintellij.commit' && webviewSection == '${section}'${extraWhen}` }));
 const CHANGELISTS_ON = ' && config.unintellij.vcs.changelists.enabled';
 
-const logMenu = (entries: [string, string][]) => entries.map(([command, group]) => ({ command, group, when: "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'" }));
+const logMenu = (entries: [string, string][], sections = 'commit') => entries.map(([command, group]) => ({ command, group, when: `webviewId == 'unintellij.gitLog' && webviewSection =~ /^${sections}$/` }));
 
 const PROJECT_ITEM = "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/";
 const PROJECT_TESTS = "webviewId == 'unintellij.project' && mayHaveTests";
@@ -55,6 +55,7 @@ export const MENUS = {
     { command: 'unintellij.project.copyRelativePath', when: PROJECT_ITEM, group: '2_copy@2' },
     { command: 'unintellij.project.rename', when: PROJECT_ITEM, group: '3_modify@1' },
     { command: 'unintellij.project.delete', when: PROJECT_ITEM, group: '3_modify@2' },
+    { command: 'unintellij.project.addToGit', when: `${PROJECT_ITEM} && notInGit`, group: '3_modify@3' },
     { command: 'unintellij.project.runTests', when: PROJECT_TESTS, group: '3_run@1' },
     { command: 'unintellij.project.debugTests', when: PROJECT_TESTS, group: '3_run@2' },
     { command: 'unintellij.project.revealInOs', when: PROJECT_ITEM, group: '4_os@1' },
@@ -75,11 +76,14 @@ export const MENUS = {
       ['unintellij.git.checkoutRevision', '2_branch@1'],
       ['unintellij.git.newBranchHere', '2_branch@2'],
       ['unintellij.git.newTag', '2_branch@3'],
-      ['unintellij.git.cherryPick', '3_change@1'],
       ['unintellij.git.revertCommit', '3_change@2'],
       ['unintellij.git.resetToHere', '3_change@3'],
-      ['unintellij.git.dropCommit', '3_change@4'],
+      ['unintellij.git.undoCommit', '4_history@1'],
+      ['unintellij.git.editCommitMessage', '4_history@2'],
+      ['unintellij.git.dropCommit', '4_history@4'],
     ]),
+    ...logMenu([['unintellij.git.cherryPick', '3_change@1']], 'commits?'),
+    ...logMenu([['unintellij.git.squashCommits', '4_history@3']], 'commits'),
     ...commitMenu('file', [
       ['unintellij.commit.showDiff', '1_diff@1'],
       ['unintellij.commit.jumpToSource', '1_diff@2'],
@@ -102,11 +106,6 @@ export const MENUS = {
       ],
       CHANGELISTS_ON,
     ),
-  ],
-  // Change popup (quick diff peek): IntelliJ's Show Diff and Copy next to VS Code's own actions.
-  'scm/change/title': [
-    { command: 'unintellij.change.showDiff', group: 'navigation@1' },
-    { command: 'unintellij.change.copyOriginal', group: 'navigation@2' },
   ],
   // IntelliJ's inspection widget at the top right of the editor (state from editor/statusDetails.ts).
   'editor/title': [
@@ -135,7 +134,8 @@ export const MENUS = {
     { command: 'unintellij.project.showHiddenFiles', when: 'view == unintellij.project && !unintellij.project.showHidden', group: 'navigation@2' },
     { command: 'unintellij.project.hideHiddenFiles', when: 'view == unintellij.project && unintellij.project.showHidden', group: 'navigation@2' },
     { command: 'unintellij.project.refresh', when: 'view == unintellij.project', group: 'navigation@3' },
-    { command: 'unintellij.project.expandAll', when: 'view == unintellij.project', group: 'navigation@4' },
+    { command: 'unintellij.project.expandAll', when: 'view == unintellij.project && !unintellij.project.expanding', group: 'navigation@4' },
+    { command: 'unintellij.project.stopExpanding', when: 'view == unintellij.project && unintellij.project.expanding', group: 'navigation@4' },
     { command: 'unintellij.project.collapseAll', when: 'view == unintellij.project', group: 'navigation@5' },
     // IntelliJ's Update / Push / Fetch actions, also on the Commit and Git tool windows.
     ...['unintellij.updateProject', 'unintellij.push', 'unintellij.fetch'].flatMap((command, i) =>

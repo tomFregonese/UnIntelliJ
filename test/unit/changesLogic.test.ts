@@ -10,8 +10,7 @@ import {
   renameChangelist,
   setActiveChangelist,
   syncAssignments,
-  toFileStatus,
-} from '../../src/vcs/changesLogic';
+  toFileStatus, parseCheckIgnore } from '../../src/vcs/changesLogic';
 
 describe('toFileStatus', () => {
   it('maps Git statuses to IntelliJ ones', () => {
@@ -90,5 +89,16 @@ describe('changelists', () => {
     let state = createChangelist(initialChangelists(), 'Feature', 'feature', true);
     state = deleteChangelist(state, 'feature');
     expect(state.activeId).toBe('default');
+  });
+});
+
+describe('ignore rules', () => {
+  it('reads check-ignore, without the patterns that un-ignore', () => {
+    const output = ['.gitignore', '12', 'acme/', 'src/acme/New.java', 'C:/Users/me/.gitignore', '3', '*.log', 'a: b.log', '.gitignore', '4', '!keep.log', 'keep.log', ''].join('\0');
+    expect(parseCheckIgnore(output)).toEqual([
+      { source: '.gitignore', line: 12, pattern: 'acme/', path: 'src/acme/New.java' },
+      { source: 'C:/Users/me/.gitignore', line: 3, pattern: '*.log', path: 'a: b.log' },
+    ]);
+    expect(parseCheckIgnore('')).toEqual([]);
   });
 });

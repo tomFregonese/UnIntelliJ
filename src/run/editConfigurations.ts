@@ -1,24 +1,27 @@
 import { randomBytes } from 'node:crypto';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { language } from '../i18n/i18n';
+import { shownDatabases } from '../database/dataSourceLogic';
+import type { SqlScripts } from '../database/sqlScript';
+import { language, t } from '../i18n/i18n';
 import { collectRunConfigurations, findPackageScripts } from './configurations';
-import type { NpmConfigData } from './runConfigLogic';
+import type { SavedConfigData } from './runConfigLogic';
 import type { FromRunWebview, RunConfigsModel, ToRunWebview } from './runProtocol';
 
 const SAVED_KEY = 'run.savedConfigurations';
 
-/** Saved npm configurations of this workspace (IntelliJ keeps them in the project's workspace.xml). */
+/** Saved configurations of this workspace (IntelliJ keeps them in the project's workspace.xml). */
 export class SavedConfigurations {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChange = this.changed.event;
 
   constructor(private readonly state: vscode.Memento) {}
 
-  get all(): NpmConfigData[] {
-    return this.state.get<NpmConfigData[]>(SAVED_KEY, []);
+  get all(): SavedConfigData[] {
+    return this.state.get<SavedConfigData[]>(SAVED_KEY, []);
   }
 
-  async set(configs: NpmConfigData[]): Promise<void> {
+  async set(configs: SavedConfigData[]): Promise<void> {
     await this.state.update(SAVED_KEY, configs);
     this.changed.fire();
   }
@@ -36,6 +39,7 @@ export class EditConfigurationsPanel implements vscode.Disposable {
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly saved: SavedConfigurations,
+    private readonly scripts: SqlScripts,
   ) {}
 
   show(selected?: string): void {
@@ -60,6 +64,10 @@ export class EditConfigurationsPanel implements vscode.Disposable {
     return {
       configs: this.saved.all,
       packages: packages.map((p) => ({ path: p.packageJson.toString(), label: `${p.label} (${vscode.workspace.asRelativePath(p.packageJson)})`, scripts: p.scripts.map((s) => s.name) })),
+      targets: this.scripts.sources.flatMap((s) => {
+        const databases = shownDatabases(s);
+        return databases.map((d) => ({ sourceId: s.id, database: d, label: databases.length > 1 ? `${s.name} › ${d}` : s.name }));
+      }),
       launches: launches.map((l) => ({ id: l.id, name: l.name, type: l.kind === 'launch' ? l.type : '', folder: l.folder?.name ?? '' })),
       selected: this.selected,
     };
@@ -81,13 +89,21 @@ export class EditConfigurationsPanel implements vscode.Disposable {
           this.panel?.dispose();
         }
         break;
+      case 'browse': {
+        const folder = message.file ? vscode.Uri.file(path.dirname(message.file)) : vscode.workspace.workspaceFolders?.[0]?.uri;
+        const [file] = (await vscode.window.showOpenDialog({ title: t('SQL Script'), filters: { SQL: ['sql', 'pgsql', 'psql'] }, defaultUri: folder })) ?? [];
+        if (file) {
+          void this.panel?.webview.postMessage({ type: 'file', id: message.id, file: file.fsPath } satisfies ToRunWebview);
+        }
+        break;
+      }
       case 'cancel':
         this.panel?.dispose();
         break;
       case 'openLaunch': {
         // Opens launch.json of the configuration's folder (VS Code's own editor for it).
         const launch = (await collectRunConfigurations()).find((c) => c.id === message.id);
-        const folder = launch?.folder ?? vscode.workspace.workspaceFolders?.[0];
+        const folder = (launch?.kind === 'launch' ? launch.folder : undefined) ?? vscode.workspace.workspaceFolders?.[0];
         if (folder) {
           const uri = vscode.Uri.joinPath(folder.uri, '.vscode', 'launch.json');
           await vscode.window.showTextDocument(uri).then(undefined, () => vscode.commands.executeCommand('workbench.action.debug.configure'));
@@ -104,7 +120,7 @@ export class EditConfigurationsPanel implements vscode.Disposable {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; font-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource}; style-src ${webview.cspSource}; font-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${uri('media', 'product-icons.css')}">
 <link rel="stylesheet" href="${uri('media', 'controls.css')}">

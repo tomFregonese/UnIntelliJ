@@ -32,7 +32,14 @@ let current: string | undefined;
 let authors: string[] = [];
 let filters: LogFilters | undefined;
 let hasMore = false;
+/** The commit whose details are shown. */
 let selected: string | undefined;
+/** The other selected commits (Ctrl+click, Shift+click). */
+let alsoSelected = new Set<string>();
+/** Where Shift+arrow goes on from. */
+let rangeEnd: string | undefined;
+/** The message being edited: of one commit, or of the commit that several will become. */
+let editing: { hashes: string[]; message: string; pushed: boolean } | undefined;
 let details: CommitDetails | undefined;
 let unavailable: string | undefined;
 let textTimer: ReturnType<typeof setTimeout> | undefined;
@@ -110,9 +117,44 @@ function setFilter(patch: Partial<LogFilters>): void {
 
 function select(hash: string): void {
   selected = hash;
+  alsoSelected = new Set();
   details = undefined;
   vscode.postMessage({ type: 'select', hash });
   render();
+}
+
+/** Ctrl+click adds or removes a commit, Shift+click takes the range. */
+function onCommitClick(e: MouseEvent, hash: string): void {
+  if (e.shiftKey && selected) {
+    selectRange(hash);
+  } else if ((e.ctrlKey || e.metaKey) && selected && hash !== selected) {
+    if (!alsoSelected.delete(hash)) {
+      alsoSelected.add(hash);
+    }
+    render();
+  } else {
+    select(hash);
+  }
+}
+
+function selectRange(to: string): void {
+  const [a, b] = [selected!, to].map((hash) => commits.findIndex((c) => c.hash === hash)).sort((x, y) => x - y);
+  alsoSelected = new Set(commits.slice(a, b + 1).map((c) => c.hash).filter((c) => c !== selected));
+  rangeEnd = to;
+  render();
+}
+
+const isSelected = (hash: string): boolean => hash === selected || alsoSelected.has(hash);
+
+function commitContext(commit: CommitRow): string {
+  const several = alsoSelected.size > 0 && isSelected(commit.hash);
+  const context: CommitContext = {
+    webviewSection: several ? 'commits' : 'commit',
+    hash: commit.hash,
+    hashes: several ? commits.map((c) => c.hash).filter(isSelected) : [commit.hash],
+    preventDefaultContextMenuItems: true,
+  };
+  return JSON.stringify(context);
 }
 
 function dropdown(label: string, value: string, options: [string, string][], onChange: (v: string) => void): HTMLElement {
@@ -286,17 +328,16 @@ function renderTable(): HTMLElement {
   const width = Math.max(1, ...graph.map((r) => r.width));
   const table = h('div', { className: 'log', tabindex: 0, onKeydown: onKey });
   commits.forEach((commit, index) => {
-    const context: CommitContext = { webviewSection: 'commit', hash: commit.hash, preventDefaultContextMenuItems: true };
     const refs = commit.refs.map((r) => h('span', { className: `ref ref-${r.kind}` }, r.name));
     table.append(
       h(
         'div',
         {
-          className: `commit${commit.hash === selected ? ' selected' : ''}`,
+          className: `commit${isSelected(commit.hash) ? ' selected' : ''}`,
           'data-hash': commit.hash,
-          'data-vscode-context': JSON.stringify(context),
-          onClick: () => select(commit.hash),
-          onMousedown: (e: MouseEvent) => e.button === 2 && commit.hash !== selected && select(commit.hash),
+          'data-vscode-context': commitContext(commit),
+          onClick: (e: MouseEvent) => onCommitClick(e, commit.hash),
+          onMousedown: (e: MouseEvent) => e.button === 2 && !isSelected(commit.hash) && select(commit.hash),
         },
         h('span', { className: 'subject-cell' }, graph[index] ? graphCell(graph[index], width) : '', ...refs, h('span', { className: 'subject', title: commit.subject }, commit.subject)),
         h('span', { className: 'author' }, commit.author),
@@ -313,7 +354,54 @@ function renderTable(): HTMLElement {
   return table;
 }
 
+function renderMessageEditor({ hashes, message, pushed }: NonNullable<typeof editing>): HTMLElement {
+  const cancel = (): void => {
+    editing = undefined;
+    render();
+    document.querySelector<HTMLElement>('.log')?.focus();
+  };
+  const save = (): void => {
+    if (editing?.message.trim()) {
+      vscode.postMessage({ type: 'saveMessage', hashes, message: editing.message.trim() });
+    }
+  };
+  const button = h('button', { onClick: save, disabled: message.trim() === '' }, hashes.length > 1 ? t('Squash') : t('Save'));
+  return h(
+    'div',
+    { className: 'details message-editor' },
+    h('div', { className: 'title' }, hashes.length > 1 ? t('Squash {0} commits', String(hashes.length)) : t('Message of {0}', hashes[0].slice(0, 8))),
+    h(
+      'textarea',
+      {
+        spellcheck: 'false',
+        onInput: (e: Event) => {
+          editing!.message = (e.target as HTMLTextAreaElement).value;
+          button.disabled = editing!.message.trim() === '';
+        },
+        onKeydown: (e: KeyboardEvent) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            cancel();
+          } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            save();
+          }
+        },
+      },
+      message,
+    ),
+    pushed && h('div', { className: 'warning' }, t('It is already pushed: the branch will then need a force push.')),
+    h('div', { className: 'editor-buttons' }, button, h('button', { className: 'secondary', onClick: cancel }, t('Cancel'))),
+  );
+}
+
 function renderDetails(): HTMLElement {
+  if (editing) {
+    return renderMessageEditor(editing);
+  }
+  if (alsoSelected.size > 0) {
+    return h('div', { className: 'details empty' }, t('{0} commits selected', String(alsoSelected.size + 1)));
+  }
   if (!selected) {
     return h('div', { className: 'details empty' }, t('Select a commit to view its changes'));
   }
@@ -343,14 +431,24 @@ function renderDetails(): HTMLElement {
 }
 
 function onKey(e: KeyboardEvent): void {
+  if ((e.key === 'F2' || (e.key === 'F6' && e.shiftKey)) && selected && alsoSelected.size === 0) {
+    e.preventDefault();
+    vscode.postMessage({ type: 'startEditMessage', hash: selected });
+    return;
+  }
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') {
     return;
   }
   e.preventDefault();
-  const index = commits.findIndex((c) => c.hash === selected);
+  const from = e.shiftKey && alsoSelected.size > 0 ? rangeEnd : selected;
+  const index = commits.findIndex((c) => c.hash === from);
   const next = commits[Math.max(0, Math.min(commits.length - 1, index + (e.key === 'ArrowDown' ? 1 : -1)))];
   if (next) {
-    select(next.hash);
+    if (e.shiftKey && selected) {
+      selectRange(next.hash);
+    } else {
+      select(next.hash);
+    }
     document.querySelector(`[data-hash="${next.hash}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 }
@@ -368,6 +466,8 @@ function render(): void {
   const focused = document.activeElement?.classList.contains('log');
   const searchFocused = document.activeElement?.getAttribute('type') === 'search';
   const branchSearchFocused = document.activeElement?.classList.contains('branch-search');
+  const editor = document.querySelector<HTMLTextAreaElement>('.message-editor textarea');
+  const caret = editor && document.activeElement === editor ? [editor.selectionStart, editor.selectionEnd] : undefined;
   const treeScroll = document.querySelector('.branch-tree')?.scrollTop ?? 0;
   const split = h('div', { className: `split${branchesOpen ? ' with-branches' : ''}`, style: `--branches-width:${branchesWidth}px` }, ...(branchesOpen ? [renderBranches()] : []), renderTable(), renderDetails());
   app.replaceChildren(renderToolbar(), split);
@@ -379,6 +479,11 @@ function render(): void {
     const box = document.querySelector<HTMLInputElement>('.branch-search')!;
     box.focus();
     box.setSelectionRange(box.value.length, box.value.length);
+  }
+  const newEditor = document.querySelector<HTMLTextAreaElement>('.message-editor textarea');
+  if (caret && newEditor) {
+    newEditor.focus();
+    newEditor.setSelectionRange(caret[0], caret[1]);
   }
   const log = document.querySelector<HTMLElement>('.log')!;
   log.scrollTop = scroll;
@@ -400,7 +505,17 @@ window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
       selected = undefined;
       details = undefined;
     }
+    const known = new Set(commits.map((c) => c.hash));
+    alsoSelected = selected ? new Set([...alsoSelected].filter((c) => known.has(c))) : new Set();
     render();
+  } else if (data.type === 'editMessage') {
+    editing = { hashes: data.hashes, message: data.message, pushed: data.pushed };
+    render();
+    document.querySelector<HTMLTextAreaElement>('.message-editor textarea')?.focus();
+  } else if (data.type === 'messageSaved') {
+    editing = undefined;
+    render();
+    document.querySelector<HTMLElement>('.log')?.focus();
   } else if (data.type === 'details') {
     details = data.details;
     render();

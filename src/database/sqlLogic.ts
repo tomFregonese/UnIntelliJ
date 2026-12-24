@@ -121,6 +121,11 @@ export function isUnsafeModification(statement: string): boolean {
   return !/\bWHERE\b/.test(k.replace(/^WITH\b[\s\S]*?\)\s*(?=UPDATE|DELETE)/, ''));
 }
 
+/** Statements that empty, drop or entirely change a table or more: asked once before a script holding some. */
+export function isDestructive(statement: string): boolean {
+  return isUnsafeModification(statement) || /^(TRUNCATE|DROP)\b/.test(keywords(statement).trim());
+}
+
 /** Statements that change data or schema, refused on read-only data sources. */
 export function isModification(statement: string): boolean {
   return /^(WITH\b[\s\S]*?\)\s*)?(INSERT|UPDATE|DELETE|MERGE|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|COMMENT|VACUUM|REINDEX|CLUSTER|COPY)\b/.test(keywords(statement).trim());

@@ -5,13 +5,14 @@ import { DataSourcesPanel } from './dataSourcesPanel';
 import { H2Drivers } from './h2Driver';
 import { DatabaseView, DbNode } from './databaseView';
 import { ResultsView } from './resultsView';
+import { SqlScripts } from './sqlScript';
 import { SqlEditor } from './sqlEditor';
 import { quoteIdent } from './sqlLogic';
 import { DataSource, shownDatabases, visibleSchemas, withDatabases, withSchemas } from './dataSourceLogic';
 import { allFolders, folderOf, FolderPath, formatFolder, moveFolder, moveSources, parseFolder, removeFolder, renameFolder, samePath } from './folderLogic';
 
 /** PostgreSQL and H2 support (IntelliJ's Database tool window, data sources, SQL consoles, results). */
-export function registerDatabase(context: vscode.ExtensionContext): vscode.Disposable[] {
+export function registerDatabase(context: vscode.ExtensionContext): { scripts: SqlScripts; disposables: vscode.Disposable[] } {
   const store = new DataSourceStore(context.globalState, context.secrets);
   const h2 = new H2Drivers(context.extensionUri);
   const connections = new Connections(store, h2);
@@ -33,7 +34,7 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
   };
   // Commands get the node itself, or the context of the clicked row (native context menu).
   const onNode = (command: string, run: (node?: DbNode) => unknown) => vscode.commands.registerCommand(command, (arg?: unknown) => run(view.resolve(arg)));
-  return [
+  const disposables = [
     store,
     connections,
     h2,
@@ -184,6 +185,7 @@ export function registerDatabase(context: vscode.ExtensionContext): vscode.Dispo
       }
     }),
   ];
+  return { scripts: new SqlScripts(store, connections, results), disposables };
 }
 
 /** Asks a folder name (`a/b` for sub-folders), created under `parent`. */

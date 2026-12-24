@@ -20,7 +20,7 @@ import { SpringProperties } from './spring/springProperties';
 import { registerNavigationCommands } from './navigation/commands';
 import { PopupBridge } from './navigation/popupBridge';
 import { JavaServer } from './settings/javaServer';
-import type { TabId } from './search/searchEverywhere';
+import type { SearchEverywhere, TabId } from './search/searchEverywhere';
 import { registerSettingsCommands } from './settings/commands';
 import { SetupPrompt } from './settings/setupPrompt';
 import { ExtensionPacks, setExtensionsFolder } from './settings/packInstaller';
@@ -35,6 +35,7 @@ import { GutterRunner } from './testing/gutterRunner';
 import { registerVcsCommands } from './vcs/commands';
 import { isRegistered } from './vcs/uninstallLogic';
 import type { CommitViewState } from './vcs/commitProtocol';
+import type { CommitView } from './vcs/commitView';
 import type { GitLogView } from './vcs/gitLogView';
 import type { VcsService } from './vcs/vcsService';
 
@@ -44,8 +45,10 @@ export interface UnIntelliJApi {
   appearanceIdle(): Promise<void>;
   /** Search Everywhere results for a tab and query, without UI (used by tests). */
   search(tab: TabId, query: string): Promise<vscode.QuickPickItem[]>;
+  /** The Search Everywhere popup (used by tests). */
+  searchEverywhere: SearchEverywhere;
   /** Version control service and Commit tool window (used by tests). */
-  vcs: { service: VcsService; commitState(): CommitViewState; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
+  vcs: { service: VcsService; commitState(): CommitViewState; commitView: CommitView; gitLog: GitLogView; restoreNativeViews(): Promise<void> };
   /** Project tool window (used by tests). */
   project: ProjectView;
   /** User keybindings written for reassigned shortcuts (used by tests). */
@@ -131,6 +134,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   const project = new ProjectView(context, vcs.service, log);
   const setup = new SetupPrompt(context, log);
   const packs = new ExtensionPacks();
+  const database = registerDatabase(context);
   const maven = new MavenView(context.workspaceState);
   context.subscriptions.push(
     javaServer,
@@ -141,11 +145,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...vcs.disposables,
     syncDisabledActions(),
     userKeybindings,
-    new RunWidget(context.workspaceState, context.extensionUri),
+    new RunWidget(context.workspaceState, context.extensionUri, database.scripts),
     new GutterRunner(log, project),
     registerLaunchFileActions(),
     new StatusDetails(),
-    ...registerDatabase(context),
+    ...database.disposables,
     new PdfEditorProvider(context.extensionUri),
     project,
     new ProjectWidget(),
@@ -179,7 +183,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     integrations: detectIntegrations,
     appearanceIdle: () => themeSync.idle(),
     search: (tab, query) => navigation.searchEverywhere.search(tab, query),
-    vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
+    searchEverywhere: navigation.searchEverywhere,
+    vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), commitView: vcs.commitView, gitLog: vcs.gitLog, restoreNativeViews: () => vcs.restoreNativeViews() },
     project,
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
     settings: {

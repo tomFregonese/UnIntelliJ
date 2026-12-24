@@ -60,7 +60,8 @@ resolver.
 
 ### Run widget and npm
 
-npm scripts and launch configurations in the **Run widget**, and an **npm** tool window.
+npm scripts, launch configurations and database scripts in the **Run widget**. **Edit Configurations…** saves npm scripts
+with their arguments, and **Database Script** configurations: a `.sql` file run on the data source of your choice.
 
 ![Run widget](docs/images/run.gif)
 

@@ -74,6 +74,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Log limité à 500 commits par page** (bouton « Load more ») ; sur un très gros dépôt, vérifier la fluidité.
 - [ ] **Diff et merge = éditeurs natifs de VS Code** aux couleurs IntelliJ (pas une réimplémentation du diff IntelliJ) ; F7 / Shift+F7 pour naviguer entre les différences.
 - [ ] **Conflits** : « Yours/Theirs » suivent Git (`--ours/--theirs`) ; pendant un rebase le sens est inversé, c'est rappelé dans le dialogue.
+- [x] **Undo Commit, Edit Commit Message (F2), Squash Commits** dans le menu du log, avec sélection de plusieurs commits (Ctrl+clic, Maj+clic, Maj+flèches) — fait le 2026-12-21.
 - [ ] **Annotate (blame)** = décoration native de VS Code activée depuis VCS Operations (pas la colonne de gouttière d'IntelliJ).
 
 ## Lot 10 — Islands+
@@ -115,7 +116,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Base de données PostgreSQL façon IntelliJ** : tool window Database, sources de données (mots de passe sécurisés, couleur par source), sélecteur source/schéma dans les fichiers `.sql`, `Ctrl+Entrée`, résultats en grille — §16 (PostgreSQL uniquement)
 - [x] **Triangles verts ▶ dans la gouttière** : scripts `package.json`, tests Java (méthode et classe, via Maven si « Test Runner for Java » est absent), `main` / `@SpringBootApplication`, tests TS/JS (Vitest, Jest ; Karma = fichier entier), ✓/✗ après exécution — §17. Reste : instructions SQL (avec §16).
 - [x] **Résultats test par test** et **Rerun Failed Tests** : lus dans le rapport de Surefire, Jest ou Vitest (durée, message et ligne de l'échec, tests ignorés), dans la gouttière et l'onglet Test Results. Karma n'a pas de rapport : code de sortie. — fait le 2026-12-22.
-- [x] **Run Tests / Debug Tests** dans la vue Project (clic droit ou `Ctrl+Shift+F10` / `Ctrl+Shift+F9` sur un dossier, un paquet, un fichier de test ou une sélection) : tests Java (Maven), Vitest, Jest et Karma, résultats test par test. **Debug des tests Java** sans « Test Runner for Java » : la JVM de Maven attend « Debugger for Java » sur un port local. Stop de l'onglet Testing arrête vraiment le lancement. — fait le 2026-12-22.
+- [x] **Run All Tests / Debug All Tests** dans la vue Project (clic droit ou `Ctrl+Shift+F10` / `Ctrl+Shift+F9` sur un dossier, un paquet, un fichier de test ou une sélection) : tests Java (Maven), Vitest, Jest et Karma, résultats test par test. **Debug des tests Java** sans « Test Runner for Java » : la JVM de Maven attend « Debugger for Java » sur un port local. Stop de l'onglet Testing arrête vraiment le lancement. — fait le 2026-12-22.
 - [x] ▶ **dans la gouttière à gauche de la ligne**, pas au-dessus (API Testing pour tous les cas) — §17.5
 - [x] Barre Git **pleine** (pas hachurée) dans la gouttière, réglée automatiquement — §18.1 (`configurationDefaults`)
 - [x] Popup de modification au clic — §18.2 : aperçu natif de VS Code (option 1 du cahier des charges) avec ancien contenu, Précédent / Suivant / Rollback natifs + **Show Diff** et **Copier l'original** ajoutés ; raccourcis IntelliJ (Ctrl+Alt+Z, Ctrl+Alt+Shift+↑/↓). **Écart** : c'est un panneau intégré sous la ligne, pas un popup flottant (VS Code ne donne pas le clic de gouttière aux extensions).

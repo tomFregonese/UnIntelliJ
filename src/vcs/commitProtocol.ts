@@ -52,7 +52,7 @@ export type FromCommitView =
   | { type: 'commit'; paths: string[]; message: string; amend: boolean; amendTarget?: string; push: boolean }
   | { type: 'amend'; enabled: boolean; message: string }
   | { type: 'diff'; path: string }
-  /** Single click / arrow keys: diff in the editor, focus stays in the Commit tool window. */
+  /** Click, checkbox or arrow keys: when the editor shows a diff, it changes to this file; the focus stays in the Commit tool window. */
   | { type: 'preview'; path: string }
   | { type: 'refresh' }
   | { type: 'rollback'; paths: string[] }
@@ -62,7 +62,7 @@ export type FromCommitView =
 
 export type ToCommitView =
   | { type: 'state'; state: CommitViewState }
-  | { type: 'setMessage'; message: string }
+  | { type: 'setMessage'; message: string; onlyIfEmpty?: boolean }
   | { type: 'amendTargets'; targets: AmendTarget[] }
   | { type: 'committed' }
   | { type: 'focusMessage' }

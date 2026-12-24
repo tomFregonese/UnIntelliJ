@@ -41,6 +41,26 @@ export function usagesOf<T extends Spot>(references: readonly T[], declarations:
     .sort((a, b) => a.path.localeCompare(b.path) || a.start.line - b.start.line || a.start.character - b.start.character);
 }
 
+/** `import … from '…'` and `import '…'`, on several lines too; not `import('…')`, which uses what it loads. */
+const SCRIPT_IMPORT = /^[ \t]*import\s*(?:[\w$*{][^'"`;()]*?\bfrom\s*)?(?:'[^'\n]*'|"[^"\n]*")/gm;
+/** `import a.b.C;`, `import static a.b.C.*;` */
+const JAVA_IMPORT = /^[ \t]*import[ \t]+(?:static[ \t]+)?[\w$]+(?:\.[\w$*]+)*[ \t]*(?:;|\r?$)/gm;
+
+/** Lines of the import statements of a Java, Kotlin, TypeScript or JavaScript file. */
+export function importLines(text: string): Set<number> {
+  const lines = new Set<number>();
+  const lineAt = (offset: number) => text.slice(0, offset).split('\n').length - 1;
+  for (const pattern of [SCRIPT_IMPORT, JAVA_IMPORT]) {
+    for (const match of text.matchAll(pattern)) {
+      const last = lineAt(match.index + match[0].length);
+      for (let line = lineAt(match.index); line <= last; line++) {
+        lines.add(line);
+      }
+    }
+  }
+  return lines;
+}
+
 /** Test code, which IntelliJ shows on a green background: test source folders and test file names. */
 export function isTestPath(path: string): boolean {
   return /\/(src\/test|test|tests|__tests__|e2e)\//.test(path) || /\.(spec|test)\.[cm]?[jt]sx?$/.test(path) || /(Test|Tests|IT|TestCase)\.(java|kt|groovy|scala)$/.test(path);

@@ -2,7 +2,7 @@
   "name": "UnIntelliJ",
   "displayName": "UnIntelliJ",
   "description": "IntelliJ IDEA's New UI for VS Code: Islands themes, IntelliJ keymaps, Search Everywhere, Commit, Git, Maven and Database tool windows.",
-  "version": "0.9.9",
+  "version": "0.12.1",
   "publisher": "TomFregonese",
   "license": "MIT",
   "private": true,
@@ -616,6 +616,12 @@
         "icon": "$(expand-all)"
       },
       {
+        "command": "unintellij.project.stopExpanding",
+        "title": "%command.unintellij.project.stopExpanding%",
+        "category": "%command.category%",
+        "icon": "$(debug-stop)"
+      },
+      {
         "command": "unintellij.project.collapseAll",
         "title": "%command.unintellij.project.collapseAll%",
         "category": "%command.category%",
@@ -682,6 +688,11 @@
       {
         "command": "unintellij.project.delete",
         "title": "%command.unintellij.project.delete%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.project.addToGit",
+        "title": "%command.unintellij.project.addToGit%",
         "category": "%command.category%"
       },
       {
@@ -890,6 +901,21 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.undoCommit",
+        "title": "%command.unintellij.git.undoCommit%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.editCommitMessage",
+        "title": "%command.unintellij.git.editCommitMessage%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.squashCommits",
+        "title": "%command.unintellij.git.squashCommits%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.resetToHere",
         "title": "%command.unintellij.git.resetToHere%",
         "category": "%command.category%"
@@ -912,16 +938,19 @@
         "icon": "$(repo-fetch)"
       },
       {
-        "command": "unintellij.change.showDiff",
-        "title": "%command.unintellij.change.showDiff%",
-        "category": "%command.category%",
-        "icon": "$(diff)"
+        "command": "unintellij.change.next",
+        "title": "%command.unintellij.change.next%",
+        "category": "%command.category%"
       },
       {
-        "command": "unintellij.change.copyOriginal",
-        "title": "%command.unintellij.change.copyOriginal%",
-        "category": "%command.category%",
-        "icon": "$(copy)"
+        "command": "unintellij.change.previous",
+        "title": "%command.unintellij.change.previous%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.change.close",
+        "title": "%command.unintellij.change.close%",
+        "category": "%command.category%"
       },
       {
         "command": "unintellij.updateProject",
@@ -1080,6 +1109,10 @@
           "when": "false"
         },
         {
+          "command": "unintellij.project.addToGit",
+          "when": "false"
+        },
+        {
           "command": "unintellij.project.revealInOs",
           "when": "false"
         },
@@ -1168,15 +1201,19 @@
           "when": "false"
         },
         {
+          "command": "unintellij.git.editCommitMessage",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.git.squashCommits",
+          "when": "false"
+        },
+        {
           "command": "unintellij.git.resetToHere",
           "when": "false"
         },
         {
-          "command": "unintellij.change.showDiff",
-          "when": "false"
-        },
-        {
-          "command": "unintellij.change.copyOriginal",
+          "command": "unintellij.change.close",
           "when": "false"
         }
       ],
@@ -1225,6 +1262,11 @@
           "command": "unintellij.project.delete",
           "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/",
           "group": "3_modify@2"
+        },
+        {
+          "command": "unintellij.project.addToGit",
+          "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/ && notInGit",
+          "group": "3_modify@3"
         },
         {
           "command": "unintellij.project.runTests",
@@ -1304,42 +1346,57 @@
         {
           "command": "unintellij.git.copyRevision",
           "group": "1_copy@1",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.checkoutRevision",
           "group": "2_branch@1",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.newBranchHere",
           "group": "2_branch@2",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.newTag",
           "group": "2_branch@3",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
-        },
-        {
-          "command": "unintellij.git.cherryPick",
-          "group": "3_change@1",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.revertCommit",
           "group": "3_change@2",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.resetToHere",
           "group": "3_change@3",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
+        },
+        {
+          "command": "unintellij.git.undoCommit",
+          "group": "4_history@1",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
+        },
+        {
+          "command": "unintellij.git.editCommitMessage",
+          "group": "4_history@2",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
           "command": "unintellij.git.dropCommit",
-          "group": "3_change@4",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit'"
+          "group": "4_history@4",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
+        },
+        {
+          "command": "unintellij.git.cherryPick",
+          "group": "3_change@1",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commits?$/"
+        },
+        {
+          "command": "unintellij.git.squashCommits",
+          "group": "4_history@3",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commits$/"
         },
         {
           "command": "unintellij.commit.showDiff",
@@ -1400,16 +1457,6 @@
           "command": "unintellij.commit.deleteChangelist",
           "group": "1_changelist@4",
           "when": "webviewId == 'unintellij.commit' && webviewSection == 'changelist' && config.unintellij.vcs.changelists.enabled"
-        }
-      ],
-      "scm/change/title": [
-        {
-          "command": "unintellij.change.showDiff",
-          "group": "navigation@1"
-        },
-        {
-          "command": "unintellij.change.copyOriginal",
-          "group": "navigation@2"
         }
       ],
       "editor/title": [
@@ -1532,7 +1579,12 @@
         },
         {
           "command": "unintellij.project.expandAll",
-          "when": "view == unintellij.project",
+          "when": "view == unintellij.project && !unintellij.project.expanding",
+          "group": "navigation@4"
+        },
+        {
+          "command": "unintellij.project.stopExpanding",
+          "when": "view == unintellij.project && unintellij.project.expanding",
           "group": "navigation@4"
         },
         {
@@ -2143,13 +2195,18 @@
       },
       {
         "key": "ctrl+alt+shift+down",
-        "command": "workbench.action.editor.nextChange",
+        "command": "unintellij.change.next",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.VcsShowNextChangeMarker && (editorTextFocus)"
       },
       {
         "key": "ctrl+alt+shift+up",
-        "command": "workbench.action.editor.previousChange",
+        "command": "unintellij.change.previous",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.VcsShowPrevChangeMarker && (editorTextFocus)"
+      },
+      {
+        "key": "escape",
+        "command": "unintellij.change.close",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.EditorEscape && (editorTextFocus && unintellij.changePopup)"
       },
       {
         "key": "f7",
@@ -2834,13 +2891,18 @@
       },
       {
         "key": "ctrl+alt+shift+down",
-        "command": "workbench.action.editor.nextChange",
+        "command": "unintellij.change.next",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.VcsShowNextChangeMarker && (editorTextFocus)"
       },
       {
         "key": "ctrl+alt+shift+up",
-        "command": "workbench.action.editor.previousChange",
+        "command": "unintellij.change.previous",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.VcsShowPrevChangeMarker && (editorTextFocus)"
+      },
+      {
+        "key": "escape",
+        "command": "unintellij.change.close",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.EditorEscape && (editorTextFocus && unintellij.changePopup)"
       },
       {
         "key": "f7",

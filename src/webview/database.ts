@@ -171,7 +171,7 @@ function searchMove(direction?: 1 | -1): void {
 
 function onKey(e: KeyboardEvent): void {
   // The pointer stays where it was: its hover highlight would show a second row while the keyboard moves the selection.
-  document.body.classList.add('keyboard');
+  document.documentElement.classList.add('keyboard');
   const index = rows.findIndex((r) => r.key === selected);
   const row = rows[index];
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
@@ -256,7 +256,9 @@ function onKey(e: KeyboardEvent): void {
   e.preventDefault();
 }
 
-window.addEventListener('mousemove', () => document.body.classList.remove('keyboard'));
+// Not on the body: every change of its classes, even one that changes nothing, redraws the tree (the theme, see
+// below), and a redraw stops the scroll that the mouse wheel has started.
+window.addEventListener('mousemove', () => document.documentElement.classList.remove('keyboard'));
 
 window.addEventListener('message', (event: MessageEvent<ToDatabaseView>) => {
   if (event.data.type === 'rows') {

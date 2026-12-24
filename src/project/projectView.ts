@@ -17,8 +17,12 @@ const SHOW_HIDDEN_KEY = 'project.showHidden';
 const OPEN_KEY = 'project.open.';
 /** Expand All stops there: a whole dependency tree would take minutes and be unreadable. */
 const EXPAND_LIMIT = 2000;
+/** Folders Expand All reads at the same time, then shows. */
+const EXPAND_BATCH = 32;
+const EXPANDING_CONTEXT = 'unintellij.project.expanding';
 /** Dependencies and build output: Expand All shows them but does not open them. */
 const NOT_EXPANDED = new Set(['node_modules', '.git', 'target', 'build', 'dist', 'out', '.angular', '.gradle', 'bin']);
+const canExpand = (folder: Entry) => !NOT_EXPANDED.has(path.posix.basename(folder.uri.path));
 
 /** A file or folder of the tree, as the host knows it (the webview only gets {@link ProjectNode}s). */
 interface Entry {
@@ -51,6 +55,8 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
   private mode: ProjectMode;
   /** Open folders of the current mode (their children are sent with every snapshot). */
   private open = new Set<string>();
+  /** The Expand All under way. */
+  private expanding: { stopped: boolean } | undefined;
   /** IntelliJ's eye: files and folders hidden by `files.exclude` shown too. */
   private showHidden: boolean;
   /** The rows selected in the webview: what the commands act on when they are not given the rows. */
@@ -98,9 +104,11 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       vscode.commands.registerCommand('unintellij.project.copyRelativePath', (ctx?: ProjectContext) => this.copyPaths(ctx, true)),
       vscode.commands.registerCommand('unintellij.project.revealInOs', (ctx?: ProjectContext) => this.withUri(ctx, (uri) => vscode.commands.executeCommand('revealFileInOS', uri))),
       vscode.commands.registerCommand('unintellij.project.openInTerminal', (ctx?: ProjectContext) => this.withUri(ctx, (uri, dir) => vscode.window.createTerminal({ cwd: dir ? uri : vscode.Uri.joinPath(uri, '..') }).show())),
+      vscode.commands.registerCommand('unintellij.project.addToGit', (ctx?: ProjectContext) => vscode.commands.executeCommand('unintellij.vcs.addNew', this.selected(ctx).map((x) => x.uri))),
       vscode.commands.registerCommand('unintellij.project.refresh', () => this.refresh()),
       vscode.commands.registerCommand('unintellij.project.collapseAll', () => this.collapseAll()),
       vscode.commands.registerCommand('unintellij.project.expandAll', () => this.expandAll()),
+      vscode.commands.registerCommand('unintellij.project.stopExpanding', () => this.stopExpanding()),
       vscode.commands.registerCommand('unintellij.project.showHiddenFiles', () => this.setShowHidden(true)),
       vscode.commands.registerCommand('unintellij.project.hideHiddenFiles', () => this.setShowHidden(false)),
       vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('files.exclude') && this.refreshSoon()),
@@ -212,6 +220,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       await this.loadChildren([id], children);
       this.post({ type: 'children', children });
     } else {
+      this.stopExpanding();
       this.open.delete(id);
     }
     this.saveOpen();
@@ -425,6 +434,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
   // --- Mode selector and navigation ----------------------------------------------------------------
 
   async setMode(mode: ProjectMode): Promise<void> {
+    this.stopExpanding();
     this.mode = mode;
     this.selection = [];
     this.known.clear();
@@ -517,6 +527,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   /** IntelliJ's Collapse All: the selected folder and everything in it, else the whole tree. */
   private async collapseAll(): Promise<void> {
+    this.stopExpanding();
     const folders = this.scope();
     const hadSelection = this.selection.length > 0;
     for (const folder of folders) {
@@ -538,23 +549,48 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
   /**
    * IntelliJ's Expand All: the selected folder and everything in it, else the whole tree. Not into
    * dependencies and build output (node_modules, target…), and at most {@link EXPAND_LIMIT} folders.
+   * The folders show as they are read, until the end or {@link stopExpanding}.
    */
   private async expandAll(): Promise<void> {
+    this.stopExpanding();
+    const run = { stopped: false };
+    this.expanding = run;
+    void vscode.commands.executeCommand('setContext', EXPANDING_CONTEXT, true);
     const queue = this.scope();
     let expanded = 0;
     await vscode.window.withProgress({ location: { viewId: PROJECT_VIEW } }, async () => {
       while (queue.length > 0 && expanded < EXPAND_LIMIT) {
-        const folder = queue.shift()!;
-        this.open.add(folder.id);
-        expanded++;
-        if (!NOT_EXPANDED.has(path.posix.basename(folder.uri.path))) {
-          const children = await this.readDirectory(folder);
-          queue.push(...children.filter((c) => c.directory && !NOT_EXPANDED.has(path.posix.basename(c.uri.path))));
+        const batch = queue.splice(0, Math.min(EXPAND_BATCH, EXPAND_LIMIT - expanded));
+        const lists = await Promise.all(batch.map((folder) => this.readDirectory(folder)));
+        if (run.stopped) {
+          break;
         }
+        expanded += batch.length;
+        const children: Record<string, ProjectNode[]> = {};
+        batch.forEach((folder, i) => {
+          this.open.add(folder.id);
+          children[folder.id] = lists[i].map((e) => this.node(e));
+          if (canExpand(folder)) {
+            queue.push(...lists[i].filter((c) => c.directory && canExpand(c)));
+          }
+        });
+        this.post({ type: 'children', children, open: batch.map((f) => f.id) });
       }
-      this.saveOpen();
+      if (this.expanding === run) {
+        this.stopExpanding();
+      }
       await this.postSnapshot();
     });
+  }
+
+  /** Stop, Collapse All or a folder closed by hand: what is open stays open, the rest is not read. */
+  private stopExpanding(): void {
+    if (this.expanding) {
+      this.expanding.stopped = true;
+      this.expanding = undefined;
+      this.saveOpen();
+      void vscode.commands.executeCommand('setContext', EXPANDING_CONTEXT, false);
+    }
   }
 
   // --- File operations -----------------------------------------------------------------------------
@@ -717,6 +753,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       return;
     }
     const edit = new vscode.WorkspaceEdit();
+    const copies: vscode.Uri[] = [];
     let opened: vscode.Uri | undefined;
     for (const uri of sources) {
       const name = await this.pasteName(uri, dest, !clip.cut && clip.uris.length === 1);
@@ -729,6 +766,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
         edit.renameFile(uri, to);
       } else {
         await vscode.workspace.fs.copy(uri, to, { overwrite: false });
+        copies.push(to);
         opened = clip.uris.length === 1 && (await vscode.workspace.fs.stat(to)).type & vscode.FileType.File ? to : undefined;
       }
     }
@@ -740,6 +778,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     if (opened) {
       await vscode.window.showTextDocument(opened);
     }
+    void vscode.commands.executeCommand('unintellij.vcs.warnIgnored', copies);
   }
 
   /** The name in `dest`: asked for a single copy and when the name is taken there, else kept. */

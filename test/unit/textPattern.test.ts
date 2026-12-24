@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { wordsPattern } from '../../src/search/textPattern';
+import { isCode, wordsPattern } from '../../src/search/textPattern';
 
 describe('wordsPattern', () => {
   it('leaves a single word to the plain text search', () => {
@@ -19,5 +19,16 @@ describe('wordsPattern', () => {
     const regex = new RegExp(wordsPattern('a.b (c)')!);
     expect(regex.test('a.b (c)')).toBe(true);
     expect(regex.test('axb (c)')).toBe(false);
+  });
+});
+
+describe('isCode', () => {
+  it('tells code from names', () => {
+    for (const code of ['public User find(', 'List<User> users', '@Input() user', 'const a = 1', 'return null;']) {
+      expect(isCode(code), code).toBe(true);
+    }
+    for (const name of ['user service', 'UserService', 'findUser(', '@types/node', 'reformat code', 'app/user card', '']) {
+      expect(isCode(name), name).toBe(false);
+    }
   });
 });
