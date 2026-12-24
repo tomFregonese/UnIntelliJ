@@ -4,6 +4,7 @@
  * Pure: no `vscode` import. Lines are 0-based.
  */
 import { visit } from 'jsonc-parser';
+import { namePattern } from './results';
 
 export interface Runnable {
   id: string;
@@ -45,6 +46,8 @@ export interface JavaRunnables {
   className: string;
   classLine: number;
   tests: { name: string; line: number }[];
+  /** Some tests may be in `@Nested` classes, listed with the others. */
+  nested: boolean;
   /** Line of `main` or of the `@SpringBootApplication` class, if any. */
   mainLine?: number;
 }
@@ -62,7 +65,7 @@ export function javaRunnables(text: string): JavaRunnables | undefined {
     return undefined;
   }
   const simpleName = /\b(?:class|record|enum|interface)\s+(\w+)/.exec(lines[classIndex])![1];
-  const result: JavaRunnables = { className: pkg ? `${pkg}.${simpleName}` : simpleName, classLine: classIndex, tests: [] };
+  const result: JavaRunnables = { className: pkg ? `${pkg}.${simpleName}` : simpleName, classLine: classIndex, tests: [], nested: lines.some((l) => /@Nested\b/.test(l)) };
   let pendingTest = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -137,34 +140,119 @@ export function detectJsRunner(packageJson: { dependencies?: Record<string, stri
   return undefined;
 }
 
-/** Escapes a test name for the `-t` regex filter of vitest / jest. */
-export function testNamePattern(fullName: string): string {
-  return `^${fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
+/** `-t` filter for blocks given by their names from the outermost describe. Jest and older Vitest join them with a space, Vitest 5 with " > ". */
+function namesFilter(blocks: readonly (readonly string[])[]): string {
+  const names = blocks.map((names) => names.map(namePattern).join('( >)? '));
+  return `^${names.length === 1 ? names[0] : `(${names.join('|')})`}`;
 }
 
 /**
- * Shell command that runs a JS test file, optionally filtered to one test or describe (`names`:
- * describe names down to the block). Vitest joins them with " > ", Jest with a space.
+ * Shell command that runs JS test files, filtered to some tests or describes when `blocks` is given
+ * (their names, from the outermost describe). `reportFile`: also writes a JSON report there.
  */
-export function jsTestCommand(runner: JsRunner, relativeFile: string, names?: readonly string[]): string | undefined {
+export function jsTestCommand(runner: JsRunner, relativeFiles: readonly string[], blocks: readonly (readonly string[])[] = [], reportFile?: string): string | undefined {
   const quote = (s: string) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
-  const filter = (separator: string) => (names && names.length > 0 ? ` -t ${quote(testNamePattern(names.join(separator)).replace(/\$$/, ''))}` : '');
+  const files = relativeFiles.map(quote).join(' ');
+  const filter = blocks.length > 0 ? ` -t ${quote(namesFilter(blocks))}` : '';
   switch (runner) {
     case 'vitest':
-      return `npx vitest run ${quote(relativeFile)}${filter(' > ')}`;
+      return `npx vitest run ${files}${filter}${reportFile ? ` --reporter=default --reporter=json --outputFile.json=${quote(reportFile)}` : ''}`;
     case 'jest':
-      return `npx jest ${quote(relativeFile)}${filter(' ')}`;
+      return `npx jest ${files}${filter}${reportFile ? ` --json --outputFile=${quote(reportFile)}` : ''}`;
     case 'karma':
-      // Karma cannot filter by name from the command line: the whole spec file runs.
-      return `npx ng test --watch=false --include ${quote(relativeFile)}`;
+      // Karma cannot filter by name from the command line: whole spec files run.
+      return `npx ng test --watch=false ${relativeFiles.map((file) => `--include ${quote(file.replace(/\/$/, ''))}`).join(' ')}`;
     default:
       return undefined;
   }
 }
 
-/** Maven arguments running a test class or method. */
-export function mavenTestArgs(className: string, method?: string): string[] {
-  return ['-q', 'test', `-Dtest=${className}${method ? `#${method}` : ''}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
+/** Which modules of a multi-module project a test run is for: those of `selectors`, or all of them. */
+export interface TestReactor {
+  /** Paths from the aggregator, `''` for itself; undefined for every module. */
+  selectors?: readonly string[];
+}
+
+export interface TestClass {
+  className: string;
+  nested: boolean;
+  methods?: readonly string[];
+}
+
+/** Length of a class filter that still fits in a Windows command line (8191 characters) with the rest of it. */
+const MAX_FILTER = 6000;
+
+/**
+ * Maven arguments of a test run. `packages` (`com/acme/**`) stand for the classes of a folder: hundreds of
+ * names would not fit in a Windows command line. In a multi-module project, Maven also builds the modules the
+ * tested ones depend on (`-am`), and a package would run their tests too: the classes are named when they fit.
+ */
+export function mavenRunArgs(classes: readonly TestClass[], packages: readonly string[] | undefined, reactor: TestReactor | undefined): string[] {
+  if (!reactor) {
+    return mavenTestArgs(packages ?? classes);
+  }
+  const simple = classes.map((c) => ({ ...c, className: c.className.split('.').pop()! }));
+  const fits = (tests: readonly TestClass[]) => testFilter(tests).length <= MAX_FILTER;
+  const named = !packages || fits(classes) ? classes : fits(simple) ? simple : packages;
+  const [, ...args] = mavenTestArgs(reactor.selectors ? named : (packages ?? classes));
+  return [
+    '-B', // no -q: the output says which module is running
+    ...(reactor.selectors ? ['-pl', reactor.selectors.map((s) => s || '.').join(','), '-am'] : []),
+    ...args,
+    // A failed test must not leave out the modules that come after.
+    '-Dmaven.test.failure.ignore=true',
+  ];
+}
+
+/** Maven arguments running packages (`com/acme/**`), or test classes, or some methods of them. */
+export function mavenTestArgs(tests: readonly (string | TestClass)[]): string[] {
+  return ['-q', 'test', `-Dtest=${testFilter(tests)}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
+}
+
+function testFilter(tests: readonly (string | TestClass)[]): string {
+  return tests
+    .flatMap((test) => {
+      if (typeof test === 'string') {
+        return [test];
+      }
+      const { className, nested, methods } = test;
+      // Surefire leaves nested classes out unless they are named.
+      return (nested ? [className, `${className}$*`] : [className]).map((name) => `${name}${methods?.length ? `#${methods.join('+')}` : ''}`);
+    })
+    .join(',');
+}
+
+/** Maven argument that makes the JVM of the tests wait for a debugger on a local port. */
+export const mavenDebugArg = (port: number): string => `-Dmaven.surefire.debug=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:${port}`;
+
+const slashes = (file: string): string => file.replace(/\\/g, '/').replace(/\/$/, '');
+
+/**
+ * Surefire pattern of the tests of `file` that are under `folder`: its package and those below, or
+ * all of them when the folder holds the whole source root. Undefined when `folder` is not above the
+ * file, or when the file is not where its package says.
+ */
+export function packagePattern(folder: string, file: string, className: string): string | undefined {
+  const [dir, source] = [slashes(folder), slashes(file)];
+  const inRoot = `/${className.replace(/\./g, '/')}.java`;
+  if (!source.startsWith(`${dir}/`) || !source.endsWith(inRoot)) {
+    return undefined;
+  }
+  const root = source.slice(0, -inRoot.length);
+  return dir.startsWith(`${root}/`) ? `${dir.slice(root.length + 1)}/**` : '**';
+}
+
+/** A folder or test file as a filter for the JS runners in `project`: '' for everything, undefined when it is elsewhere. */
+export function relativeTarget(project: string, target: string): string | undefined {
+  const [root, file] = [slashes(project), slashes(target)];
+  if (root === file || root.startsWith(`${file}/`)) {
+    return '';
+  }
+  if (!file.startsWith(`${root}/`)) {
+    return undefined;
+  }
+  // The slash keeps `src/app2` out of `src/app`.
+  return /\.[cm]?[jt]sx?$/.test(file) ? file.slice(root.length + 1) : `${file.slice(root.length + 1)}/`;
 }
 
 /**

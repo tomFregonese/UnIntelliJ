@@ -53,11 +53,10 @@ export function mavenModuleOf(file: string, stop?: string): string | undefined {
   }
 }
 
-/** Where and how Maven runs: the topmost aggregator including the module, through its wrapper. */
-function mavenPlan(app: JavaApp): { cwd: string; line: string } {
-  const top = app.folder?.uri.fsPath ?? path.parse(app.module).root;
+/** The topmost aggregator including `module`, not above `top`; `selector` is '' when it is the module itself. */
+export function mavenReactor(module: string, top = path.parse(module).root): { root: string; selector: string; modules: boolean } {
   const candidates: string[] = [];
-  for (let dir = app.module; ; dir = path.dirname(dir)) {
+  for (let dir = module; ; dir = path.dirname(dir)) {
     if (existsSync(path.join(dir, 'pom.xml'))) {
       candidates.push(dir);
     }
@@ -72,7 +71,13 @@ function mavenPlan(app: JavaApp): { cwd: string; line: string } {
       return undefined;
     }
   };
-  const { root, selector } = reactorRoot(app.module, candidates, modulesOf);
+  const reactor = reactorRoot(module, candidates, modulesOf);
+  return { ...reactor, modules: (modulesOf(reactor.root)?.length ?? 0) > 0 };
+}
+
+/** Where and how Maven runs: the topmost aggregator including the module, through its wrapper. */
+function mavenPlan(app: JavaApp): { cwd: string; line: string } {
+  const { root, selector } = mavenReactor(app.module, app.folder?.uri.fsPath);
   const wrapper = findWrapper(root, app.folder?.uri.fsPath);
   const pom = path.relative(wrapper.cwd, path.join(root, 'pom.xml')).split(path.sep).join('/');
   const shell = process.platform === 'win32' ? 'cmd' : 'posix';

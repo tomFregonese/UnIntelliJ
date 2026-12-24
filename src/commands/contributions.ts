@@ -18,6 +18,7 @@ export const VIEW_CONTAINERS = {
     // IntelliJ's Git tool window (log), at the bottom: the log needs the width.
     { id: 'unintellij-git', title: 'Git', icon: 'media/git.svg' },
     { id: 'unintellij-services', title: 'Services', icon: 'media/database.svg' },
+    { id: 'unintellij-tests', title: 'Tests', icon: 'media/tests.svg' },
   ],
 };
 
@@ -26,6 +27,7 @@ export const VIEWS = {
   'unintellij-database': [{ type: 'webview', id: 'unintellij.database', name: 'Database' }],
   'unintellij-maven': [{ id: 'unintellij.maven', name: 'Maven', when: 'unintellij.mavenProjects' }],
   'unintellij-services': [{ type: 'webview', id: 'unintellij.dbResults', name: 'Database' }],
+  'unintellij-tests': [{ type: 'webview', id: 'unintellij.tests', name: 'Results' }],
   'unintellij-git': [{ type: 'webview', id: 'unintellij.gitLog', name: 'Log' }],
   // In VS Code's Source Control container, whose native views UnIntelliJ hides (see scmViews.ts).
   // Expanded by default: contributed views are otherwise added collapsed at the bottom.
@@ -42,6 +44,7 @@ const CHANGELISTS_ON = ' && config.unintellij.vcs.changelists.enabled';
 const logMenu = (entries: [string, string][], sections = 'commit') => entries.map(([command, group]) => ({ command, group, when: `webviewId == 'unintellij.gitLog' && webviewSection =~ /^${sections}$/` }));
 
 const PROJECT_ITEM = "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/";
+const PROJECT_TESTS = "webviewId == 'unintellij.project' && mayHaveTests";
 
 export const MENUS = {
   'webview/context': [
@@ -55,6 +58,8 @@ export const MENUS = {
     { command: 'unintellij.project.rename', when: PROJECT_ITEM, group: '3_modify@1' },
     { command: 'unintellij.project.delete', when: PROJECT_ITEM, group: '3_modify@2' },
     { command: 'unintellij.project.addToGit', when: `${PROJECT_ITEM} && notInGit`, group: '3_modify@3' },
+    { command: 'unintellij.project.runTests', when: PROJECT_TESTS, group: '3_run@1' },
+    { command: 'unintellij.project.debugTests', when: PROJECT_TESTS, group: '3_run@2' },
     { command: 'unintellij.project.revealInOs', when: PROJECT_ITEM, group: '4_os@1' },
     { command: 'unintellij.project.openInTerminal', when: PROJECT_ITEM, group: '4_os@2' },
     { command: 'unintellij.database.openTable', when: "webviewId == 'unintellij.database' && webviewSection == 'table'", group: '1_open@1' },

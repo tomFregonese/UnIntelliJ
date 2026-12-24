@@ -706,6 +706,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.project.runTests",
+        "title": "%command.unintellij.project.runTests%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.project.debugTests",
+        "title": "%command.unintellij.project.debugTests%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.run",
         "title": "%command.unintellij.run%",
         "category": "%command.category%",
@@ -721,6 +731,11 @@
         "title": "%command.unintellij.debug%",
         "category": "%command.category%",
         "icon": "$(debug-alt)"
+      },
+      {
+        "command": "unintellij.rerunFailedTests",
+        "title": "%command.unintellij.rerunFailedTests%",
+        "category": "%command.category%"
       },
       {
         "command": "unintellij.runContext",
@@ -1106,6 +1121,14 @@
           "when": "false"
         },
         {
+          "command": "unintellij.project.runTests",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.project.debugTests",
+          "when": "false"
+        },
+        {
           "command": "unintellij.runConfiguration",
           "when": "false"
         },
@@ -1244,6 +1267,16 @@
           "command": "unintellij.project.addToGit",
           "when": "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/ && notInGit",
           "group": "3_modify@3"
+        },
+        {
+          "command": "unintellij.project.runTests",
+          "when": "webviewId == 'unintellij.project' && mayHaveTests",
+          "group": "3_run@1"
+        },
+        {
+          "command": "unintellij.project.debugTests",
+          "when": "webviewId == 'unintellij.project' && mayHaveTests",
+          "group": "3_run@2"
         },
         {
           "command": "unintellij.project.revealInOs",
@@ -2201,9 +2234,19 @@
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.RunClass"
       },
       {
+        "key": "ctrl+shift+f10",
+        "command": "unintellij.project.runTests",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.RunClass && (unintellij.project.focused && !inputFocus)"
+      },
+      {
         "key": "ctrl+shift+f9",
         "command": "unintellij.debugContext",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.DebugClass"
+      },
+      {
+        "key": "ctrl+shift+f9",
+        "command": "unintellij.project.debugTests",
+        "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.DebugClass && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "alt+shift+f10",
@@ -2887,9 +2930,19 @@
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.RunClass"
       },
       {
+        "key": "ctrl+shift+r",
+        "command": "unintellij.project.runTests",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.RunClass && (unintellij.project.focused && !inputFocus)"
+      },
+      {
         "key": "ctrl+shift+d",
         "command": "unintellij.debugContext",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.DebugClass"
+      },
+      {
+        "key": "ctrl+shift+d",
+        "command": "unintellij.project.debugTests",
+        "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.DebugClass && (unintellij.project.focused && !inputFocus)"
       },
       {
         "key": "ctrl+alt+r",
@@ -3073,6 +3126,11 @@
           "id": "unintellij-services",
           "title": "%viewContainer.panel.unintellij-services%",
           "icon": "media/database.svg"
+        },
+        {
+          "id": "unintellij-tests",
+          "title": "%viewContainer.panel.unintellij-tests%",
+          "icon": "media/tests.svg"
         }
       ]
     },
@@ -3103,6 +3161,13 @@
           "type": "webview",
           "id": "unintellij.dbResults",
           "name": "%view.unintellij.dbResults%"
+        }
+      ],
+      "unintellij-tests": [
+        {
+          "type": "webview",
+          "id": "unintellij.tests",
+          "name": "%view.unintellij.tests%"
         }
       ],
       "unintellij-git": [

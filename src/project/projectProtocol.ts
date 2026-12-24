@@ -59,6 +59,8 @@ export type FromProjectView =
 /** What VS Code gives the menu commands of a row (`data-vscode-context`). */
 export interface ProjectContext {
   webviewSection: 'file' | 'folder' | 'other';
+  /** Run Tests is offered: a folder, a package or a test file. */
+  mayHaveTests: boolean;
   /** The rows the command applies to: the selection when the clicked row is part of it. */
   ids: string[];
   /** The clicked row is not in Git: unversioned or ignored. */
