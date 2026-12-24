@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1
+
+- Project view: Expand All can be stopped. Its button becomes Stop while it runs; Collapse All or closing a folder stops it too. The folders show as they are read, and it is faster.
+- Project view: rows were sometimes missing until a scroll when the view came back after the side bar had been closed.
+
 ## 0.11.0
 
 - Change bars: a click on a bar opens IntelliJ's popup instead of VS Code's inline diff. It shows the lines of the last commit over the current ones, in IntelliJ's colors: replaced words in blue, new words in green, removed words in gray. Buttons: Previous, Next, Rollback, Show Diff and Copy. Ctrl+Alt+Shift+Down / Up open it on the next or previous change.
