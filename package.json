@@ -323,6 +323,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.moveStatementUp",
+        "title": "%command.unintellij.moveStatementUp%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.moveStatementDown",
+        "title": "%command.unintellij.moveStatementDown%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.toggleCase",
         "title": "%command.unintellij.toggleCase%",
         "category": "%command.category%"
@@ -1862,12 +1872,12 @@
       },
       {
         "key": "ctrl+shift+up",
-        "command": "editor.action.moveLinesUpAction",
+        "command": "unintellij.moveStatementUp",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.MoveStatementUp && (editorTextFocus && !editorReadonly)"
       },
       {
         "key": "ctrl+shift+down",
-        "command": "editor.action.moveLinesDownAction",
+        "command": "unintellij.moveStatementDown",
         "when": "(config.unintellij.keymap.layout == 'windows' || config.unintellij.keymap.layout == 'auto' && !isMac) && !unintellij.keymap.disabled.MoveStatementDown && (editorTextFocus && !editorReadonly)"
       },
       {
@@ -2548,12 +2558,12 @@
       },
       {
         "key": "cmd+shift+up",
-        "command": "editor.action.moveLinesUpAction",
+        "command": "unintellij.moveStatementUp",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.MoveStatementUp && (editorTextFocus && !editorReadonly)"
       },
       {
         "key": "cmd+shift+down",
-        "command": "editor.action.moveLinesDownAction",
+        "command": "unintellij.moveStatementDown",
         "when": "(config.unintellij.keymap.layout == 'macos' || config.unintellij.keymap.layout == 'auto' && isMac) && !unintellij.keymap.disabled.MoveStatementDown && (editorTextFocus && !editorReadonly)"
       },
       {
