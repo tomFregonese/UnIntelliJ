@@ -707,6 +707,7 @@ export const FR: Record<string, string> = {
   "Surround With…": "Entourer avec…",
   "Switcher": "Sélecteur de fenêtres",
   "Symbols": "Symboles",
+  "Selected Code": "Code sélectionné",
   "Sync with OS": "Synchroniser avec le système",
   "System Settings": "Paramètres système",
   "Tag name": "Nom du tag",

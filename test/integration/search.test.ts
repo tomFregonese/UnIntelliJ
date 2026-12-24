@@ -99,4 +99,51 @@ suite('Search Everywhere', () => {
     // Files already listed under Recent Files are not repeated, as in IntelliJ.
     assert.ok(separators.includes('Recent Files') && separators.includes('Classes') && separators.includes('Actions'), separators.join(', '));
   });
+
+  test('All: a search replaced by the next one does not send it to the non-project items', async () => {
+    const popup = api.searchEverywhere;
+    const textItems = popup['textItems'].bind(popup);
+    const wide: boolean[] = [];
+    let second: Promise<void> | undefined;
+    popup['textItems'] = (...args) => {
+      wide.push(popup['includeNonProject']);
+      const items = textItems(...args);
+      // As when a language server answers late: a new search, which cancels this one. It has then no result, and
+      // that does not mean that the project has none.
+      second ??= popup['update']();
+      return items;
+    };
+    popup.show('all', 'findUser(id: string)');
+    try {
+      await popup['update']();
+      await second;
+      assert.deepStrictEqual([...new Set(wide)], [false]);
+      assert.ok(labels([...popup['quickPick']!.items]).includes('findUser(id: string): User | undefined {'));
+    } finally {
+      delete (popup as unknown as { textItems?: unknown }).textItems;
+      popup['quickPick']?.hide();
+    }
+  });
+
+  test('All: code selected in a diff has its own place in the file first', async () => {
+    const popup = api.searchEverywhere;
+    const file = vscode.Uri.joinPath(workspace(), 'src/app/user/user.service.ts');
+    const old = await vscode.workspace.openTextDocument({ content: 'old\n', language: 'typescript' });
+    await vscode.commands.executeCommand('vscode.diff', old.uri, file);
+    const editor = await eventually(async () => vscode.window.activeTextEditor, (e) => e?.document.uri.toString() === file.toString());
+    editor!.selection = new vscode.Selection(8, 2, 8, 10);
+    await eventually(async () => vscode.window.activeTextEditor!.selection.isEmpty, (empty) => !empty);
+    popup.show('all');
+    try {
+      await popup['update']();
+      const [section, first] = popup['quickPick']!.items;
+      assert.deepStrictEqual([section.label, first.label], ['Selected Code', 'findUser(id: string): User | undefined {']);
+      popup['quickPick']!.hide();
+      await first.open!(false);
+      assert.strictEqual(vscode.window.activeTextEditor!.selection.start.line, 8);
+      assert.ok(vscode.window.tabGroups.activeTabGroup.activeTab!.input instanceof vscode.TabInputText);
+    } finally {
+      popup['quickPick']?.hide();
+    }
+  });
 });
