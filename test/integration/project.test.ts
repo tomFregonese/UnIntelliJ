@@ -90,12 +90,16 @@ suite('Project view', function () {
   });
 
   test('Collapse All closes every folder and Expand All opens them, but not dependencies or build output', async () => {
-    // Both act on the selected folders. The view may or may not have selected the file opened above (it depends on
-    // when its page loads), so the project root is selected: the scope is then the whole tree.
-    await api.project['onMessage']({ type: 'select', ids: [rootId] });
-    await vscode.commands.executeCommand('unintellij.project.collapseAll');
-    assert.deepStrictEqual((await snapshot()).open.filter((id) => id.startsWith(rootId)), []);
-    await vscode.commands.executeCommand('unintellij.project.expandAll');
+    // Both act on the selected folders. The project root is selected: the scope is then the whole tree. The view
+    // may still send its own selection, the file opened above, when its page is slow: then once more.
+    const onRoot = (command: string, done: (open: string[]) => boolean) =>
+      eventually(command, async () => {
+        await api.project['onMessage']({ type: 'select', ids: [rootId] });
+        await vscode.commands.executeCommand(`unintellij.project.${command}`);
+        return done((await snapshot()).open);
+      });
+    await onRoot('collapseAll', (open) => !open.some((id) => id.startsWith(rootId)));
+    await onRoot('expandAll', (open) => open.includes(uriOf('docs')));
     const { open, children } = await snapshot();
     assert.ok(open.includes(uriOf('docs')) && open.includes(uriOf('src/test/java/com/acme')));
     assert.ok(!open.includes(uriOf('node_modules')) && !open.includes(uriOf('target')), 'dependencies and build output stay closed');
