@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0
+
+- Search Everywhere (double Shift), Go to Class, Go to File, Go to Symbol and Find Action open in a window that looks like IntelliJ's popup, with the same results as before. Test files are on a green background, the letters found are highlighted and the tabs can be clicked. Shift+Enter opens beside.
+- When VS Code cannot open this window (before 1.113, or `workbench.editor.useModal` set to `off`, or any failure), the previous popup takes its place by itself.
+
 ## 0.12.3
 
 - Project and Commit: test files are on a green background, like in IntelliJ. In Project, test folders are too. The color is `unintellij.testFileBackground`.
