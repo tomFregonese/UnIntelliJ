@@ -7,6 +7,7 @@ import { VcsService } from '../vcs/vcsService';
 import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, oneAtATime, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
 import { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode, ProjectSnapshot, ToProjectView } from './projectProtocol';
 import { fileIcons, folderIcons, IconPair } from '../search/fileIconTheme';
+import { isTestPath } from '../navigation/usagesLogic';
 import { t } from '../i18n/i18n';
 import { rememberSideView } from '../appearance/sideView';
 
@@ -407,7 +408,9 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     } else {
       icon = fileIcons(name);
     }
-    return { id: entry.id, name, kind: entry.directory ? 'folder' : 'file', dir: entry.directory, description, icon, root: entry.workspaceRoot };
+    // Within the project only: a project that is itself in a `test` folder is not all test code.
+    const test = !entry.workspaceRoot && isTestPath(`/${vscode.workspace.asRelativePath(entry.uri, false)}${entry.directory ? '/' : ''}`);
+    return { id: entry.id, name, kind: entry.directory ? 'folder' : 'file', dir: entry.directory, description, icon, root: entry.workspaceRoot, test };
   }
 
   // --- Git colors -----------------------------------------------------------------------------------

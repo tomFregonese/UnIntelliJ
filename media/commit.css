@@ -72,6 +72,11 @@ body {
   user-select: none;
 }
 
+/* Test code is on a green background, like IntelliJ's file colors. */
+.row.test {
+  background: var(--vscode-unintellij-testFileBackground);
+}
+
 .row:hover {
   background: var(--vscode-list-hoverBackground);
 }

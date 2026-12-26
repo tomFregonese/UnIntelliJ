@@ -89,6 +89,18 @@ suite('Project view', function () {
     assert.strictEqual(byName(uriOf('src/main/java/com/acme'), 'App.java').icon?.dark, 'files/java.svg');
   });
 
+  test('test files and their folders are marked, the project itself and its other files are not', async () => {
+    await vscode.window.showTextDocument(vscode.Uri.file(file('src/test/java/com/acme/AppTest.java')));
+    await vscode.commands.executeCommand('unintellij.project.selectOpenedFile');
+    const { roots, children } = await snapshot();
+    const marked = (nodes: ProjectNode[]) => names(nodes.filter((n) => n.test));
+    assert.deepStrictEqual(marked(roots), []);
+    assert.deepStrictEqual(marked(children[rootId]), []);
+    assert.deepStrictEqual(marked(children[uriOf('src')]), ['test']);
+    assert.deepStrictEqual(marked(children[uriOf('src/test/java/com/acme')]), ['AppTest.java']);
+    await vscode.window.showTextDocument(vscode.Uri.file(file('src/main/java/com/acme/App.java')));
+  });
+
   test('Collapse All, or closing a folder, stops an Expand All under way', async () => {
     // Called directly: they read the selection at once, before the view can send its own.
     const onRoot = (action: 'collapseAll' | 'expandAll'): Promise<void> => {

@@ -339,6 +339,7 @@
     "welcomePage.tileHoverBackground": "#00000012",
     "settings.headerForeground": "#000000",
     "settings.modifiedItemIndicator": "#3871E1",
+    "unintellij.testFileBackground": "#EDFAEF",
     "unintellij.tabSelectedBorder": "#A7C5FF",
     "unintellij.tabInactiveSelectedBorder": "#D1D3D9",
     "unintellij.incomingCommits": "#3871E1",

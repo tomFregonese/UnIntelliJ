@@ -175,7 +175,7 @@ function renderFile(file: FileItem, section: RowContext['webviewSection']): HTML
   return h(
     'div',
     {
-      className: `row file${selection.has(file.path) ? ' selected' : ''}`,
+      className: `row file${file.test ? ' test' : ''}${selection.has(file.path) ? ' selected' : ''}`,
       title: `${STATUS_TITLES[file.status]}: ${file.dir ? `${file.dir}/` : ''}${file.name}`,
       'data-path': file.path,
       'data-vscode-context': contextFor(section, file.path),

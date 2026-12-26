@@ -185,6 +185,7 @@
   "config.unintellij.vcs.changelists.enabled.description": "Enable changelists in the Commit tool window.",
   "config.unintellij.vcs.commit.analyzeCode.description": "Before a commit, warn about the errors, warnings and unused code (imports…) that the language servers report in the files being committed. It reads what they already found: nothing is analyzed again.",
   "config.unintellij.vcs.backgroundFetchMinutes.description": "Fetch in the background every N minutes so that the branch widget shows incoming commits (blue ↙). `0` turns it off. Skipped while `#git.autofetch#` is on.",
+  "color.unintellij.testFileBackground": "Background of test files in the Project and Commit tool windows.",
   "color.unintellij.tabSelectedBorder": "Frame of the selected editor tab (Islands+).",
   "color.unintellij.tabInactiveSelectedBorder": "Frame of the selected editor tab in an unfocused group (Islands+).",
   "color.unintellij.incomingCommits": "Incoming commits count of the branch widget.",

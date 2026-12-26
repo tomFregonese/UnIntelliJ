@@ -46,6 +46,13 @@ describe('Commit tool window webview', () => {
     expect(row('a.ts').querySelector('.name')!.className).toContain('status-M');
   });
 
+  it('puts test files on their own background', async () => {
+    await deliver({ type: 'state', state: { ...state, unversioned: [{ ...file('a.spec.ts', 'U'), test: true }] } });
+    expect(row('a.spec.ts').className).toBe('row file test');
+    expect(row('a.ts').className).toBe('row file');
+    await deliver({ type: 'state', state });
+  });
+
   it('sorts files by name like IntelliJ (case-insensitive, natural), whatever their folder', () => {
     const names = [...document.querySelectorAll('.row.file .name')].map((n) => n.textContent).slice(0, 4);
     expect(names).toEqual(['a.ts', 'b.ts', 'z2.ts', 'Z10.ts']);

@@ -6,6 +6,7 @@ import { language, t } from '../i18n/i18n';
 import { getSetting } from '../config/settings';
 import { shortcutFor } from '../search/actions';
 import { fileIconPath } from '../search/fileIcons';
+import { isTestPath } from '../navigation/usagesLogic';
 import { FileChange } from './changesLogic';
 import { analyze, hasFindings, Problem } from './commitAnalysis';
 import { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from './commitProtocol';
@@ -97,13 +98,11 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       const { dark, light } = fileIconPath(this.context.extensionUri, name);
       return { dark: webview.asWebviewUri(dark).toString(), light: webview.asWebviewUri(light).toString() };
     };
-    const item = (c: FileChange): FileItem => ({
-      path: c.path,
-      name: path.basename(c.path),
-      dir: path.relative(root, path.dirname(c.path)).split(path.sep).join('/'),
-      status: c.status,
-      icon: icon(path.basename(c.path)),
-    });
+    const item = (c: FileChange): FileItem => {
+      const name = path.basename(c.path);
+      const dir = path.relative(root, path.dirname(c.path)).split(path.sep).join('/');
+      return { path: c.path, name, dir, status: c.status, icon: icon(name), test: isTestPath(`/${dir}/${name}`) };
+    };
     const { lists, unversioned } = this.vcs.groupedChanges();
     // Conflicted files leave the changelists: they cannot be committed before they are resolved.
     const conflicted = (c: FileChange): boolean => c.status === 'C';
