@@ -52,6 +52,13 @@ describe('Project webview', () => {
     expect(row('pom.xml').querySelector('img')!.getAttribute('src')).toBe('vscode-resource://icons/files/java.svg');
   });
 
+  it('puts test files on their own background', async () => {
+    await deliver(snapshot([id('')], { [id('')]: [file('/A.java'), { ...file('/ATest.java'), test: true }] }));
+    expect(row('ATest.java').classList.contains('test')).toBe(true);
+    expect(row('A.java').classList.contains('test')).toBe(false);
+    await deliver(snapshot([id('')], CHILDREN));
+  });
+
   it('selects a folder with a click, opens it with a double click or its arrow, and asks for its children', async () => {
     row('doc').click();
     expect(sent.at(-1)).toEqual({ type: 'select', ids: [id('/doc')] });

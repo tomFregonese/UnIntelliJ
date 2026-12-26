@@ -488,6 +488,7 @@ export function buildSemanticTokenColors(p: ThemePalette): ColorThemeJson['seman
 
 /** Colors contributed by UnIntelliJ (`contributes.colors`), used by its widgets and Islands+. */
 export const EXTENSION_COLORS: { id: string; description: string; value: (p: ThemePalette) => string }[] = [
+  { id: 'unintellij.testFileBackground', description: 'Background of test files in the Project and Commit tool windows.', value: (p) => p.ui.testFileBackground },
   { id: 'unintellij.tabSelectedBorder', description: 'Frame of the selected editor tab (Islands+).', value: (p) => p.ui.tabSelectedBorder },
   { id: 'unintellij.tabInactiveSelectedBorder', description: 'Frame of the selected editor tab in an unfocused group (Islands+).', value: (p) => p.ui.tabInactiveSelectedBorder },
   { id: 'unintellij.incomingCommits', description: 'Incoming commits count of the branch widget.', value: (p) => p.ui.accent },

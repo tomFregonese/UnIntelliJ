@@ -40,6 +40,11 @@ body {
   cursor: pointer;
 }
 
+/* Test code is on a green background, like IntelliJ's file colors. */
+.row.test {
+  background: var(--vscode-unintellij-testFileBackground);
+}
+
 /* Not while the keyboard moves the selection (the pointer stays on its row): see the `keyboard` class. */
 html:not(.keyboard) .row:hover:not(.selected) {
   background: var(--vscode-list-hoverBackground);

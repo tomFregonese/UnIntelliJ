@@ -3256,6 +3256,16 @@
     ],
     "colors": [
       {
+        "id": "unintellij.testFileBackground",
+        "description": "%color.unintellij.testFileBackground%",
+        "defaults": {
+          "dark": "#1C261C",
+          "light": "#EDFAEF",
+          "highContrast": "#1C261C",
+          "highContrastLight": "#EDFAEF"
+        }
+      },
+      {
         "id": "unintellij.tabSelectedBorder",
         "description": "%color.unintellij.tabSelectedBorder%",
         "defaults": {

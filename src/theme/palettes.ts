@@ -34,6 +34,8 @@ export interface UiPalette {
   /** Selected editor tab (IntelliJ `tab-selected-*`): background and frame, focused and not. */
   tabSelected: string;
   tabSelectedBorder: string;
+  /** `FileColor.Green`: the rows of test files. */
+  testFileBackground: string;
   tabInactiveSelected: string;
   tabInactiveSelectedBorder: string;
   /** Selected tool window button in the stripes (IntelliJ `ToolWindow.Button.selected*`). */
@@ -193,6 +195,7 @@ export const ISLANDS_DARK: ThemePalette = {
     listHover: '#FFFFFF10',
     tabSelected: '#233558',
     tabSelectedBorder: '#2E4D89',
+    testFileBackground: '#1C261C',
     tabInactiveSelected: '#26282C',
     tabInactiveSelectedBorder: '#40434A',
     stripeSelected: '#3871E1',
@@ -320,6 +323,7 @@ export const ISLANDS_LIGHT: ThemePalette = {
     listHover: '#00000008',
     tabSelected: '#E3EBFE',
     tabSelectedBorder: '#A7C5FF',
+    testFileBackground: '#EDFAEF',
     tabInactiveSelected: '#E9EAEE',
     tabInactiveSelectedBorder: '#D1D3D9',
     stripeSelected: '#3871E1',

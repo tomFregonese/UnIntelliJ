@@ -141,6 +141,9 @@ function rowElement(row: Row, index: number): HTMLElement {
   if (isIgnored(node.id, ignored)) {
     classes.push('ignored');
   }
+  if (node.test) {
+    classes.push('test');
+  }
   if (node.kind === 'message') {
     classes.push('message');
   }

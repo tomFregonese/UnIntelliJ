@@ -9,6 +9,8 @@ export interface FileItem {
   status: FileStatus;
   /** Webview URIs of the New UI file icon, for dark and light themes. */
   icon?: { dark: string; light: string };
+  /** Test code: on a green background. */
+  test?: boolean;
 }
 
 /** A commit the Amend list offers, newest first; the first one is HEAD. */

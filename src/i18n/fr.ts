@@ -282,6 +282,7 @@ export const FR: Record<string, string> = {
   "Force pushing {0}": "Push forcé de {0}",
   "Forget Password": "Oublier le mot de passe",
   "Forward": "Suivant",
+  "Background of test files in the Project and Commit tool windows.": "Fond des fichiers de test dans les fenêtres Projet et Commit.",
   "Frame of the selected editor tab (Islands+).": "Cadre de l'onglet sélectionné (Islands+).",
   "Frame of the selected editor tab in an unfocused group (Islands+).": "Cadre de l'onglet sélectionné dans un groupe inactif (Islands+).",
   "Français": "Français",

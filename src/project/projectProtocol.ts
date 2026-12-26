@@ -17,6 +17,8 @@ export interface ProjectNode {
   icon?: IconPair;
   /** A workspace folder (shown with its path, cannot be deleted). */
   root?: boolean;
+  /** Test code: on a green background. */
+  test?: boolean;
 }
 
 export interface ProjectSnapshot {
