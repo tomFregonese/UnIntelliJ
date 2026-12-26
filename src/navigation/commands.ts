@@ -6,6 +6,7 @@ import { FileIndex } from '../search/fileIndex';
 import { NavigationHistory } from '../search/history';
 import { RecentPopups, showFileStructure } from '../search/popups';
 import { SearchEverywhere, TabId } from '../search/searchEverywhere';
+import { SearchWindows } from '../search/searchWindow';
 import { JavaServer } from '../settings/javaServer';
 import { AngularNavigation } from './angular';
 import { PopupBridge } from './popupBridge';
@@ -27,7 +28,8 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
   const fileIndex = new FileIndex();
   const history = new NavigationHistory(context.workspaceState);
   const chosen = new ChosenResults(context.workspaceState);
-  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint(), chosen, projectIndex);
+  const windows = new SearchWindows(context, log);
+  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint(), chosen, projectIndex, windows);
   const recent = new RecentPopups(context.extensionUri, history);
   const open = (tab: TabId) => () => searchEverywhere.show(tab);
   return {
@@ -39,6 +41,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       history,
       chosen,
       searchEverywhere,
+      windows,
       vscode.commands.registerCommand('unintellij.searchEverywhere', open('all')),
       vscode.commands.registerCommand('unintellij.gotoClass', open('classes')),
       vscode.commands.registerCommand('unintellij.gotoFile', open('files')),

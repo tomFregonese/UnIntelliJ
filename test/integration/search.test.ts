@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import * as vscode from 'vscode';
 import type { UnIntelliJApi } from '../../src/extension';
+import type { SearchWindow, SearchWindows } from '../../src/search/searchWindow';
 
 const EXTENSION_ID = 'TomFregonese.UnIntelliJ';
 const labels = (items: vscode.QuickPickItem[]) => items.filter((i) => i.kind !== vscode.QuickPickItemKind.Separator).map((i) => i.label);
@@ -149,4 +150,57 @@ suite('Search Everywhere', () => {
       popup['quickPick']?.hide();
     }
   });
+
+  test('opens in a window of its own, which closes on the file chosen and leaves nothing behind', async function () {
+    const popup = api.searchEverywhere;
+    const windows = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => tab.input instanceof vscode.TabInputCustom && tab.input.viewType === 'unintellij.searchEverywhere').length;
+    if (!popup['windows']!.create({ switchTab: () => undefined, cycleTab: () => undefined, setNonProject: () => undefined, find: () => undefined }, () => undefined)) {
+      this.skip(); // before VS Code 1.113: Quick Pick
+    }
+    await vscode.window.showTextDocument(vscode.Uri.joinPath(workspace(), 'src/app/app.component.html'));
+    popup.show('files', 'usrsvc');
+    const page = popup['quickPick'] as SearchWindow;
+    await eventually(async () => page['ready'] && labels([...page.items]).includes('user.service.ts'), Boolean);
+    assert.strictEqual(windows(), 1);
+    page['onMessage']({ type: 'accept', version: page['version'], index: page.items.findIndex((i) => i.label === 'user.service.ts'), toSide: false });
+    const opened = await eventually(async () => vscode.window.activeTextEditor?.document.uri.path ?? '', (path) => path.endsWith('/user.service.ts'));
+    assert.ok(opened.endsWith('/user.service.ts'), opened);
+    assert.strictEqual(windows(), 0);
+    assert.strictEqual(popup.visible, false);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await vscode.commands.executeCommand('workbench.action.reopenClosedEditor');
+    assert.strictEqual(windows(), 0, 'Reopen Closed Tab must not bring the search back');
+  });
+
+  const failures: [string, (windows: SearchWindows) => Promise<unknown>][] = [
+    ['VS Code refuses to open the window', () => Promise.reject(new Error('no such command'))],
+    ['nothing opens', () => Promise.resolve()],
+    ['VS Code opens something else', async (windows) => vscode.window.showTextDocument(windows.uri)],
+    ['the page stays empty', async (windows) => vscode.commands.executeCommand('vscode.openWith', windows.uri, 'unintellij.searchEverywhere')],
+  ];
+  for (const [title, open] of failures) {
+    test(`goes on in a Quick Pick when ${title}`, async () => {
+      const popup = api.searchEverywhere;
+      const windows = popup['windows']!;
+      let opened = 0;
+      windows.open = async () => (opened++, void (await open(windows)));
+      try {
+        popup.show('files', 'usrsvc');
+        const tried = 'attach' in popup['quickPick']!; // not before VS Code 1.113
+        const quickPick = () => (popup['quickPick'] && !('attach' in popup['quickPick']) ? popup['quickPick'] : undefined);
+        const found = await eventually(async () => labels([...(quickPick()?.items ?? [])]), (items) => items.length > 0);
+        assert.strictEqual(found[0], 'user.service.ts');
+        assert.strictEqual(quickPick()!.value, 'usrsvc');
+        assert.strictEqual(opened, tried ? 1 : 0);
+        assert.strictEqual(popup['windowFailed'], tried, 'Quick Pick from then on');
+        const left = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter(({ input }) => (input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom) && input.uri.scheme === windows.uri.scheme);
+        assert.strictEqual(left.length, 0, 'what opened instead is closed');
+      } finally {
+        delete (windows as unknown as { open?: unknown }).open;
+        popup['windowFailed'] = false;
+        popup['quickPick']?.hide();
+        await eventually(async () => popup.visible, (visible) => !visible);
+      }
+    }).timeout(30000);
+  }
 });
