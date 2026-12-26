@@ -1,0 +1,254 @@
+/*
+ * Search Everywhere, after IntelliJ's popup. VS Code draws a title bar above, and rounds the corners of the page: on the
+ * editor background, the only color that does not show in them.
+ */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  user-select: none;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 2px 8px;
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+
+.tab {
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.tab:hover:not(.selected) {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.tab.selected {
+  background: var(--vscode-tab-activeBackground);
+  border-color: var(--vscode-unintellij-tabSelectedBorder);
+}
+
+.non-project {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.tool {
+  display: inline-flex;
+  background: transparent;
+  color: var(--vscode-icon-foreground);
+  border: none;
+  padding: 3px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+button.tool:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+}
+
+.field .icon {
+  color: var(--vscode-icon-foreground);
+}
+
+.query {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.query::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+.progress {
+  flex: none;
+  height: 1px;
+  background: var(--vscode-editorWidget-border);
+}
+
+/* Not for the short searches: it would only blink. */
+.progress.busy {
+  background: linear-gradient(90deg, var(--vscode-editorWidget-border) 30%, var(--vscode-progressBar-background) 50%, var(--vscode-editorWidget-border) 70%) 0 0 / 200% 100%;
+  animation: progress 1.2s linear 0.3s infinite;
+}
+
+@keyframes progress {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 3px;
+  font-size: 0.92em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.section::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--vscode-editorWidget-border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Test code is on a green background, like IntelliJ's file colors. */
+.row.test {
+  background: var(--vscode-unintellij-testFileBackground);
+}
+
+.row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.row.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.file-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  color: var(--vscode-icon-foreground);
+}
+
+.name {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.description {
+  /* The path is cut before the name. */
+  flex: 1 1000 auto;
+  margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--vscode-descriptionForeground);
+}
+
+.row.own .name {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* Text of files: the code, then its place on the right. */
+.row.code .name {
+  flex: 1 1 60%;
+  max-width: none;
+  font-family: var(--vscode-editor-font-family);
+  white-space: pre;
+}
+
+.row.code .description {
+  flex: 0 1 auto;
+  max-width: 40%;
+  direction: rtl;
+}
+
+mark {
+  background: var(--vscode-unintellij-searchMatchBackground);
+  color: var(--vscode-unintellij-searchMatchForeground);
+  border-radius: 2px;
+}
+
+.side {
+  visibility: hidden;
+}
+
+.row:hover .side,
+.row.selected .side {
+  visibility: visible;
+}
+
+.empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+}
+
+.footer {
+  flex: none;
+  display: flex;
+  gap: 16px;
+  min-height: 16px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--vscode-editorWidget-border);
+  font-size: 0.92em;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+
+.footer .path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.vscode-light .file-icon.dark,
+body.vscode-high-contrast-light .file-icon.dark,
+body:not(.vscode-light):not(.vscode-high-contrast-light) .file-icon.light {
+  display: none;
+}

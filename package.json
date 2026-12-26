@@ -3266,6 +3266,26 @@
         }
       },
       {
+        "id": "unintellij.searchMatchBackground",
+        "description": "%color.unintellij.searchMatchBackground%",
+        "defaults": {
+          "dark": "#BA9752",
+          "light": "#FEE6B1",
+          "highContrast": "#BA9752",
+          "highContrastLight": "#FEE6B1"
+        }
+      },
+      {
+        "id": "unintellij.searchMatchForeground",
+        "description": "%color.unintellij.searchMatchForeground%",
+        "defaults": {
+          "dark": "#191A1C",
+          "light": "#000000",
+          "highContrast": "#191A1C",
+          "highContrastLight": "#000000"
+        }
+      },
+      {
         "id": "unintellij.tabSelectedBorder",
         "description": "%color.unintellij.tabSelectedBorder%",
         "defaults": {
@@ -3410,6 +3430,16 @@
           }
         ],
         "priority": "default"
+      },
+      {
+        "viewType": "unintellij.searchEverywhere",
+        "displayName": "%customEditor.unintellij.searchEverywhere%",
+        "selector": [
+          {
+            "filenamePattern": "unintellij-search:**"
+          }
+        ],
+        "priority": "option"
       }
     ]
   },

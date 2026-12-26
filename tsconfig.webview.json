@@ -26,6 +26,7 @@
     "src/testing/testsProtocol.ts",
     "src/testing/testsLogic.ts",
     "test/unit/testsWebview.test.ts",
+    "test/unit/searchWebview.test.ts",
     "src/vcs/commitProtocol.ts",
     "src/vcs/conflictsProtocol.ts",
     "src/project/projectProtocol.ts",

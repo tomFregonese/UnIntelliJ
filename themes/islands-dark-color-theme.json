@@ -340,6 +340,8 @@
     "settings.headerForeground": "#D1D3D9",
     "settings.modifiedItemIndicator": "#3871E1",
     "unintellij.testFileBackground": "#1C261C",
+    "unintellij.searchMatchBackground": "#BA9752",
+    "unintellij.searchMatchForeground": "#191A1C",
     "unintellij.tabSelectedBorder": "#2E4D89",
     "unintellij.tabInactiveSelectedBorder": "#40434A",
     "unintellij.incomingCommits": "#3871E1",

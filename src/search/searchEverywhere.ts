@@ -12,7 +12,9 @@ import { NavigationHistory } from './history';
 import { matchFile, matchName, parseQuery, ParsedQuery, rank } from './matcher';
 import { searchText } from './ripgrep';
 import { symbolIconPath } from './symbolIcons';
+import { SearchPopup, SearchWindow, SearchWindows } from './searchWindow';
 import { isCode } from './textPattern';
+import { isTestPath } from '../navigation/usagesLogic';
 import { t } from '../i18n/i18n';
 
 export const TABS = ['all', 'classes', 'files', 'symbols', 'actions', 'text'] as const;
@@ -42,6 +44,8 @@ export interface SearchItem extends vscode.QuickPickItem {
   run?(): void;
   /** Identity of a result, to remember it when chosen and to find it again among new results. */
   remember?: Omit<ChosenEntry, 'queries'>;
+  /** Test code: on a green background. */
+  test?: boolean;
 }
 
 interface CachedSymbols {
@@ -67,7 +71,11 @@ export function renderTabs(active: TabId, includeNonProject: boolean): string {
 
 /** IntelliJ's Search Everywhere popup (double Shift). */
 export class SearchEverywhere implements vscode.Disposable {
-  private quickPick: vscode.QuickPick<SearchItem> | undefined;
+  private quickPick: SearchPopup | undefined;
+  /** The window could not be opened once: Quick Pick from then on. */
+  private windowFailed = false;
+  /** File of the editor behind the popup: not among the recent ones. */
+  private current: string | undefined;
   private tab: TabId = 'all';
   private includeNonProject = false;
   /** Non-project items switched on because the project had no result for the current text (IntelliJ). */
@@ -100,6 +108,7 @@ export class SearchEverywhere implements vscode.Disposable {
     private readonly javaHint: () => Promise<{ label: string; detail: string; run: () => Thenable<unknown> } | undefined> = async () => undefined,
     private readonly chosen?: ChosenResults,
     private readonly projectIndex?: ProjectIndex,
+    private readonly windows?: SearchWindows,
   ) {
     const changed = () => this.symbolEpoch++;
     this.disposables.push(
@@ -143,12 +152,9 @@ export class SearchEverywhere implements vscode.Disposable {
     this.actions = undefined;
     this.origin = initialValue === undefined && tab === 'all' ? this.selectedInDiff() : undefined;
 
-    const quickPick = vscode.window.createQuickPick<SearchItem>();
+    this.current = vscode.window.activeTextEditor?.document.uri.toString();
+    const quickPick = this.createPopup();
     this.quickPick = quickPick;
-    quickPick.matchOnDescription = false;
-    quickPick.matchOnDetail = false;
-    // Results are already ranked; keep our order (exists at runtime, not yet in the typings).
-    (quickPick as unknown as { sortByLabel: boolean }).sortByLabel = false;
     quickPick.placeholder = t('Type to search · Tab switches tabs · Shift Shift includes non-project items');
     if (initialValue !== undefined) {
       quickPick.value = initialValue;
@@ -171,14 +177,12 @@ export class SearchEverywhere implements vscode.Disposable {
         item.run();
       } else if (item?.open) {
         remember(item);
-        quickPick.hide();
-        void item.open(false);
+        void this.close().then(() => item.open!(false));
       }
     });
     quickPick.onDidTriggerItemButton(({ item }) => {
       remember(item);
-      quickPick.hide();
-      void item.open?.(true);
+      void this.close().then(() => item.open?.(true));
     });
     quickPick.onDidTriggerButton((button) => this.onButton(button));
     quickPick.onDidHide(() => {
@@ -194,6 +198,30 @@ export class SearchEverywhere implements vscode.Disposable {
     this.refreshChrome();
     quickPick.show();
     this.scheduleUpdate(0);
+  }
+
+  /** The window that looks like IntelliJ's popup, or VS Code's Quick Pick where there is none. */
+  private createPopup(): SearchPopup {
+    const window = this.windowFailed
+      ? undefined
+      : this.windows?.create({ switchTab: (tab) => this.switchTab(tab as TabId), cycleTab: (delta) => this.cycleTab(delta), setNonProject: (include) => this.setNonProject(include), find: () => this.findInFiles() }, (value) => {
+          this.windowFailed = true;
+          void this.close().then(() => this.show(this.tab, value));
+        });
+    if (window) {
+      return window;
+    }
+    const quickPick = vscode.window.createQuickPick<SearchItem>();
+    quickPick.matchOnDescription = false;
+    quickPick.matchOnDetail = false;
+    // Results are already ranked; keep our order (exists at runtime, not yet in the typings).
+    (quickPick as unknown as { sortByLabel: boolean }).sortByLabel = false;
+    return quickPick;
+  }
+
+  /** Closes the popup; what comes next can count on the editor behind. */
+  private async close(): Promise<void> {
+    await this.quickPick?.hide();
   }
 
   /** In a diff, IntelliJ's Jump to Source: the file itself, on the selected line (the closest same line, from the old side). */
@@ -239,18 +267,31 @@ export class SearchEverywhere implements vscode.Disposable {
     if (!this.quickPick) {
       return;
     }
+    if (this.quickPick instanceof SearchWindow) {
+      this.quickPick.chrome = {
+        tabs: TABS.map((id) => ({ id, label: t(TAB_LABELS[id]) })),
+        tab: this.tab,
+        includeNonProject: this.includeNonProject,
+        find: this.tab === 'text',
+        placeholder: t('Type to search'),
+      };
+      return;
+    }
     this.quickPick.title = renderTabs(this.tab, this.includeNonProject);
     this.quickPick.buttons = this.tab === 'text' ? [this.nonProjectButton(), this.findInFilesButton] : [this.nonProjectButton()];
   }
 
   private onButton(button: vscode.QuickInputButton): void {
     if (button === this.findInFilesButton) {
-      const query = this.quickPick?.value ?? '';
-      this.quickPick?.hide();
-      void vscode.commands.executeCommand('workbench.action.findInFiles', { query, triggerSearch: true });
+      this.findInFiles();
       return;
     }
     this.setNonProject(!this.includeNonProject);
+  }
+
+  private findInFiles(): void {
+    const query = this.quickPick?.value ?? '';
+    void this.close().then(() => vscode.commands.executeCommand('workbench.action.findInFiles', { query, triggerSearch: true }));
   }
 
   private setNonProject(include: boolean): void {
@@ -332,7 +373,7 @@ export class SearchEverywhere implements vscode.Disposable {
       if (generation !== this.generation || !this.quickPick) {
         return;
       }
-      const hintItems: SearchItem[] = hint ? [{ label: hint.label, detail: hint.detail, run: () => (quickPick.hide(), void hint.run()) }] : [];
+      const hintItems: SearchItem[] = hint ? [{ label: hint.label, detail: hint.detail, run: () => void this.close().then(() => hint.run()) }] : [];
       this.showItems(quickPick, [...hintItems, ...origin, ...withChosen(chosen, items), ...this.indexingRow(raw), ...this.footer(raw)].map((i) => ({ ...i, alwaysShow: true })));
     } catch (error) {
       this.log.error(`Search Everywhere failed: ${String(error)}`);
@@ -348,7 +389,7 @@ export class SearchEverywhere implements vscode.Disposable {
    * Replaces the rows; the active row stays the same result when it is still there (results updated
    * behind, "More"), else the first.
    */
-  private showItems(quickPick: vscode.QuickPick<SearchItem>, items: SearchItem[]): void {
+  private showItems(quickPick: SearchPopup, items: SearchItem[]): void {
     const active = quickPick.activeItems[0];
     const activeIndex = active ? quickPick.items.indexOf(active) : -1;
     const wasFirst = activeIndex <= 0;
@@ -523,6 +564,7 @@ export class SearchEverywhere implements vscode.Disposable {
       label: file.name,
       description: file.relativeDir,
       iconPath: fileIconPath(this.extensionUri, file.name),
+      test: isTestFile(file.uri),
       buttons: [OPEN_TO_SIDE],
       open: (toSide) =>
         openLocation(file.uri, toSide, query.line !== undefined ? new vscode.Position(Math.max(0, query.line - 1), Math.max(0, (query.column ?? 1) - 1)) : undefined),
@@ -548,7 +590,7 @@ export class SearchEverywhere implements vscode.Disposable {
   }
 
   private async recentItems(query: ParsedQuery, limit: number): Promise<SearchItem[]> {
-    const current = vscode.window.activeTextEditor?.document.uri.toString();
+    const current = this.quickPick ? this.current : vscode.window.activeTextEditor?.document.uri.toString();
     const recent = this.history
       .files()
       .filter((f) => f.uri !== current)
@@ -608,6 +650,7 @@ export class SearchEverywhere implements vscode.Disposable {
       label: s.name,
       description: s.description,
       iconPath: symbolIconPath(this.extensionUri, s.kind),
+      test: isTestFile(s.uri),
       buttons: [OPEN_TO_SIDE],
       open: (toSide) => openLocation(s.uri, toSide, s.position),
     };
@@ -730,6 +773,7 @@ export class SearchEverywhere implements vscode.Disposable {
       label: text,
       description,
       iconPath: fileIconPath(this.extensionUri, name),
+      test: isTestFile(uri),
       buttons: [OPEN_TO_SIDE],
       open: (toSide) => openLocation(uri, toSide, new vscode.Position(line, character), length),
     };
@@ -808,6 +852,11 @@ function sameSymbols(a: readonly vscode.SymbolInformation[], b: readonly vscode.
 /** Whether a local file is still there (other schemes are trusted). */
 function exists(uri: vscode.Uri): boolean {
   return uri.scheme !== 'file' || existsSync(uri.fsPath);
+}
+
+/** Within the project only: a project that is itself in a `test` folder is not all test code. */
+function isTestFile(uri: vscode.Uri): boolean {
+  return isTestPath(`/${vscode.workspace.asRelativePath(uri, false)}`);
 }
 
 /** A file outside the index (chosen before), with its name and directory as the index has them. */

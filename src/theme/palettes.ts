@@ -36,6 +36,9 @@ export interface UiPalette {
   tabSelectedBorder: string;
   /** `FileColor.Green`: the rows of test files. */
   testFileBackground: string;
+  /** `SearchMatch`: the letters found, in Search Everywhere. */
+  searchMatchBackground: string;
+  searchMatchForeground: string;
   tabInactiveSelected: string;
   tabInactiveSelectedBorder: string;
   /** Selected tool window button in the stripes (IntelliJ `ToolWindow.Button.selected*`). */
@@ -196,6 +199,8 @@ export const ISLANDS_DARK: ThemePalette = {
     tabSelected: '#233558',
     tabSelectedBorder: '#2E4D89',
     testFileBackground: '#1C261C',
+    searchMatchForeground: '#191A1C',
+    searchMatchBackground: '#BA9752',
     tabInactiveSelected: '#26282C',
     tabInactiveSelectedBorder: '#40434A',
     stripeSelected: '#3871E1',
@@ -324,6 +329,8 @@ export const ISLANDS_LIGHT: ThemePalette = {
     tabSelected: '#E3EBFE',
     tabSelectedBorder: '#A7C5FF',
     testFileBackground: '#EDFAEF',
+    searchMatchForeground: '#000000',
+    searchMatchBackground: '#FEE6B1',
     tabInactiveSelected: '#E9EAEE',
     tabInactiveSelectedBorder: '#D1D3D9',
     stripeSelected: '#3871E1',
