@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.3
+
+- Project and Commit: test files are on a green background, like in IntelliJ. In Project, test folders are too. The color is `unintellij.testFileBackground`.
+
 ## 0.12.2
 
 - Project view: Run All Tests and Debug All Tests, in the menu of a project, a module, a folder, a package or a test file. In a Maven project with several modules, the modules they depend on are built first, without installing anything.
