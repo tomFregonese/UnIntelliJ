@@ -250,6 +250,13 @@ export class SearchEverywhere implements vscode.Disposable {
     this.scheduleUpdate(0);
   }
 
+  /** A letter typed while the window opens. */
+  type(letter: string): void {
+    if (this.quickPick instanceof SearchWindow) {
+      this.quickPick.type(letter);
+    }
+  }
+
   cycleTab(delta: 1 | -1): void {
     const index = TABS.indexOf(this.tab);
     this.switchTab(TABS[(index + delta + TABS.length) % TABS.length]);

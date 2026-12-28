@@ -14,6 +14,7 @@ const icons = document.body.dataset.icons ?? '';
 let rows: SearchRow[] = [];
 let version = 0;
 let active = -1;
+let opened = false;
 /** Text of the rows shown: another one starts again from the top. */
 let shownFor: string | undefined;
 
@@ -115,15 +116,26 @@ function renderRows(): void {
   select(active, false);
 }
 
+/** `before`: the last search, or, if `typed`, the letters typed before this page had the focus. */
+function open(before: string, typed: boolean): void {
+  const since = input.value;
+  opened = true;
+  if (typed || since === '') {
+    input.value = before + since;
+  }
+  if (!typed && since === '') {
+    input.select();
+  }
+  if (since !== '') {
+    post({ type: 'value', value: input.value });
+  }
+}
+
 window.addEventListener('message', ({ data }: MessageEvent<ToSearchPage>) => {
   switch (data.type) {
     case 'open':
       renderChrome(data.chrome);
-      // Letters typed while the page was loading win over the last search.
-      if (input.value === '') {
-        input.value = data.value;
-        input.select();
-      }
+      open(data.value, data.typed);
       break;
     case 'chrome':
       renderChrome(data.chrome);
@@ -141,7 +153,7 @@ window.addEventListener('message', ({ data }: MessageEvent<ToSearchPage>) => {
   }
 });
 
-input.addEventListener('input', () => post({ type: 'value', value: input.value }));
+input.addEventListener('input', () => opened && post({ type: 'value', value: input.value }));
 
 document.addEventListener('keydown', (event) => {
   const page = Math.max(1, Math.floor(list.clientHeight / 24) - 1);

@@ -32,16 +32,24 @@ describe('Search Everywhere page', () => {
 
   beforeEach(() => {
     input().value = '';
-    deliver({ type: 'open', value: 'user', chrome });
+    deliver({ type: 'open', value: 'user', typed: false, chrome });
     deliver({ type: 'rows', version: 7, rows: ROWS, active: 1 });
     sent.length = 0;
   });
 
-  it('opens on the last text, selected, but keeps the letters typed meanwhile', () => {
+  it('opens on the last text, selected, which a letter typed before replaces', () => {
     expect([input().value, input().selectionStart, input().selectionEnd]).toEqual(['user', 0, 4]);
     input().value = 'ord';
-    deliver({ type: 'open', value: 'user', chrome });
+    deliver({ type: 'open', value: 'user', typed: false, chrome });
     expect(input().value).toBe('ord');
+    expect(sent).toEqual([{ type: 'value', value: 'ord' }]);
+  });
+
+  it('goes on after the letters typed while it was loading', () => {
+    input().value = 'er';
+    deliver({ type: 'open', value: 'ord', typed: true, chrome });
+    expect([input().value, input().selectionStart]).toEqual(['order', 5]);
+    expect(sent).toEqual([{ type: 'value', value: 'order' }]);
   });
 
   it('puts test files on their own background and marks the letters found', () => {
