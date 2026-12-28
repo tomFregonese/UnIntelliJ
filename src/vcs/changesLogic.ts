@@ -125,10 +125,12 @@ export interface CommitPlan {
   /** Staged files that are not part of this commit: unstage them first. */
   unstage: string[];
   /**
-   * Checked files git already knows (modified, deleted, added, in conflict): staged with
+   * Checked files git already knows (modified, added, in conflict): staged with
    * `git add -u`, which, unlike `git add -A`, also accepts them when a .gitignore ignores their folder.
    */
   stageTracked: string[];
+  /** Checked deleted files: `git add` refuses one whose deletion is already in the index (after Undo Commit, or `git rm`). */
+  stageDeleted: string[];
   /** Checked unversioned files: staged with a plain `git add`. */
   stageUntracked: string[];
 }
@@ -138,7 +140,8 @@ export function planCommit(changes: readonly FileChange[], checked: ReadonlySet<
   const stage = changes.filter((c) => checked.has(c.path));
   return {
     unstage: changes.filter((c) => c.staged && !checked.has(c.path)).map((c) => c.path),
-    stageTracked: stage.filter((c) => c.status !== 'U').map((c) => c.path),
+    stageTracked: stage.filter((c) => c.status !== 'U' && c.status !== 'D').map((c) => c.path),
+    stageDeleted: stage.filter((c) => c.status === 'D').map((c) => c.path),
     stageUntracked: stage.filter((c) => c.status === 'U').map((c) => c.path),
   };
 }
