@@ -336,7 +336,7 @@ suite('Version control', function () {
 
   suite('push', () => {
     const service = () => api.vcs.service;
-    const remote = `${root}-remote.git`;
+    const remote = file('.git/remote.git'); // deleted with the repository
     const commitFile = (name: string, content: string, message: string) => {
       writeFileSync(file(name), content);
       git('add', name);
@@ -363,7 +363,6 @@ suite('Version control', function () {
       git('checkout', '-f', 'main');
       git('branch', '-D', 'mine', 'other');
       git('remote', 'remove', 'origin');
-      rmSync(remote, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       await service().repository!.status();
     });
 
