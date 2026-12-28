@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.3
+
+- Commit: a deleted file can be committed again after Undo Commit, or after `git rm`. It failed with "pathspec did not match any files" and nothing was committed.
+- Commit: a renamed file left unchecked after Undo Commit is left out whole. The commit deleted its former name without saying so. Rollback of a renamed file gives the former one back.
+
 ## 0.13.2
 
 - Maven: `test` no longer answers "No tests in…" when the modules are beside the parent project, or when the tests are inherited. Maven runs the command as asked, and the Tests tab shows what it ran. Profiles, options and `clean test` work too.
