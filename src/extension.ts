@@ -34,6 +34,7 @@ import { registerLaunchFileActions } from './run/launchFile';
 import { TestsView } from './testing/testsView';
 import { GutterRunner } from './testing/gutterRunner';
 import { registerVcsCommands } from './vcs/commands';
+import { ModalWindows } from './window/modalWindows';
 import { isRegistered } from './vcs/uninstallLogic';
 import type { CommitViewState } from './vcs/commitProtocol';
 import type { CommitView } from './vcs/commitView';
@@ -108,8 +109,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   if (popupBridge) {
     context.subscriptions.push(popupBridge);
   }
-  const navigation = registerNavigationCommands(context, log, javaServer, popupBridge);
-  const vcs = registerVcsCommands(context, log);
+  const windows = new ModalWindows(context, log);
+  const navigation = registerNavigationCommands(context, log, javaServer, windows, popupBridge);
+  const vcs = registerVcsCommands(context, log, windows);
   let givenBack = false;
   uninstallCleanup = async () => {
     // The extensions folder lists what is installed: an uninstalled UnIntelliJ is no longer in it (an update is).
@@ -142,6 +144,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   const maven = new MavenView(context.workspaceState);
   context.subscriptions.push(
     javaServer,
+    windows,
     ...navigation.disposables,
     ...registerEditorCommands(),
     ...registerTodoHighlight(),

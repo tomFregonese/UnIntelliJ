@@ -3,7 +3,10 @@ import { showGitError } from './gitErrors';
 import { getSetting } from '../config/settings';
 import { shortcutFor } from '../search/actions';
 import { BranchInfo, COMMIT_FORMAT, listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, REF_FORMAT, trackingLabel, validateBranchName } from './branchesLogic';
+import { pushTarget } from './pushProtocol';
+import { PushWindow, pushState } from './pushWindow';
 import { VcsService } from './vcsService';
+import { ModalWindows } from '../window/modalWindows';
 import { t } from '../i18n/i18n';
 
 const RECENT_KEY = 'vcs.recentBranches';
@@ -26,6 +29,7 @@ export class Branches implements vscode.Disposable {
     private readonly vcs: VcsService,
     private readonly state: vscode.Memento,
     private readonly log: vscode.LogOutputChannel,
+    private readonly windows: ModalWindows,
   ) {
     this.disposables.push(vcs.onDidChange(() => this.onChange()));
     this.onChange();
@@ -271,9 +275,8 @@ export class Branches implements vscode.Disposable {
       void vscode.window.showWarningMessage(t('Cannot push a detached HEAD.'));
       return;
     }
-    const info = (await this.branches()).find((b) => !b.remote && b.name === branch);
-    let remote = info?.upstream?.split('/')[0];
-    const remoteBranch = info?.upstream?.slice((remote?.length ?? 0) + 1) ?? branch;
+    const branches = await this.branches();
+    let remote = branches.find((b) => !b.remote && b.name === branch)?.upstream?.split('/')[0];
     if (!remote) {
       const remotes = repository.state.remotes.map((r) => r.name);
       if (remotes.length === 0) {
@@ -285,29 +288,25 @@ export class Branches implements vscode.Disposable {
         return;
       }
     }
-    const range = info?.upstream ? `${info.upstream}..${branch}` : branch;
-    const args = ['log', `--format=${COMMIT_FORMAT}`, '-n', '100', range];
-    if (!info?.upstream) {
-      args.push('--not', '--remotes');
+    const state = await pushState(this.vcs, pushTarget(branch, remote, branches));
+    const push = (force: boolean) =>
+      force
+        ? this.operation(t('Force pushing {0}', branch), () => repository.push(remote, branch, state.setUpstream, FORCE_WITH_LEASE))
+        : this.operation(t('Pushing {0}', branch), () => repository.push(remote, branch, state.setUpstream));
+    const confirmForce = async () => (await vscode.window.showWarningMessage(t('Force push \'{0}\' to \'{1}\'? Remote commits not in your branch will be lost.', branch, remote), { modal: true }, t('Force Push'))) === t('Force Push');
+    if (await new PushWindow(this.vcs, this.windows, state, push, confirmForce, (error) => void showGitError(error, this.log)).open()) {
+      return;
     }
-    const commits = parseCommits(await this.vcs.git(args, false));
-    const target = `${remote}/${remoteBranch}`;
-    const setUpstream = !info?.upstream;
+    const target = `${remote}/${branch}`;
+    const { outgoing } = state;
     const items: Action[] = [
-      { label: t('$(repo-push) Push'), description: `${branch} → ${target}${setUpstream ? ' (new)' : ''}`, run: () => this.operation(`Pushing ${branch}`, () => repository.push(remote, branch, setUpstream)) },
-      { label: t('$(warning) Force Push'), description: t('with lease'), run: () => this.forcePush(branch, remote!, setUpstream) },
-      separator(commits.length === 0 ? t('Nothing to push') : commits.length === 1 ? t('1 commit to push') : t('{0} commits to push', commits.length)),
-      ...commits.map((c) => ({ label: `$(git-commit) ${c.subject}`, description: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` })),
+      { label: t('$(repo-push) Push'), description: `${branch} → ${target}${state.isNew ? ' (new)' : ''}`, run: () => push(false) },
+      { label: t('$(warning) Force Push'), description: t('with lease'), run: async () => (await confirmForce()) && push(true) },
+      separator(outgoing.length === 0 ? t('Nothing to push') : outgoing.length === 1 ? t('1 commit to push') : t('{0} commits to push', outgoing.length)),
+      ...outgoing.map((c) => ({ label: `$(git-commit) ${c.subject}`, description: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` })),
     ];
     const picked = await vscode.window.showQuickPick(items, { title: t('Push Commits to {0}', target), placeHolder: t('Select Push to confirm') });
     await picked?.run?.();
-  }
-
-  private async forcePush(branch: string, remote: string, setUpstream: boolean): Promise<void> {
-    const confirm = await vscode.window.showWarningMessage(t('Force push \'{0}\' to \'{1}\'? Remote commits not in your branch will be lost.', branch, remote), { modal: true }, t('Force Push'));
-    if (confirm === t('Force Push')) {
-      await this.operation(t('Force pushing {0}', branch), () => this.vcs.repository!.push(remote, branch, setUpstream, FORCE_WITH_LEASE));
-    }
   }
 
   // --- Fetch, update project and VCS operations popup ---------------------------------------------

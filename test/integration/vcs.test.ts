@@ -4,6 +4,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { UnIntelliJApi } from '../../src/extension';
+import { PushWindow, pushState } from '../../src/vcs/pushWindow';
+import type { ModalWindows } from '../../src/window/modalWindows';
 
 const EXTENSION_ID = 'TomFregonese.UnIntelliJ';
 
@@ -329,6 +331,68 @@ suite('Version control', function () {
       git('reset', '--soft', 'HEAD~2');
       git('reset', '-q');
       rmSync(file('four.txt'));
+    });
+  });
+
+  suite('push', () => {
+    const service = () => api.vcs.service;
+    const remote = file('.git/remote.git'); // deleted with the repository
+    const commitFile = (name: string, content: string, message: string) => {
+      writeFileSync(file(name), content);
+      git('add', name);
+      git('commit', '-m', message);
+    };
+    const target = { branch: 'mine', remote: 'origin', isNew: false, setUpstream: false };
+    const subjects = (commits: { subject: string; known: boolean }[]) => commits.map((c) => `${c.subject}${c.known ? ' *' : ''}`);
+
+    suiteSetup(async () => {
+      git('init', '--bare', remote);
+      git('remote', 'add', 'origin', remote);
+      git('checkout', '-f', '-b', 'mine', 'main');
+      commitFile('mine.txt', '1\n', 'Mine');
+      git('checkout', '-b', 'other', 'main');
+      commitFile('other.txt', '1\n', 'Other');
+      git('push', '-u', 'origin', 'main', 'mine', 'other');
+      // What the user does: their branch put on another one, already pushed.
+      git('checkout', 'mine');
+      git('rebase', 'other');
+      await service().repository!.status();
+    });
+
+    suiteTeardown(async () => {
+      git('checkout', '-f', 'main');
+      git('branch', '-D', 'mine', 'other');
+      git('remote', 'remove', 'origin');
+      await service().repository!.status();
+    });
+
+    test('after a rebase: the commits of the other branch are told apart, and nothing is lost by a force push', async () => {
+      const state = await pushState(service(), target);
+      assert.deepStrictEqual([subjects(state.outgoing), subjects(state.incoming)], [['Mine', 'Other *'], ['Mine *']]);
+      const fresh = await pushState(service(), { ...target, isNew: true });
+      assert.deepStrictEqual([subjects(fresh.outgoing), subjects(fresh.incoming)], [['Mine'], []]);
+    });
+
+    test('a force push stops when the branch has changed since the window was shown', async () => {
+      const pushed: boolean[] = [];
+      const window = new PushWindow(service(), { forget: () => undefined } as unknown as ModalWindows, await pushState(service(), target), async (force) => pushed.push(force), async () => true, (error) => assert.fail(String(error)));
+      assert.deepStrictEqual((await window['details'](undefined)).files.map((f) => `${f.status} ${f.path}`), ['A mine.txt', 'A other.txt']);
+      commitFile('late.txt', '1\n', 'Late');
+      await window['force']();
+      assert.deepStrictEqual(pushed, []);
+      await window['force']();
+      assert.deepStrictEqual(pushed, [true]);
+    });
+
+    test('Push… opens the window', async function () {
+      if (Number(vscode.version.split('.')[1]) < 113) {
+        this.skip(); // Quick Pick
+      }
+      const tabs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => tab.input instanceof vscode.TabInputCustom && tab.input.uri.path.includes('/push-'));
+      await vscode.commands.executeCommand('unintellij.push');
+      assert.deepStrictEqual(tabs().map((tab) => tab.label), ['Push Commits to origin/mine']);
+      await vscode.window.tabGroups.close(tabs());
+      await eventually('the window is closed', () => tabs().length === 0);
     });
   });
 

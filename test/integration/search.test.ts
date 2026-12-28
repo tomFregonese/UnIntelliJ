@@ -172,6 +172,24 @@ suite('Search Everywhere', () => {
     assert.strictEqual(windows(), 0, 'Reopen Closed Tab must not bring the search back');
   });
 
+  test('Show Usages opens in a window of its own', async function () {
+    const windows = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => tab.input instanceof vscode.TabInputCustom && tab.input.uri.path.includes('/usages-'));
+    if (Number(vscode.version.split('.')[1]) < 113) {
+      this.skip(); // Quick Pick
+    }
+    const uri = vscode.Uri.joinPath(workspace(), 'src/app/app.component.html');
+    const at = (line: number) => new vscode.Location(uri, new vscode.Range(line, 0, line, 1));
+    const provider = vscode.languages.registerReferenceProvider({ pattern: '**/app.component.html' }, { provideReferences: () => [at(0), at(1)] });
+    try {
+      await vscode.window.showTextDocument(uri);
+      await vscode.commands.executeCommand('unintellij.showUsages');
+      assert.strictEqual((await eventually(async () => windows(), (w) => w.length > 0)).length, 1);
+    } finally {
+      provider.dispose();
+      await vscode.window.tabGroups.close(windows());
+    }
+  });
+
   test('keeps the letters typed while its window opens', async function () {
     const popup = api.searchEverywhere;
     popup.show('files', 'order');

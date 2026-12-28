@@ -1,0 +1,170 @@
+/* Usages window, after IntelliJ's Show Usages popup. The background is the only color that does not show in the corners that VS Code rounds. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  user-select: none;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+
+[hidden] {
+  display: none !important;
+}
+
+.dim {
+  color: var(--vscode-descriptionForeground);
+}
+
+button.tool {
+  display: inline-flex;
+  background: transparent;
+  color: var(--vscode-icon-foreground);
+  border: none;
+  padding: 3px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+button.tool:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+}
+
+.field .icon {
+  color: var(--vscode-icon-foreground);
+}
+
+.query {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.query::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.list {
+  border-top: 1px solid var(--vscode-editorWidget-border);
+}
+
+/* Test code is on a green background, like IntelliJ's file colors. */
+.row.test {
+  background: var(--vscode-unintellij-testFileBackground);
+}
+
+.row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.row.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.file-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+}
+
+.code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+}
+
+.row.more .code {
+  color: var(--vscode-descriptionForeground);
+}
+
+.match {
+  border-radius: 2px;
+  background: var(--vscode-editor-findMatchHighlightBackground);
+}
+
+.location {
+  flex: none;
+  margin-left: 24px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.side {
+  margin-left: 6px;
+  visibility: hidden;
+}
+
+.row:hover .side,
+.row.selected .side {
+  visibility: visible;
+}
+
+.empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+}
+
+.footer {
+  flex: none;
+  display: flex;
+  gap: 16px;
+  min-height: 16px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--vscode-editorWidget-border);
+  font-size: 0.92em;
+  color: var(--vscode-descriptionForeground);
+  white-space: nowrap;
+}
+
+.footer .path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

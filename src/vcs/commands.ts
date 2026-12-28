@@ -9,6 +9,7 @@ import { NativeScmViews } from './scmViews';
 import { IgnoredFiles } from './ignoredFiles';
 import { UnusedImports } from './unusedImports';
 import { VcsService } from './vcsService';
+import { ModalWindows } from '../window/modalWindows';
 
 export interface Vcs {
   service: VcsService;
@@ -20,11 +21,11 @@ export interface Vcs {
 }
 
 /** Commit tool window, branches popup, Push dialog, Update Project, VCS Operations popup. */
-export function registerVcsCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel): Vcs {
+export function registerVcsCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, windows: ModalWindows): Vcs {
   const service = new VcsService(context.workspaceState);
   const nativeScmViews = new NativeScmViews(context.globalState, log);
   const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible());
-  const branches = new Branches(service, context.workspaceState, log);
+  const branches = new Branches(service, context.workspaceState, log, windows);
   const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message));
   return {
     service,

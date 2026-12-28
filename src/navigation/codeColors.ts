@@ -44,6 +44,9 @@ export class CodeColors implements vscode.Disposable {
   private readonly grammars = new Map<string, Promise<IGrammar | null>>();
   /** The window's classes, one of which names the theme it shows (sent by Islands+). */
   private windowClasses: Set<string> | undefined;
+  /** Id of the theme the window shows, as a page of ours sees it: the settings may name another. */
+  private shownTheme: string | undefined;
+  private usedTheme: string | undefined;
 
   private readonly disposables: vscode.Disposable[];
 
@@ -70,8 +73,19 @@ export class CodeColors implements vscode.Disposable {
     }
   }
 
+  /** The theme a page of ours sees; whether lines already colored had the colors of another. */
+  setShownTheme(id: string | undefined): boolean {
+    if (id === undefined || id === this.usedTheme) {
+      return false;
+    }
+    this.reset();
+    this.shownTheme = id;
+    return true;
+  }
+
   /** Forgets the theme and grammars (another theme or new extensions). */
   private reset(): void {
+    this.shownTheme = undefined;
     this.registry = undefined;
     this.theme = undefined;
     this.grammars.clear();
@@ -197,6 +211,7 @@ export class CodeColors implements vscode.Disposable {
     const workbench = vscode.workspace.getConfiguration('workbench');
     const kinds = { [vscode.ColorThemeKind.Light]: 'light', [vscode.ColorThemeKind.Dark]: 'dark', [vscode.ColorThemeKind.HighContrast]: 'highContrast', [vscode.ColorThemeKind.HighContrastLight]: 'highContrastLight' } as const;
     let id =
+      this.shownTheme ??
       activeThemeName(kinds[vscode.window.activeColorTheme.kind], {
         colorTheme: workbench.get('colorTheme'),
         autoDetectColorScheme: vscode.workspace.getConfiguration('window').get('autoDetectColorScheme'),
@@ -212,6 +227,7 @@ export class CodeColors implements vscode.Disposable {
     if (shown) {
       id = shown.id ?? shown.label ?? id;
     }
+    this.usedTheme = id;
     for (const { extension, themes } of contributed) {
       const found = shown ? themes.find((t) => t === shown) : themes.find((t) => (t.id ?? t.label) === id);
       if (found) {
