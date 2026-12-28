@@ -141,9 +141,9 @@ function renderBar(): void {
   const failed = count('failed');
   bar.replaceChildren(
     h('span', { className: 'name', title: run.name }, run.name),
-    tool('debug-rerun', t('Rerun'), () => post({ type: 'rerun' }), { disabled: run.running || none }),
+    tool('debug-rerun', t('Rerun'), () => post({ type: 'rerun' }), { disabled: run.running || run.id === 0 }),
     tool(h('span', { className: 'icon icon-debug-rerun failed-only' }), t('Rerun Failed Tests'), () => post({ type: 'rerunFailed' }), { disabled: run.running || failed === 0 }),
-    tool('refresh', t('Toggle Auto-Test: runs again each time a file is saved'), () => post({ type: 'autoTest', on: !run.autoTest }), { disabled: none, on: run.autoTest }),
+    tool('refresh', t('Toggle Auto-Test: runs again each time a file is saved'), () => post({ type: 'autoTest', on: !run.autoTest }), { disabled: run.id === 0, on: run.autoTest }),
     tool('debug-stop', t('Stop'), () => post({ type: 'stop' }), { disabled: !run.running }),
     separator(),
     tool('check', t('Show Passed'), () => setOptions({ passed: !options.passed }), { on: options.passed }),
@@ -170,12 +170,12 @@ function renderSummary(): void {
   const parts = [
     failed > 0 && (failed === 1 ? t('{0} test failed', failed) : t('{0} tests failed', failed)),
     passed > 0 && (failed > 0 ? t('{0} passed', passed) : passed === 1 ? t('{0} test passed', passed) : t('{0} tests passed', passed)),
-    run.notRun ? t('The tests did not run') : skipped > 0 && t('{0} ignored', skipped),
+    run.notRun ? (failed + passed > 0 ? t('The build failed') : t('The tests did not run')) : skipped > 0 && t('{0} ignored', skipped),
   ].filter((part) => part !== false);
   const time = run.tests.reduce((sum, test) => sum + (test.ms ?? 0), 0);
-  const totals = run.running ? t('{0} of {1} tests', done, total) : [total === 1 ? t('{0} test total', total) : t('{0} tests total', total), duration(time)].join(', ');
+  const totals = run.running && total > done ? t('{0} of {1} tests', done, total) : [total === 1 ? t('{0} test total', total) : t('{0} tests total', total), duration(time)].join(', ');
   summary.replaceChildren(
-    ...(total === 0
+    ...(run.id === 0
       ? []
       : [stateIcon(run.running ? 'running' : run.notRun || failed > 0 ? 'failed' : passed > 0 ? 'passed' : 'skipped'), h('span', { className: 'counts' }, [run.stopped && t('Stopped'), ...parts].filter(Boolean).join(', ')), h('span', { className: 'total' }, totals)]),
   );

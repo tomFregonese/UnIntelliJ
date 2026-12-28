@@ -315,7 +315,7 @@ export async function startConfiguration(configuration: Exclude<RunConfiguration
   if (configuration.kind === 'maven') {
     const pom = testedPom(configuration.args);
     if (pom !== undefined) {
-      await vscode.commands.executeCommand('unintellij.runMavenTests', vscode.Uri.file(path.dirname(path.join(configuration.cwd, pom))), debug);
+      await vscode.commands.executeCommand('unintellij.runMavenTests', configuration, path.resolve(configuration.cwd, pom));
       return undefined;
     }
     // Debugging a Maven goal needs the Java debugger: goals run the same way in both cases.

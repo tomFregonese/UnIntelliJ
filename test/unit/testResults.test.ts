@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jsResults, resultOf, surefireOutput, surefireResults } from '../../src/testing/results';
+import { jsResults, resultOf, surefireClasses, surefireOutput, surefireResults } from '../../src/testing/results';
 
 const surefire = `<?xml version="1.0" encoding="UTF-8"?>
 <testsuite name="demo.SumTest" tests="5">
@@ -45,6 +45,22 @@ describe('test results', () => {
     expect(resultOf(['later'], results)).toMatchObject({ outcome: 'skipped' });
     expect(resultOf(['throwing'], results)).toMatchObject({ outcome: 'failed', line: 29 });
     expect(resultOf(['unknown'], results)).toBeUndefined();
+  });
+
+  it('gives every test of a report by class, whatever wrote it', () => {
+    const classes = surefireClasses(surefire);
+    expect([...classes].map(([name, results]) => [name, results.map((r) => `${r.path[0]} ${r.outcome}`)])).toEqual([
+      ['demo.SumTest', ['adds passed', 'fails failed', 'isOne failed', 'later skipped']],
+      ['demo.SumTest$Inner', ['throwing failed']],
+    ]);
+    const cucumber = '<testsuite><testcase name="Adding 50% of a price" classname="Prices"/><testcase name="Adding 2 prices" classname="Prices"/><testcase name="" classname="demo.DbTest"><error type="x">no</error></testcase></testsuite>';
+    expect([...surefireClasses(cucumber)].map(([, results]) => results.map((r) => r.path[0]))).toEqual([['Adding 50% of a price', 'Adding 2 prices'], ['DbTest']]);
+  });
+
+  it('keeps the failure of a class, and whole display names', () => {
+    const xml = '<testsuite><testcase name="" classname="a.BTest"><error message="no database" type="x"/></testcase><testcase name="a.BTest" classname="a.BTest"><error type="x"/></testcase><testcase name="adds two numbers" classname="a.BTest"/></testsuite>';
+    expect(surefireResults(xml).map((r) => [r.path, r.outcome])).toEqual([[[], 'failed'], [[], 'failed'], [['adds two numbers'], 'passed']]);
+    expect(surefireResults(xml)[0].message).toBe('no database');
   });
 
   it("reads AssertJ's comparison", () => {

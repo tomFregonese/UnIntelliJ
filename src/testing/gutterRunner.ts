@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { parsePom } from '../maven/pomLogic';
 import { INTEGRATIONS } from '../integrations';
 import type { ProjectContext } from '../project/projectProtocol';
 import type { ProjectView } from '../project/projectView';
@@ -12,8 +13,8 @@ import { mavenExecution } from '../run/shell';
 import { DEBUG_PORT } from '../run/javaLaunchLogic';
 import { mavenReactor, startJavaApp } from '../run/javaRunner';
 import { freePort, untilListening } from './debugPort';
-import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenDebugArg, mavenRunArgs, packagePattern, packageScripts, relativeTarget, Runnable } from './discovery';
-import { jsResults, resultOf, surefireOutput, surefireResults, TestResult } from './results';
+import { detectJsRunner, itemAtLine, javaRunnables, jsTestCommand, jsTests, mavenDebugArg, mavenRunArgs, mavenTestArgs, packagePattern, packageScripts, relativeTarget, Runnable, TestClass } from './discovery';
+import { jsResults, resultOf, surefireClasses, surefireOutput, surefireResults, TestResult } from './results';
 import { RunOutput } from './runOutput';
 import type { TestState } from './testsProtocol';
 import { RunActions, ShownTest, TestsView } from './testsView';
@@ -22,7 +23,7 @@ import { t } from '../i18n/i18n';
 /** What a gutter item runs. */
 type Action =
   | { kind: 'script'; packageJson: vscode.Uri; script: string }
-  | { kind: 'javaTest'; file: vscode.Uri; className: string; nested: boolean; method?: string; line: number }
+  | { kind: 'javaTest'; file: vscode.Uri; className: string; nested: boolean; method?: string; display?: string; line: number }
   | { kind: 'javaMain'; file: vscode.Uri; className: string }
   | { kind: 'jsTest'; file: vscode.Uri; names?: string[] }
   | { kind: 'eclipse'; file: vscode.Uri };
@@ -61,6 +62,24 @@ function findUp(file: vscode.Uri, marker: string): string | undefined {
     }
   }
   return undefined;
+}
+
+/** The folder of a pom.xml, then those of its modules, which may be beside it (`../api`). */
+function mavenModules(dir: string, found: string[] = []): string[] {
+  const pom = path.join(dir, 'pom.xml');
+  if (!found.includes(dir) && existsSync(pom)) {
+    found.push(dir);
+    parsePom(readFileSync(pom, 'utf8')).modules.forEach((module) => mavenModules(path.resolve(dir, module.endsWith('.xml') ? path.dirname(module) : module), found));
+  }
+  return found;
+}
+
+/** A Maven command, from the Maven window or the Run widget. */
+interface MavenBuild {
+  name: string;
+  cwd: string;
+  args: string[];
+  folder: vscode.WorkspaceFolder | undefined;
 }
 
 /** Between two looks at the output and the reports of a run. */
@@ -119,7 +138,7 @@ export class GutterRunner implements vscode.Disposable {
       vscode.commands.registerCommand('unintellij.rerunFailedTests', () => vscode.commands.executeCommand('testing.reRunFailTests')),
       vscode.commands.registerCommand('unintellij.project.runTests', (ctx?: ProjectContext) => this.runTestsIn(project.testTargets(ctx), false)),
       vscode.commands.registerCommand('unintellij.project.debugTests', (ctx?: ProjectContext) => this.runTestsIn(project.testTargets(ctx), true)),
-      vscode.commands.registerCommand('unintellij.runMavenTests', (project: vscode.Uri, debug: boolean) => this.runTestsIn([project], debug, ['**/*.java'])),
+      vscode.commands.registerCommand('unintellij.runMavenTests', (build: MavenBuild, pom: string) => this.runMaven(build, pom)),
       vscode.commands.registerCommand('unintellij.runContext', () => this.runContext(false)),
       vscode.commands.registerCommand('unintellij.debugContext', () => this.runContext(true)),
     );
@@ -172,7 +191,8 @@ export class GutterRunner implements vscode.Disposable {
    * IntelliJ's Run / Debug 'Tests in …' of the Project view: every Java and TypeScript/JavaScript
    * test under these folders and files, with one command per project. Java always goes through Maven.
    */
-  async runTestsIn(targets: readonly vscode.Uri[], debug: boolean, patterns = ['**/*.java', '**/*.{spec,test}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}']): Promise<void> {
+  async runTestsIn(targets: readonly vscode.Uri[], debug: boolean): Promise<void> {
+    const patterns = ['**/*.java', '**/*.{spec,test}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}'];
     const found = await Promise.all(
       targets.map(async (target) => {
         if (!statSync(target.fsPath).isDirectory()) {
@@ -211,7 +231,7 @@ export class GutterRunner implements vscode.Disposable {
     }
     const source = new vscode.CancellationTokenSource();
     try {
-      await this.run(new vscode.TestRunRequest(items), source.token, debug, targets.map((target) => target.fsPath), () => this.runTestsIn(targets, debug, patterns));
+      await this.run(new vscode.TestRunRequest(items), source.token, debug, targets.map((target) => target.fsPath), () => this.runTestsIn(targets, debug));
     } finally {
       source.dispose();
     }
@@ -258,7 +278,7 @@ export class GutterRunner implements vscode.Disposable {
       if (java && java.tests.length > 0 && (!javaTestExtension || this.kept.has(id))) {
         const cls = this.item(`${id}#class`, java.className.split('.').pop()!, uri, java.classLine, { kind: 'javaTest', file: uri, className: java.className, nested: java.nested, line: java.classLine });
         for (const test of java.tests) {
-          cls.children.add(this.item(`${id}#test:${test.name}`, test.name, uri, test.line, { kind: 'javaTest', file: uri, className: java.className, nested: java.nested, method: test.name, line: test.line }));
+          cls.children.add(this.item(`${id}#test:${test.name}`, test.name, uri, test.line, { kind: 'javaTest', file: uri, className: java.className, nested: java.nested, method: test.name, display: test.display, line: test.line }));
         }
         if (javaTestExtension) {
           // Listed for a folder run, without a place in the file.
@@ -478,7 +498,7 @@ export class GutterRunner implements vscode.Disposable {
         if (!read.has(className)) {
           read.set(className, readSurefireReports(reportsOf(file), className, earlier));
         }
-        const result = method && resultOf([method], read.get(className) ?? []);
+        const result = method && methodResult(leaf.action as JavaTest, read.get(className) ?? []);
         if (result) {
           settled.add(leaf.item);
           rows.push(this.settle(run, leaf, result, ''));
@@ -488,6 +508,7 @@ export class GutterRunner implements vscode.Disposable {
         this.tests.update(shown, rows);
       }
     };
+    const started = Date.now();
     let code: number | undefined;
     const timer = setInterval(follow, FOLLOW_MS);
     try {
@@ -503,6 +524,13 @@ export class GutterRunner implements vscode.Disposable {
     if (output.text === '' && !token.isCancellationRequested) {
       throw new Error(t('Maven did not start (exit code {0}). The terminal "{1}" says why.', String(code), label));
     }
+    // Tests that no `@Test` of their file shows: inherited, or with a name of their own.
+    for (const { className } of classes.filter((c) => !c.methods)) {
+      const tested = leaves.map(({ action }) => action as JavaTest).filter((test) => test.className === className);
+      const { file } = tested[0];
+      const others = (readSurefireReports(reportsOf(file), className, earlier) ?? []).filter((result) => result.path.length > 0 && !tested.some((test) => methodResult(test, [result])));
+      this.tests.update(shown, others.map((result) => this.reported(run, moduleOf(file), className, result, new Set([file.toString()]))));
+    }
     const said = surefireOutput(output.text);
     const exitMessage = t('Maven exited with code {0}. The output of the run says why.', String(code));
     this.report(run, shown, leaves.filter((leaf) => !settled.has(leaf.item)), token.isCancellationRequested ? 'stopped' : code, exitMessage, settled.size > 0, (file) => {
@@ -510,8 +538,8 @@ export class GutterRunner implements vscode.Disposable {
       const results = readSurefireReports(reportsOf(file), className, earlier);
       const printed = results ? undefined : said.get(className);
       // With several modules, failed tests do not fail the command: when it fails, a module did not compile, and its tests are not merely left out.
-      const broken = modules && !results && !printed && code !== 0 && !token.isCancellationRequested;
-      return { tests: results ?? printed ?? [], onlyFailures: printed !== undefined, absent: !results && !printed && !broken, error: broken ? exitMessage : undefined };
+      const broken = modules && !results && !printed && code !== 0 && !token.isCancellationRequested && !wroteReports(reportsOf(file), started);
+      return { tests: results ?? printed ?? [], onlyFailures: printed !== undefined, absent: !printed && !broken, error: broken ? exitMessage : undefined };
     });
   }
 
@@ -603,6 +631,121 @@ export class GutterRunner implements vscode.Disposable {
     };
   }
 
+  /**
+   * `mvn test` as it was asked, options included. Maven knows the tests, not us: the results are those of the reports it
+   * writes, in every module, also for the tests that no `@Test` shows (inherited, JUnit 3, Cucumber).
+   */
+  private async runMaven(build: MavenBuild, pom: string, tests: readonly TestClass[] = []): Promise<void> {
+    const stop = new vscode.CancellationTokenSource();
+    /** Class and method of the tests shown, to run some of them again. */
+    const shownTests = new Map<string, TestClass>();
+    const sources = new Set<string>();
+    const actions: RunActions = {
+      name: tests.length > 0 ? t('Rerun Failed Tests') : build.name,
+      stop: () => stop.cancel(),
+      rerun: (ids) => void this.runMaven(build, pom, ids ? ids.flatMap((id) => shownTests.get(id) ?? []) : tests),
+    };
+    const modules = mavenModules(path.dirname(pom));
+    const reports = (): { dir: string; file: string; time: number }[] =>
+      modules.flatMap((dir) => {
+        const folder = path.join(dir, 'target', 'surefire-reports');
+        const names = existsSync(folder) ? readdirSync(folder).filter((name) => /^TEST-.*\.xml$/.test(name)) : [];
+        return names.map((name) => ({ dir, file: path.join(folder, name), time: statSync(path.join(folder, name)).mtimeMs }));
+      });
+    const read = new Map(reports().map(({ file, time }) => [file, time]));
+    const run = this.controller.createTestRun(new vscode.TestRunRequest(), build.name);
+    const listener = run.token.onCancellationRequested(() => stop.cancel());
+    this.tests.begin(actions);
+    const temporary = mkdtempSync(path.join(tmpdir(), 'unintellij-tests-'));
+    const logFile = path.join(temporary, 'maven.log');
+    const output = new RunOutput(logFile);
+    const show = (dir: string, classes: ReadonlyMap<string, TestResult[]>): void => {
+      const rows = [...classes].flatMap(([className, results]) => results.map((result) => {
+        const row = this.reported(run, dir, className, result, sources);
+        shownTests.set(row.row.id, { className, nested: false, methods: /^[\p{L}\p{N}_$]+$/u.test(result.path[0]) && result.path[0] !== className.split('.').pop() ? [result.path[0]] : undefined });
+        return row;
+      }));
+      this.tests.update(actions, rows);
+    };
+    const follow = (): void => {
+      this.tests.write(actions, output.read());
+      for (const { dir, file, time } of reports()) {
+        const xml = read.get(file) === time ? '' : readFileSync(file, 'utf8');
+        // One being written is read later.
+        if (xml.trimEnd().endsWith('</testsuite>')) {
+          read.set(file, time);
+          show(dir, surefireClasses(xml));
+        }
+      }
+    };
+    try {
+      const args = [...build.args, ...(tests.length > 0 ? mavenTestArgs(tests).slice(2) : []), '-l', logFile.split(path.sep).join('/')];
+      const timer = setInterval(() => {
+        try {
+          follow();
+        } catch (error) {
+          this.log.warn(`Test reports not read: ${String(error)}`); // `clean` may delete them meanwhile
+        }
+      }, FOLLOW_MS);
+      let code: number | undefined;
+      try {
+        code = await runTask(build.name, build.cwd, mavenExecution(build.cwd, args), build.folder, stop.token);
+      } finally {
+        clearInterval(timer);
+      }
+      follow();
+      this.tests.write(actions, output.read(true));
+      if (output.text === '' && !stop.token.isCancellationRequested) {
+        throw new Error(t('Maven did not start (exit code {0}). The terminal "{1}" says why.', String(code), build.name));
+      }
+      if (shownTests.size === 0) {
+        show(modules[0], surefireOutput(output.text));
+      }
+      if (code !== 0 && !stop.token.isCancellationRequested) {
+        this.tests.notRun(actions);
+      }
+    } catch (error) {
+      this.tests.write(actions, `${error instanceof Error ? error.message : String(error)}\n`);
+      this.tests.notRun(actions);
+    } finally {
+      rmSync(temporary, { recursive: true, force: true });
+      run.end();
+      this.tests.end(actions, stop.token.isCancellationRequested);
+      listener.dispose();
+      stop.dispose();
+    }
+  }
+
+  /** A test that Maven ran in the module `dir`, marked in its file when it is found there. `read`: the files looked at in this run. */
+  private reported(run: vscode.TestRun, dir: string, className: string, result: TestResult, read: Set<string>): ShownTest {
+    const [label] = result.path;
+    const source = path.join(dir, 'src', 'test', 'java', `${className.split('$')[0].split('.').join(path.sep)}.java`);
+    const uri = existsSync(source) ? vscode.Uri.file(source) : undefined;
+    const id = uri?.toString();
+    if (uri && id && !read.has(id)) {
+      read.add(id);
+      this.kept.add(id);
+      this.discoverText(uri, readFileSync(source, 'utf8'));
+    }
+    let item: vscode.TestItem | undefined;
+    this.controller.items.get(id ?? '')?.children.get(`${id}#class`)?.children.forEach((test) => {
+      const tested = this.actions.get(test);
+      item = tested?.kind === 'javaTest' && methodResult(tested, [result]) ? test : item;
+    });
+    const action = item && this.actions.get(item);
+    if (item && action) {
+      return this.settle(run, { item, action }, result, '');
+    }
+    const parent = id ? `${id}#class` : `${dir}#${className}`;
+    return {
+      row: { id: `${parent}:${label}`, label, parents: [{ id: dir, label: path.basename(dir) }, { id: parent, label: className.split('.').pop()!.split('$')[0] }], state: result.outcome, ms: result.ms },
+      uri: uri ?? vscode.Uri.file(path.join(dir, 'pom.xml')),
+      line: 0,
+      dir,
+      result: uri ? result : { ...result, line: undefined },
+    };
+  }
+
   /** Marks a test with its own result. */
   private settle(run: vscode.TestRun, { item, action }: Selected<Action>, result: TestResult, exitMessage: string): ShownTest {
     if (result.output) {
@@ -646,8 +789,8 @@ export class GutterRunner implements vscode.Disposable {
     for (const { item, action } of leaves) {
       const uri = item.uri!;
       const results = files.get(uri.toString())!;
-      const names = action.kind === 'jsTest' ? action.names : action.kind === 'javaTest' && action.method ? [action.method] : undefined;
-      const result = names && resultOf(names, results.tests);
+      const names = action.kind === 'jsTest' ? action.names : undefined;
+      const result = action.kind === 'javaTest' && action.method ? (methodResult(action, results.tests) ?? results.tests.find((r) => r.path.length === 0 && r.outcome !== 'passed')) : names && resultOf(names, results.tests);
       if (result) {
         rows.push(this.settle(run, { item, action }, result, exitMessage));
       } else if (results.onlyFailures) {
@@ -668,6 +811,9 @@ export class GutterRunner implements vscode.Disposable {
       }
     }
     this.tests.update(shown, rows);
+    if (code !== 0 && code !== 'stopped') {
+      this.tests.notRun(shown);
+    }
   }
 
   dispose(): void {
@@ -675,6 +821,13 @@ export class GutterRunner implements vscode.Disposable {
     this.disposables.forEach((d) => d.dispose());
   }
 }
+
+/** Result of a Java test, under the name of its method or its `@DisplayName`. */
+const methodResult = ({ method, display }: JavaTest, results: readonly TestResult[]): TestResult | undefined =>
+  resultOf([method!], results) ?? results.find((result) => display !== undefined && result.path[0] === display);
+
+/** Whether a run started at `since` wrote reports in a module: its tests without one were left out by the build. */
+const wroteReports = (dir: string, since: number): boolean => existsSync(dir) && readdirSync(dir).some((name) => name.startsWith('TEST-') && statSync(path.join(dir, name)).mtimeMs >= since);
 
 /** Files of Surefire's reports of a class and its nested classes; the build may add a suffix to their names. */
 function surefireReports(dir: string, className: string): string[] {

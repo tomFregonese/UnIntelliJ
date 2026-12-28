@@ -10,6 +10,11 @@ describe('gutter discovery', () => {
     ]);
   });
 
+  it('gives the display names of the Java tests', () => {
+    const text = 'class ATest {\n  @Test\n  @DisplayName("adds \\"two\\" numbers")\n  void adds() {}\n  @Test\n  void other() {}\n}';
+    expect(javaRunnables(text)!.tests).toEqual([{ name: 'adds', line: 3, display: 'adds "two" numbers' }, { name: 'other', line: 5 }]);
+  });
+
   it('finds Java test methods, the class and main', () => {
     const text = [
       'package com.acme;',

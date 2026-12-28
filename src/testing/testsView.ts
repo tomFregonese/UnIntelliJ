@@ -150,12 +150,12 @@ export class TestsView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
   }
 
-  /** The command failed before the tests: its output says why. */
+  /** The command failed, and no failed test explains it: its output says why. */
   notRun(actions: RunActions): void {
     const run = this.runOf(actions);
-    if (run) {
+    if (run && stateOf(run.tests) !== 'failed') {
       run.notRun = true;
-      run.tests.forEach((test) => (test.row = { ...test.row, state: 'skipped' }));
+      run.tests.forEach((test) => test.row.state === 'running' && (test.row = { ...test.row, state: 'skipped' }));
     }
   }
 
