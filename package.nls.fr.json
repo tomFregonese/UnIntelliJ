@@ -10,6 +10,7 @@
   "command.unintellij.fileStructure": "Structure du fichier",
   "command.unintellij.invalidateCaches": "Invalider les caches…",
   "command.unintellij.searchEverywhere.text": "Rechercher partout : texte",
+  "command.unintellij.searchEverywhere.type": "Rechercher partout : taper une lettre",
   "command.unintellij.searchEverywhere.nextTab": "Rechercher partout : onglet suivant",
   "command.unintellij.searchEverywhere.previousTab": "Rechercher partout : onglet précédent",
   "command.unintellij.nextMethod": "Méthode suivante",

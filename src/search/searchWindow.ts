@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { language, t } from '../i18n/i18n';
+import { TypedText } from './typedText';
 import type { SearchItem } from './searchEverywhere';
 import type { FromSearchPage, SearchChrome, SearchRow, ToSearchPage } from './searchProtocol';
 
+const OPENING_CONTEXT_KEY = 'unintellij.searchEverywhereOpening';
 const VIEW_TYPE = 'unintellij.searchEverywhere';
 const SCHEME = 'unintellij-search';
 /** The editor group in the middle of the window, where VS Code shows its own settings. */
@@ -150,6 +152,8 @@ export class SearchWindow implements SearchPopup {
   private closed = false;
   private starting: ReturnType<typeof setTimeout> | undefined;
   private version = 0;
+  private readonly fields: vscode.QuickInput[] = [];
+  private typed = new TypedText('');
   private flushing = false;
   private rows: readonly SearchItem[] = [];
   private active: SearchItem | undefined;
@@ -220,13 +224,57 @@ export class SearchWindow implements SearchPopup {
   }
 
   show(): void {
+    this.typed = new TypedText(this.value);
+    void vscode.commands.executeCommand('setContext', OPENING_CONTEXT_KEY, true);
+    this.showField();
     this.starting = setTimeout(() => void this.fail('the page did not start'), START_MS);
     this.windows.open(this).catch((error: unknown) => this.fail(String(error)));
+  }
+
+  /**
+   * A field of VS Code takes what is typed until the page has the focus. Called again each time VS Code gives the focus
+   * to the window it is opening, whose page does not take letters yet.
+   */
+  private showField(): void {
+    // Not an input box, which writes a line of help below. Its selection exists at runtime, not yet in the typings.
+    const field = vscode.window.createQuickPick() as vscode.QuickPick<vscode.QuickPickItem> & { valueSelection: [number, number] };
+    this.fields.push(field);
+    const part = this.typed.part();
+    field.ignoreFocusOut = true;
+    field.placeholder = this.chromeShown?.placeholder;
+    field.value = part.initial;
+    field.valueSelection = [part.selected ? 0 : part.initial.length, part.initial.length];
+    field.onDidChangeValue((value) => {
+      if (value !== part.value) { // else the text put there above
+        this.typed.change(part, value);
+        this.typedMore();
+      }
+    });
+    field.onDidAccept(() => this.active && this.accept.fire());
+    field.onDidHide(() => field === this.fields.at(-1) && void this.hide()); // Escape
+    field.show();
+  }
+
+  /** A letter typed while nothing has the focus, just when VS Code opens the window: see the keybindings. */
+  type(letter: string): void {
+    this.typed.type(letter);
+    this.typedMore();
+  }
+
+  private typedMore(): void {
+    this.value = this.typed.text;
+    this.changeValue.fire(this.value);
+  }
+
+  private closeFields(): void {
+    void vscode.commands.executeCommand('setContext', OPENING_CONTEXT_KEY, false);
+    this.fields.splice(0).forEach((field) => field.dispose());
   }
 
   private async fail(reason: string): Promise<void> {
     if (!this.closed && !this.ready) {
       clearTimeout(this.starting);
+      this.closeFields();
       await this.windows.giveUp(reason).catch(() => undefined);
       this.onFailure(this.value);
     }
@@ -246,6 +294,7 @@ export class SearchWindow implements SearchPopup {
       this.end();
     });
     panel.webview.html = this.html(panel.webview);
+    this.showField();
   }
 
   async hide(): Promise<void> {
@@ -278,6 +327,7 @@ export class SearchWindow implements SearchPopup {
     }
     this.closed = true;
     clearTimeout(this.starting);
+    this.closeFields();
     if (this.size) {
       this.windows.saveSize(this.size);
     }
@@ -291,7 +341,8 @@ export class SearchWindow implements SearchPopup {
       case 'ready':
         this.ready = true;
         clearTimeout(this.starting);
-        this.post({ type: 'open', value: this.value, chrome: this.chromeShown! });
+        this.closeFields();
+        this.post({ type: 'open', value: this.value, typed: this.typed.any, chrome: this.chromeShown! });
         this.post({ type: 'busy', busy: this.isBusy });
         this.flush();
         break;

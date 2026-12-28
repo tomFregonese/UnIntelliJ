@@ -172,6 +172,28 @@ suite('Search Everywhere', () => {
     assert.strictEqual(windows(), 0, 'Reopen Closed Tab must not bring the search back');
   });
 
+  test('keeps the letters typed while its window opens', async function () {
+    const popup = api.searchEverywhere;
+    popup.show('files', 'order');
+    const window = popup['quickPick'] as SearchWindow;
+    if (!('attach' in window)) {
+      popup['quickPick']!.hide();
+      await eventually(async () => popup.visible, (visible) => !visible);
+      this.skip(); // before VS Code 1.113: Quick Pick
+    }
+    for (const letter of 'usrsvc') {
+      await vscode.commands.executeCommand('unintellij.searchEverywhere.type', letter);
+    }
+    try {
+      const found = await eventually(async () => (window['ready'] ? labels([...window.items]) : []), (items) => items.includes('user.service.ts'));
+      assert.ok(found.includes('user.service.ts'), found.join());
+      assert.strictEqual(window.value, 'usrsvc');
+      assert.strictEqual(window['fields'].length, 0);
+    } finally {
+      await window.hide();
+    }
+  });
+
   const failures: [string, (windows: SearchWindows) => Promise<unknown>][] = [
     ['VS Code refuses to open the window', () => Promise.reject(new Error('no such command'))],
     ['nothing opens', () => Promise.resolve()],

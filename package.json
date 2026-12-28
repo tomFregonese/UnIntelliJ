@@ -303,6 +303,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.searchEverywhere.type",
+        "title": "%command.unintellij.searchEverywhere.type%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.searchEverywhere.nextTab",
         "title": "%command.unintellij.searchEverywhere.nextTab%",
         "category": "%command.category%"
@@ -976,6 +981,10 @@
     ],
     "menus": {
       "commandPalette": [
+        {
+          "command": "unintellij.searchEverywhere.type",
+          "when": "false"
+        },
         {
           "command": "unintellij.searchEverywhere.nextTab",
           "when": "false"
@@ -3096,6 +3105,318 @@
         "key": "shift+tab",
         "command": "unintellij.searchEverywhere.previousTab",
         "when": "inQuickOpen && unintellij.searchEverywhereVisible"
+      },
+      {
+        "key": "a",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "a",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+a",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "A",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "b",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "b",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+b",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "B",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "c",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "c",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+c",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "C",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "d",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "d",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+d",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "D",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "e",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "e",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+e",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "E",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "f",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "f",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+f",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "F",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "g",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "g",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+g",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "G",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "h",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "h",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+h",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "H",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "i",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "i",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+i",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "I",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "j",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "j",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+j",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "J",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "k",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "k",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+k",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "K",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "l",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "l",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+l",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "L",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "m",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "m",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+m",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "M",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "n",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "n",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+n",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "N",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "o",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "o",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+o",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "O",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "p",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "p",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+p",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "P",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "q",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "q",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+q",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "Q",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "r",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "r",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+r",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "R",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "s",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "s",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+s",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "S",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "t",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "t",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+t",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "T",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "u",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "u",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+u",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "U",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "v",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "v",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+v",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "V",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "w",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "w",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+w",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "W",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "x",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "x",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+x",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "X",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "y",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "y",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+y",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "Y",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "z",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "z",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
+      },
+      {
+        "key": "shift+z",
+        "command": "unintellij.searchEverywhere.type",
+        "args": "Z",
+        "when": "unintellij.searchEverywhereOpening && !inputFocus"
       }
     ],
     "viewsContainers": {

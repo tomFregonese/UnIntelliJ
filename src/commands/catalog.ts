@@ -26,6 +26,7 @@ export const COMMANDS: readonly CommandDefinition[] = [
   { command: 'unintellij.fileStructure', title: 'File Structure' },
   { command: 'unintellij.invalidateCaches', title: 'Invalidate Caches…' },
   { command: 'unintellij.searchEverywhere.text', title: 'Search Everywhere: Text' },
+  { command: 'unintellij.searchEverywhere.type', title: 'Search Everywhere: Type a Letter', hidden: true },
   { command: 'unintellij.searchEverywhere.nextTab', title: 'Search Everywhere: Next Tab', hidden: true },
   { command: 'unintellij.searchEverywhere.previousTab', title: 'Search Everywhere: Previous Tab', hidden: true },
   // Editing

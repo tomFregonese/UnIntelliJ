@@ -696,6 +696,7 @@ export const FR: Record<string, string> = {
   "Type to search": "Tapez pour rechercher",
   "Nothing found": "Aucun résultat",
   "Search Everywhere: Next Tab": "Rechercher partout : onglet suivant",
+  "Search Everywhere: Type a Letter": "Rechercher partout : taper une lettre",
   "Search Everywhere: Previous Tab": "Rechercher partout : onglet précédent",
   "Search Everywhere: Text": "Rechercher partout : texte",
   "Search by action name, ID or shortcut": "Chercher par nom d'action, identifiant ou raccourci",

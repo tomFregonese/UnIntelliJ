@@ -26,7 +26,7 @@ export interface SearchChrome {
 }
 
 export type ToSearchPage =
-  | { type: 'open'; value: string; chrome: SearchChrome }
+  | { type: 'open'; value: string; typed: boolean; chrome: SearchChrome }
   | { type: 'chrome'; chrome: SearchChrome }
   | { type: 'busy'; busy: boolean }
   /** `version` comes back with the row chosen: the list may have been replaced meanwhile. */
