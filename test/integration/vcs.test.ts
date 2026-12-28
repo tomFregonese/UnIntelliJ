@@ -236,6 +236,52 @@ suite('Version control', function () {
       git('reset', '-q', '--hard', 'HEAD~1');
     });
 
+    test('after Undo Commit, a deleted file is committed again, left out or rolled back', async () => {
+      const inCommit = () => git('show', '--name-status', '--no-renames', '--format=', 'HEAD').trim().split('\n').sort();
+      const undo = async () => {
+        assert.strictEqual(await service().undoCommit(hash('HEAD')), undefined);
+        await eventually('the deletion is listed', () => service().changes().some((c) => c.status === 'D' && same(c.path, file('gone.txt'))));
+      };
+      commitFile('kept.txt', '1\n', 'Kept');
+      commitFile('gone.txt', '1\n', 'Gone');
+      git('rm', '-q', 'gone.txt');
+      commitFile('kept.txt', '2\n', 'Delete');
+
+      await undo();
+      await service().commit([file('kept.txt'), file('gone.txt')], 'Delete again', false);
+      assert.deepStrictEqual(inCommit(), ['D\tgone.txt', 'M\tkept.txt']);
+
+      await undo();
+      await service().commit([file('kept.txt')], 'Without the deletion', false);
+      assert.deepStrictEqual(inCommit(), ['M\tkept.txt']);
+      await eventually('the deletion is still listed', () => service().changes().some((c) => c.status === 'D' && same(c.path, file('gone.txt'))));
+      await service().commit([file('gone.txt')], 'Without the deletion', true);
+      assert.deepStrictEqual(inCommit(), ['D\tgone.txt', 'M\tkept.txt']);
+
+      await undo();
+      await service().rollback([file('gone.txt')]);
+      assert.strictEqual(readFileSync(file('gone.txt'), 'utf8'), '1\n');
+      git('reset', '-q', '--hard', 'HEAD~2');
+    });
+
+    test('after Undo Commit, a renamed file is left out of the commit or rolled back whole', async () => {
+      commitFile('kept.txt', '1\n', 'Kept');
+      commitFile('old.txt', 'some text\nto rename\n', 'Old');
+      git('mv', 'old.txt', 'new.txt');
+      commitFile('kept.txt', '2\n', 'Rename');
+      assert.strictEqual(await service().undoCommit(hash('HEAD')), undefined);
+      await eventually('the rename is listed', () => service().changes().some((c) => c.status === 'R'));
+      await service().commit([file('kept.txt')], 'Without the rename', false);
+      assert.strictEqual(git('show', '--name-status', '--no-renames', '--format=', 'HEAD').trim(), 'M\tkept.txt');
+
+      git('add', '-A', 'old.txt', 'new.txt');
+      await service().repository!.status();
+      await eventually('the rename is listed again', () => service().changes().some((c) => c.status === 'R'));
+      await service().rollback([file('new.txt')]);
+      assert.strictEqual(git('status', '--porcelain', 'old.txt', 'new.txt'), '');
+      git('reset', '-q', '--hard', 'HEAD~3');
+    });
+
     test('Undo Commit of an older commit keeps the later ones, its changes and the local ones', async () => {
       writeFileSync(file('a.txt'), 'local change\n');
       commitFile('five.txt', '5\n', 'Five');

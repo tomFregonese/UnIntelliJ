@@ -7,6 +7,7 @@ import type { AmendTarget } from './commitProtocol';
 import { squashTodo } from './historyRewriteLogic';
 import { getSetting } from '../config/settings';
 import {
+  GIT_STATUS,
   Changelist,
   ChangelistState,
   createChangelist,
@@ -303,17 +304,26 @@ export class VcsService implements vscode.Disposable {
     }
   }
 
+  /** The former paths of the files renamed in the index: Git keeps their deletion apart from the new file. */
+  private renamedFrom(paths: readonly string[]): string[] {
+    const renamed = this.requireRepository().state.indexChanges.filter((c) => c.status === GIT_STATUS.INDEX_RENAMED && paths.includes(c.uri.fsPath));
+    return renamed.map((c) => c.originalUri.fsPath);
+  }
+
   /** Stages exactly `paths`, unstaging the rest. */
   private async stage(paths: readonly string[]): Promise<void> {
     const repository = this.requireRepository();
     const plan = planCommit(this.changes(), new Set(paths));
     if (plan.unstage.length > 0) {
-      await repository.revert(plan.unstage);
+      await repository.revert([...plan.unstage, ...this.renamedFrom(plan.unstage)]);
     }
     // Not the Git extension's add (`git add -A`): it refuses tracked files in a folder a .gitignore
     // ignores, which IntelliJ commits like any other. Batches keep Windows command lines short.
     for (let i = 0; i < plan.stageTracked.length; i += GIT_ARGS_BATCH) {
       await this.git(['--literal-pathspecs', 'add', '-u', '--', ...plan.stageTracked.slice(i, i + GIT_ARGS_BATCH)], false);
+    }
+    for (let i = 0; i < plan.stageDeleted.length; i += GIT_ARGS_BATCH) {
+      await this.git(['--literal-pathspecs', 'rm', '--cached', '--quiet', '--ignore-unmatch', '--', ...plan.stageDeleted.slice(i, i + GIT_ARGS_BATCH)], false);
     }
     if (plan.stageUntracked.length > 0) {
       await repository.add(plan.stageUntracked);
@@ -534,10 +544,11 @@ export class VcsService implements vscode.Disposable {
     const repository = this.requireRepository();
     const changes = this.changes().filter((c) => paths.includes(c.path));
     const staged = changes.filter((c) => c.staged).map((c) => c.path);
+    const renamedFrom = this.renamedFrom(staged);
     if (staged.length > 0) {
-      await repository.revert(staged);
+      await repository.revert([...staged, ...renamedFrom]);
     }
-    await repository.clean(changes.map((c) => c.path));
+    await repository.clean([...changes.map((c) => c.path), ...renamedFrom]);
   }
 
   /** The new files and folders that Git ignores, with the rule of each (full paths); tracked files never are. */
