@@ -234,6 +234,27 @@ suite('Project view', function () {
     rmSync(file('front'), { recursive: true, force: true });
   });
 
+  test('mvn test shows what Maven ran, in modules beside the parent and for tests without @Test', async () => {
+    const pom = (rest: string): string => `<project><groupId>g</groupId><artifactId>a</artifactId>${rest}</project>\n`;
+    write('flat/parent/pom.xml', pom('<packaging>pom</packaging><modules><module>../api</module></modules>'));
+    write('flat/api/pom.xml', pom(''));
+    write('flat/api/src/test/java/a/FourTest.java', 'package a;\n\nclass FourTest extends Base {\n}\n');
+    // A Maven that writes what the real one would.
+    write(
+      'flat/parent/mvn.js',
+      "const fs = require('node:fs'); const args = process.argv.slice(2); fs.writeFileSync(args[args.indexOf('-l') + 1], 'Running a.FourTest\\n'); const dir = __dirname + '/../api/target/surefire-reports'; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(dir + '/TEST-a.FourTest.xml', '<testsuite><testcase name=\"isFive\" classname=\"a.FourTest\"><failure message=\"no\">no</failure></testcase><testcase name=\"\" classname=\"a.DbTest\"><error message=\"no database\"/></testcase></testsuite>'); process.exitCode = 1;\n",
+    );
+    write('flat/parent/mvnw', '#!/bin/sh\nexec node "$(dirname "$0")/mvn.js" "$@"\n');
+    write('flat/parent/mvnw.cmd', '@node "%~dp0mvn.js" %*\r\n');
+    chmodSync(file('flat/parent/mvnw'), 0o755);
+    await vscode.commands.executeCommand('unintellij.runMavenTests', { name: 'a [test]', cwd: file('flat/parent'), args: ['test'], folder: vscode.workspace.workspaceFolders![0] }, file('flat/parent/pom.xml'));
+
+    const { name, running, notRun, tests } = api.tests.model();
+    assert.deepStrictEqual([name, running, notRun], ['a [test]', false, false]);
+    assert.deepStrictEqual(tests.map((x) => [x.parents.map((p) => p.label).join('/'), x.label, x.state]), [['FourTest', 'isFive', 'failed'], ['DbTest', 'DbTest', 'failed']]);
+    rmSync(file('flat'), { recursive: true, force: true });
+  });
+
   test('a failed test leads to the line that failed, highlighted until it changes', async () => {
     write('shop/package.json', '{ "devDependencies": { "vitest": "*" } }\n');
     write('shop/src/sum.spec.ts', "it('adds', () => {\n  expect(1).toBe(2);\n});\nit('works', () => {});\n");

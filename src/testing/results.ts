@@ -5,7 +5,7 @@
 import { parseXml, XmlElement } from '../xml';
 
 export interface TestResult {
-  /** Names from the outermost describe down to the test; the method name alone in Java. */
+  /** Names from the outermost describe down to the test; the method name alone in Java, nothing for the class itself (`@BeforeAll`). */
   path: string[];
   outcome: 'passed' | 'failed' | 'skipped';
   ms?: number;
@@ -26,30 +26,55 @@ function comparison(message: string): Pick<TestResult, 'expected' | 'actual'> {
   return match ? { expected: match[1], actual: match[2] } : {};
 }
 
-/** Results of a `TEST-<class>.xml` report. */
-export function surefireResults(xml: string): TestResult[] {
+function testCases(xml: string): XmlElement[] {
   const cases: XmlElement[] = [];
   const collect = (element: XmlElement): void => (element.name === 'testcase' ? void cases.push(element) : element.children.forEach(collect));
   collect(parseXml(xml));
-  return cases.flatMap((element): TestResult[] => {
-    // A parameterized test has one case per call: `adds(int)[1]`, or `adds{int}[1]`.
-    const name = /^[\p{L}_$][\p{L}\p{N}_$]*/u.exec(element.attributes.name ?? '')?.[0];
-    if (!name) {
-      return [];
-    }
-    const child = (...names: string[]) => element.children.find((c) => names.includes(c.name));
-    const problem = child('failure', 'error');
-    const seconds = Number(element.attributes.time?.replace(/,/g, ''));
-    const result: TestResult = { path: [name], outcome: problem ? 'failed' : child('skipped') ? 'skipped' : 'passed', ms: Number.isFinite(seconds) ? seconds * 1000 : undefined };
-    const output = child('system-out')?.text;
-    if (output) {
-      result.output = output;
-    }
-    if (problem) {
-      Object.assign(result, javaFailure(element.attributes.classname ?? '', problem.text, problem.attributes.message ?? problem.attributes.type));
-    }
-    return [result];
-  });
+  return cases;
+}
+
+/** Results of a `TEST-<class>.xml` report. */
+export function surefireResults(xml: string): TestResult[] {
+  return testCases(xml).map(caseResult);
+}
+
+/** Name of a test in a report: a parameterized test has one case per call, `adds(int)[1]` or `adds{int}[1]`; a `@DisplayName` stays whole. */
+function caseName({ name = '', classname = '' }: Record<string, string | undefined>): string | undefined {
+  // JUnit 4 names the class, JUnit 5 nothing.
+  if (name === '' || name === classname || name === 'initializationError') {
+    return undefined;
+  }
+  return /^([\p{L}_$][\p{L}\p{N}_$]*)(?:[({[].*)?$/su.exec(name)?.[1] ?? name;
+}
+
+/** Every test of a report by class, whoever wrote it: the calls of a parameterized test as one, a sentence (a Cucumber scenario) whole. */
+export function surefireClasses(xml: string): Map<string, TestResult[]> {
+  const classes = new Map<string, TestResult[]>();
+  for (const element of testCases(xml)) {
+    const { classname = '' } = element.attributes;
+    const result = caseResult(element);
+    classes.set(classname, [...(classes.get(classname) ?? []), { ...result, path: [result.path[0] ?? classname.split('.').pop()!] }]);
+  }
+  for (const [className, results] of classes) {
+    classes.set(className, [...new Set(results.map((result) => result.path[0]))].map((label) => ofCalls(results.filter((result) => result.path[0] === label))!));
+  }
+  return classes;
+}
+
+function caseResult(element: XmlElement): TestResult {
+  const name = caseName(element.attributes);
+  const child = (...names: string[]) => element.children.find((c) => names.includes(c.name));
+  const problem = child('failure', 'error');
+  const seconds = Number(element.attributes.time?.replace(/,/g, ''));
+  const result: TestResult = { path: name === undefined ? [] : [name], outcome: problem ? 'failed' : child('skipped') ? 'skipped' : 'passed', ms: Number.isFinite(seconds) ? seconds * 1000 : undefined };
+  const output = child('system-out')?.text;
+  if (output) {
+    result.output = output;
+  }
+  if (problem) {
+    Object.assign(result, javaFailure(element.attributes.classname ?? '', problem.text, problem.attributes.message ?? problem.attributes.type));
+  }
+  return result;
 }
 
 /** What the stack trace of a failed Java test says; `message` alone when there is none. */
@@ -141,6 +166,11 @@ export function namePattern(name: string): string {
 export function resultOf(path: readonly string[], results: readonly TestResult[]): TestResult | undefined {
   const patterns = path.map((name) => new RegExp(`^${namePattern(name)}$`, 's'));
   const calls = results.filter((r) => r.path.length === path.length && patterns.every((p, i) => p.test(r.path[i])));
+  return ofCalls(calls);
+}
+
+/** One result for the calls of a test. */
+function ofCalls(calls: readonly TestResult[]): TestResult | undefined {
   const chosen = calls.find((r) => r.outcome === 'failed') ?? calls.find((r) => r.outcome === 'passed') ?? calls[0];
   if (!chosen || calls.length === 1) {
     return chosen;

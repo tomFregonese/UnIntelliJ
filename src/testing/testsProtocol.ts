@@ -19,7 +19,7 @@ export interface TestRunModel {
   running: boolean;
   /** The run was stopped before its end. */
   stopped: boolean;
-  /** The command failed before the tests, which are all `skipped`. */
+  /** The command failed before the tests, `skipped`, or before some of them. */
   notRun: boolean;
   tests: TestRow[];
   /** Test shown at the end of the run: the first failure. */

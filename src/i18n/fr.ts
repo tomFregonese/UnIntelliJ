@@ -515,6 +515,7 @@ export const FR: Record<string, string> = {
   "By Duration": "Par durée",
   "Ignored": "Ignoré",
   "Passed": "Réussi",
+  "The build failed": "La compilation a échoué",
   "The tests did not run": "Les tests n'ont pas été exécutés",
   "Rerun Failed Tests": "Relancer les tests en échec",
   "{0} test classes": "{0} classes de test",

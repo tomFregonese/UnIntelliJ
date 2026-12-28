@@ -164,13 +164,25 @@ export interface MavenOptions {
   profiles?: readonly string[];
 }
 
-/** pom.xml of a command that only runs the tests (`mvn test`, `mvn test -f api/pom.xml`), without other options. */
+/** Options of Maven followed by their value. */
+const WITH_VALUE = new Set(['-f', '--file', '-pl', '--projects', '-P', '--activate-profiles', '-s', '--settings', '-gs', '--global-settings', '-t', '--toolchains', '-T', '--threads', '-rf', '--resume-from', '-D', '--define']);
+
+/** pom.xml of a command made to run the tests: `test` or `clean test`, whatever its options. Undefined for another one. */
 export function testedPom(args: readonly string[]): string | undefined {
-  const [goal, option, pom, ...others] = args;
-  if (goal !== 'test' || others.length > 0) {
-    return undefined;
+  const goals: string[] = [];
+  let pom = 'pom.xml';
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (WITH_VALUE.has(arg)) {
+      i++;
+      pom = arg === '-f' || arg === '--file' ? args[i] : pom;
+    } else if (/^(?:-l|--log-file|-DskipTests|-Dmaven\.test\.skip)(?:=(?!false$)|$)/.test(arg)) {
+      return undefined;
+    } else if (!arg.startsWith('-')) {
+      goals.push(arg);
+    }
   }
-  return option === undefined ? 'pom.xml' : option === '-f' ? pom : undefined;
+  return goals.includes('test') && goals.every((goal) => goal === 'test' || goal === 'clean') ? pom : undefined;
 }
 
 /** Arguments after the executable, IntelliJ order: goals, then -f, -o, -DskipTests, -P. */

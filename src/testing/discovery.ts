@@ -45,7 +45,8 @@ export interface JavaRunnables {
   /** Fully qualified name of the top-level class. */
   className: string;
   classLine: number;
-  tests: { name: string; line: number }[];
+  /** `display`: its `@DisplayName`, that a build may write in its reports. */
+  tests: { name: string; line: number; display?: string }[];
   /** Some tests may be in `@Nested` classes, listed with the others. */
   nested: boolean;
   /** Line of `main` or of the `@SpringBootApplication` class, if any. */
@@ -66,11 +67,16 @@ export function javaRunnables(text: string): JavaRunnables | undefined {
   }
   const simpleName = /\b(?:class|record|enum|interface)\s+(\w+)/.exec(lines[classIndex])![1];
   const result: JavaRunnables = { className: pkg ? `${pkg}.${simpleName}` : simpleName, classLine: classIndex, tests: [], nested: lines.some((l) => /@Nested\b/.test(l)) };
+  const source = text.split('\n');
   let pendingTest = false;
+  let display: string | undefined;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (TEST_ANNOTATION.test(line)) {
       pendingTest = true;
+    }
+    if (/@DisplayName\b/.test(line)) {
+      display = /@DisplayName\s*\(\s*"((?:\\.|[^"\\])*)"/.exec(source[i])?.[1].replace(/\\(.)/g, '$1');
     }
     if (/@SpringBootApplication\b/.test(line) && result.mainLine === undefined) {
       result.mainLine = classIndex;
@@ -78,12 +84,13 @@ export function javaRunnables(text: string): JavaRunnables | undefined {
     const method = /^\s*(?:(?:public|protected|private|static|final|synchronized|abstract|default)\s+)*(?:<[^>]+>\s+)?[\w.<>[\],?\s]+?\s+(\w+)\s*\(/.exec(line);
     if (method && !/\b(new|return|if|for|while|switch|catch)\b/.test(line.slice(0, method.index + method[0].length - method[1].length - 1))) {
       if (pendingTest) {
-        result.tests.push({ name: method[1], line: i });
+        result.tests.push({ name: method[1], line: i, ...(display !== undefined && { display }) });
       }
       if (method[1] === 'main' && /\bstatic\b/.test(line) && /\bvoid\b/.test(line) && result.mainLine === undefined) {
         result.mainLine = i;
       }
       pendingTest = false;
+      display = undefined;
     }
   }
   return result;

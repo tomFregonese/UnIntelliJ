@@ -62,8 +62,9 @@ describe('Maven command line', () => {
     expect(mavenArgs({ executable: 'mvn', goals: ['test'], pomFile: 'pom.xml' })).toEqual(['test']);
   });
 
-  it('recognizes a command that only runs the tests', () => {
-    expect([['test'], ['test', '-f', 'api/pom.xml'], ['clean', 'test'], ['test', '-Pdev'], ['test', '-DskipTests', 'x']].map(testedPom)).toEqual(['pom.xml', 'api/pom.xml', undefined, undefined, undefined]);
+  it('recognizes a command made to run the tests', () => {
+    expect([['test'], ['clean', 'test', '-f', 'api/pom.xml', '-o', '-Pdev,!prod'], ['test', '-pl', 'web', '-DskipTests=false']].map(testedPom)).toEqual(['pom.xml', 'api/pom.xml', 'pom.xml']);
+    expect([['clean'], ['install'], ['test', 'package'], ['test', '-DskipTests'], ['test', '-l', 'out.log'], ['-pl', 'test', 'compile']].map(testedPom)).toEqual(Array(6).fill(undefined));
   });
 
   it('splits a typed goal line and finds plugin prefixes', () => {
