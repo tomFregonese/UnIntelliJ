@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.4
+
+- Push… opens IntelliJ's Push Commits window: the commits about to be sent, the files and message of each, and the diff of a file with a click. Cancel, Force Push (with lease) and Push are in the window.
+- Push…: commits that the remote already has in another branch are marked, and those only on the remote branch are listed, with whether your branch has the same change. A force push stops when the branch has changed since the window was opened.
+- Usages (Ctrl/Cmd+click, Show Usages) and Choose Declaration open in a window like Search Everywhere's: code in its colors, test code on green, a filter, imports behind their own row.
+- Versions of VS Code without such windows keep the previous lists.
+
 ## 0.13.3
 
 - Commit: a deleted file can be committed again after Undo Commit, or after `git rm`. It failed with "pathspec did not match any files" and nothing was committed.
