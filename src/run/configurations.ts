@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { INTEGRATIONS } from '../integrations';
+import { testedPom } from '../maven/pomLogic';
 import { findWrapper } from '../maven/wrapper';
 import { mavenExecution } from './shell';
 import { mavenModuleOf, startJavaApp } from './javaRunner';
@@ -312,6 +313,11 @@ export async function startConfiguration(configuration: Exclude<RunConfiguration
     return undefined;
   }
   if (configuration.kind === 'maven') {
+    const pom = testedPom(configuration.args);
+    if (pom !== undefined) {
+      await vscode.commands.executeCommand('unintellij.runMavenTests', vscode.Uri.file(path.dirname(path.join(configuration.cwd, pom))), debug);
+      return undefined;
+    }
     // Debugging a Maven goal needs the Java debugger: goals run the same way in both cases.
     return mavenTask(configuration.name, configuration.folder, configuration.cwd, configuration.args);
   }

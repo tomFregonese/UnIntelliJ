@@ -1,4 +1,4 @@
-/* Tests tool window (IntelliJ's test runner tab): results on the left, error on the right. */
+/* Tests tool window (IntelliJ's test runner tab): tests on the left, what they said on the right. */
 html,
 body {
   margin: 0;
@@ -29,10 +29,16 @@ body {
 }
 
 button.tool {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   background: transparent;
   color: var(--vscode-icon-foreground);
   border: none;
-  padding: 3px 4px;
   border-radius: 4px;
   cursor: pointer;
 }
@@ -42,7 +48,7 @@ button.tool:hover:not(:disabled) {
 }
 
 button.tool.on {
-  background: var(--vscode-inputOption-activeBackground);
+  background: var(--vscode-toolbar-activeBackground, var(--vscode-inputOption-activeBackground));
 }
 
 button.tool:disabled {
@@ -50,21 +56,112 @@ button.tool:disabled {
   cursor: default;
 }
 
-.summary {
-  display: flex;
-  gap: 12px;
-  margin-left: 10px;
-  color: var(--vscode-descriptionForeground);
+/* Rerun Failed Tests: the icon of Rerun with a red dot. */
+.failed-only {
+  position: relative;
 }
 
-.failed .state,
-.summary .failed {
-  color: var(--vscode-testing-iconFailed);
+.failed-only::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vscode-testing-iconFailed);
 }
 
-.passed .state,
-.summary .passed {
-  color: var(--vscode-testing-iconPassed);
+.separator {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--vscode-panel-border, var(--vscode-widget-border));
+}
+
+.toolbar > .name {
+  flex: none;
+  max-width: 240px;
+  margin: 0 8px 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbar > .name:empty {
+  display: none;
+}
+
+/* Results: a green check mark, a red disc with an exclamation mark, a grey crossed circle. */
+.state {
+  flex: none;
+  position: relative;
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+}
+
+.state.passed::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 0;
+  width: 4px;
+  height: 9px;
+  border: solid var(--vscode-testing-iconPassed);
+  border-width: 0 2px 2px 0;
+  transform: rotate(40deg);
+}
+
+.state.failed {
+  border-radius: 50%;
+  background: var(--vscode-testing-iconFailed);
+}
+
+.state.failed::before {
+  content: '!';
+  position: absolute;
+  inset: 0;
+  color: var(--vscode-editor-background);
+  font: bold 11px/14px var(--vscode-font-family);
+  text-align: center;
+}
+
+.state.skipped {
+  border: 1.5px solid var(--vscode-descriptionForeground);
+  border-radius: 50%;
+}
+
+.state.skipped::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 0.75px);
+  height: 1.5px;
+  background: var(--vscode-descriptionForeground);
+  transform: rotate(45deg);
+}
+
+.state.running {
+  border: 2px solid var(--vscode-progressBar-background);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .state.running {
+    animation: none;
+  }
 }
 
 .main {
@@ -74,7 +171,7 @@ button.tool:disabled {
 }
 
 .list {
-  width: 40%;
+  width: 32%;
   overflow: auto;
   padding: 4px;
   box-sizing: border-box;
@@ -114,39 +211,9 @@ button.tool:disabled {
   opacity: 0.8;
 }
 
-.state {
-  flex: none;
-  width: 16px;
-  margin-right: 4px;
-  text-align: center;
-  font-weight: bold;
-}
-
-.running .state::before {
-  content: '';
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border: 2px solid var(--vscode-progressBar-background);
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .running .state::before {
-    animation: none;
-  }
-}
-
-.name {
+.row .name {
   flex: 1;
+  margin-left: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -157,45 +224,110 @@ button.tool:disabled {
   color: var(--vscode-descriptionForeground);
 }
 
-.detail {
+.result {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
-  overflow: auto;
-  padding: 8px 12px;
-  outline: none;
 }
 
-.empty,
-.heading,
-.comparison span {
+.summary {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.summary .total {
+  margin-left: 6px;
   color: var(--vscode-descriptionForeground);
 }
 
-pre {
-  margin: 0 0 12px;
+.progress {
+  flex: none;
+  height: 2px;
+  margin: 0 10px;
+  background: var(--vscode-panel-border, var(--vscode-widget-border));
+}
+
+.progress div {
+  height: 100%;
+  width: 0;
+  background: var(--vscode-testing-iconPassed);
+}
+
+.progress.failed div {
+  background: var(--vscode-testing-iconFailed);
+}
+
+.progress.stopped div {
+  background: var(--vscode-descriptionForeground);
+}
+
+.console {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 4px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  outline: none;
   font-family: var(--vscode-editor-font-family);
   font-size: var(--vscode-editor-font-size);
+  white-space: pre;
+}
+
+.text.wrap {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-pre.message {
-  color: var(--vscode-errorForeground);
+.text a {
+  color: var(--vscode-textLink-foreground);
 }
 
-.message a {
-  color: var(--vscode-textLink-foreground);
+.text a.current {
+  background: var(--vscode-editor-selectionBackground);
+}
+
+.fold {
+  margin-left: 4ch;
+  padding: 0 4px;
+  border: none;
+  border-radius: 3px;
+  background: var(--vscode-editor-foldBackground, var(--vscode-toolbar-hoverBackground));
+  color: var(--vscode-descriptionForeground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.empty,
+.comparison span:nth-child(odd) {
+  color: var(--vscode-descriptionForeground);
 }
 
 .comparison {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 4px 12px;
+  gap: 2px 12px;
   margin-bottom: 12px;
-}
-
-.comparison pre {
-  margin: 0;
 }
 
 .expected {
@@ -204,4 +336,43 @@ pre.message {
 
 .actual {
   color: var(--vscode-testing-iconFailed);
+}
+
+.menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 180px;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 4px;
+  background: var(--vscode-menu-background);
+  color: var(--vscode-menu-foreground);
+  border: 1px solid var(--vscode-menu-border, var(--vscode-widget-border));
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px 0 4px;
+  border-radius: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--vscode-menu-selectionBackground);
+  color: var(--vscode-menu-selectionForeground);
+}
+
+.item .check {
+  flex: none;
+  width: 16px;
+}
+
+.item .label {
+  flex: 1;
 }

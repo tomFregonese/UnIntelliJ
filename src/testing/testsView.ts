@@ -4,8 +4,8 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { language, t } from '../i18n/i18n';
 import type { TestResult } from './results';
-import { lineAfter, stackFrames } from './testsLogic';
-import type { FromTestsWebview, TestRow, TestRunModel, ToTestsWebview } from './testsProtocol';
+import { lineAfter } from './testsLogic';
+import type { FrameTarget, FromTestsWebview, TestRow, TestRunModel, TestState, ToTestsWebview } from './testsProtocol';
 
 /** A test of a run: where it is, and what it said once it ran. */
 export interface ShownTest {
@@ -19,6 +19,8 @@ export interface ShownTest {
 }
 
 export interface RunActions {
+  /** Shown above the results. */
+  name: string;
   stop(): void;
   /** Again: every test, or some of them. */
   rerun(ids?: string[]): void;
@@ -31,37 +33,73 @@ interface Failure {
   message: string;
 }
 
+interface Run {
+  id: number;
+  actions: RunActions;
+  tests: Map<string, ShownTest>;
+  output: string;
+  running: boolean;
+  stopped: boolean;
+  notRun: boolean;
+  started: Date;
+  selected?: string;
+}
+
+const MAX_RUNS = 10;
+/** The end of a longer output is kept: a build says there what went wrong. */
+const MAX_OUTPUT = 4_000_000;
+/** Between a save and the run it starts: several files are often saved together. */
+const AUTO_TEST_MS = 1000;
 const NOT_SOURCES = '**/{node_modules,target,dist,build,out,.angular}/**';
 
+/** A source file from its package: the test itself, or a file of the project, of the module of the test first. */
+async function javaFile(file: string, test: ShownTest | undefined): Promise<vscode.Uri | undefined> {
+  if (test?.uri.path.endsWith(`/${file}`)) {
+    return test.uri;
+  }
+  const files = await vscode.workspace.findFiles(`**/${file}`, NOT_SOURCES, 5);
+  return files.find((uri) => test && uri.fsPath.startsWith(test.dir + path.sep)) ?? files[0];
+}
+
+function stateOf(tests: ReadonlyMap<string, ShownTest>): TestState {
+  const states = new Set([...tests.values()].map((test) => test.row.state));
+  return states.has('failed') ? 'failed' : states.has('passed') ? 'passed' : 'skipped';
+}
+
 /**
- * IntelliJ's test results, in the bottom panel: tests by module and class, error of the selected one, double
- * click to the line that failed. VS Code's own Test Results tab cannot open that line. The failed lines are
+ * IntelliJ's test results, in the bottom panel, from the start of the run: tests by module and class, output and error
+ * of the selected one, output of the command, double click to the line that failed. VS Code's own Test Results tab cannot open that line. The failed lines are
  * highlighted in the editor until they are changed or the test runs again.
  */
 export class TestsView implements vscode.WebviewViewProvider, vscode.Disposable {
   static readonly viewId = 'unintellij.tests';
   private view: vscode.WebviewView | undefined;
-  private readonly tests = new Map<string, ShownTest>();
-  private running = false;
-  private selected: string | undefined;
-  private actions: RunActions | undefined;
+  /** The latest last. */
+  private runs: Run[] = [];
+  private shown: Run | undefined;
+  private count = 0;
+  private autoTest = false;
+  private autoTimer: ReturnType<typeof setTimeout> | undefined;
+  private postTimer: ReturnType<typeof setTimeout> | undefined;
   /** By document URI. */
   private readonly failures = new Map<string, Failure[]>();
-  private readonly links = new Map<string, vscode.Location[]>();
   private readonly highlight = vscode.window.createTextEditorDecorationType({
     isWholeLine: true,
     backgroundColor: 'rgba(229, 57, 53, 0.14)',
     overviewRulerColor: new vscode.ThemeColor('editorOverviewRuler.errorForeground'),
     overviewRulerLane: vscode.OverviewRulerLane.Right,
-    after: { color: new vscode.ThemeColor('editorError.foreground'), margin: '0 0 0 3em', fontStyle: 'italic' },
   });
   private readonly disposables: vscode.Disposable[] = [this.highlight];
 
-  constructor(private readonly extensionUri: vscode.Uri) {
+  constructor(
+    private readonly extensionUri: vscode.Uri,
+    private readonly log: vscode.LogOutputChannel,
+  ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(TestsView.viewId, this, { webviewOptions: { retainContextWhenHidden: true } }),
       vscode.window.onDidChangeVisibleTextEditors(() => this.paint()),
       vscode.workspace.onDidChangeTextDocument((e) => this.onEdit(e)),
+      vscode.workspace.onDidSaveTextDocument((document) => document.uri.scheme === 'file' && this.runSoon()),
     );
   }
 
@@ -73,25 +111,23 @@ export class TestsView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.onDidDispose(() => (this.view = undefined));
   }
 
-  /** A new run takes the place of the one shown. */
+  /** Shows a new run, in place of the one before, which stays in the history. */
   begin(actions: RunActions): void {
-    this.actions = actions;
-    this.running = true;
-    this.selected = undefined;
-    this.tests.clear();
-    this.links.clear();
+    clearTimeout(this.autoTimer);
+    this.shown = { id: ++this.count, actions, tests: new Map(), output: '', running: true, stopped: false, notRun: false, started: new Date() };
+    this.runs = [...this.runs, this.shown].slice(-MAX_RUNS);
     this.post();
-  }
-
-  /** Whether the run shown is this one: a run started meanwhile took its place. */
-  shows(actions: RunActions): boolean {
-    return this.actions === actions;
+    void this.reveal();
   }
 
   /** Adds tests, or changes them. */
-  update(tests: readonly ShownTest[]): void {
+  update(actions: RunActions, tests: readonly ShownTest[]): void {
+    const run = this.runOf(actions);
+    if (!run) {
+      return;
+    }
     for (const test of tests) {
-      this.tests.set(test.row.id, test);
+      run.tests.set(test.row.id, test);
       const key = test.uri.toString();
       const others = (this.failures.get(key) ?? []).filter((failure) => failure.id !== test.row.id);
       if (test.row.state === 'failed' && test.result?.line !== undefined) {
@@ -100,24 +136,67 @@ export class TestsView implements vscode.WebviewViewProvider, vscode.Disposable 
       this.failures.set(key, others);
     }
     this.paint();
-    this.post();
+    this.postSoon();
   }
 
-  end(): void {
-    this.running = false;
-    this.selected = [...this.tests.values()].find((test) => test.row.state === 'failed')?.row.id;
-    this.post();
+  /** What the command wrote. */
+  write(actions: RunActions, text: string): void {
+    const run = this.runOf(actions);
+    if (run && text) {
+      run.output = (run.output + text).slice(-MAX_OUTPUT);
+      if (run === this.shown) {
+        this.send({ type: 'output', id: run.id, text, all: false });
+      }
+    }
+  }
+
+  /** The command failed before the tests: its output says why. */
+  notRun(actions: RunActions): void {
+    const run = this.runOf(actions);
+    if (run) {
+      run.notRun = true;
+      run.tests.forEach((test) => (test.row = { ...test.row, state: 'skipped' }));
+    }
+  }
+
+  end(actions: RunActions, stopped: boolean): void {
+    const run = this.runOf(actions);
+    if (run) {
+      run.running = false;
+      run.stopped = stopped;
+      run.selected = [...run.tests.values()].find((test) => test.row.state === 'failed')?.row.id;
+      this.post();
+    }
   }
 
   async reveal(): Promise<void> {
-    await vscode.commands.executeCommand(`${TestsView.viewId}.focus`, { preserveFocus: true });
+    try {
+      await vscode.commands.executeCommand(`${TestsView.viewId}.focus`, { preserveFocus: true });
+    } catch (error) {
+      this.log.error(`The Tests tool window did not open: ${String(error)}`);
+    }
   }
 
   /** The run as the webview shows it. */
   model(): TestRunModel {
-    const rows = [...this.tests.values()].map((test) => test.row);
+    const run = this.shown;
+    const rows = [...(run?.tests.values() ?? [])].map((test) => test.row);
     const modules = new Set(rows.map((row) => row.parents[0]?.id));
-    return { running: this.running, selected: this.selected, tests: modules.size > 1 ? rows : rows.map((row) => ({ ...row, parents: row.parents.slice(1) })) };
+    return {
+      id: run?.id ?? 0,
+      name: run?.actions.name ?? '',
+      running: run?.running ?? false,
+      stopped: run?.stopped ?? false,
+      notRun: run?.notRun ?? false,
+      selected: run?.selected,
+      tests: modules.size > 1 ? rows : rows.map((row) => ({ ...row, parents: row.parents.slice(1) })),
+      autoTest: this.autoTest,
+      history: [...this.runs].reverse().map(({ id, actions, tests, running, notRun, started }) => ({ id, name: actions.name, state: running ? 'running' : notRun ? 'failed' : stateOf(tests), time: started.toLocaleTimeString(language(), { hour: '2-digit', minute: '2-digit' }) })),
+    };
+  }
+
+  private runOf(actions: RunActions): Run | undefined {
+    return this.runs.find((run) => run.actions === actions);
   }
 
   /** The highlighted lines of a file. */
@@ -126,7 +205,29 @@ export class TestsView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   private post(): void {
+    clearTimeout(this.postTimer);
+    this.postTimer = undefined;
     this.send({ type: 'run', run: this.model() });
+  }
+
+  /** A folder run ends hundreds of tests in a row. */
+  private postSoon(): void {
+    this.postTimer ??= setTimeout(() => this.post(), 100);
+  }
+
+  private postAll(): void {
+    this.post();
+    if (this.shown) {
+      this.send({ type: 'output', id: this.shown.id, text: this.shown.output, all: true });
+    }
+  }
+
+  /** Auto-test: the run shown starts again, once it is over. */
+  private runSoon(): void {
+    clearTimeout(this.autoTimer);
+    if (this.autoTest && this.shown) {
+      this.autoTimer = setTimeout(() => (this.shown?.running ? this.runSoon() : this.shown?.actions.rerun()), AUTO_TEST_MS);
+    }
   }
 
   private send(message: ToTestsWebview): void {
@@ -136,36 +237,40 @@ export class TestsView implements vscode.WebviewViewProvider, vscode.Disposable 
   private async onMessage(message: FromTestsWebview): Promise<void> {
     switch (message.type) {
       case 'ready':
-        this.post();
+        this.postAll();
         break;
       case 'select':
-        await this.sendDetail(message.id);
+        this.sendDetail(message.id, message.tests);
         break;
       case 'open':
         await this.open(message.id);
         break;
-      case 'link': {
-        const location = this.links.get(message.id)?.[message.index];
-        if (location) {
-          await this.show(location.uri, location.range.start.line);
-        }
+      case 'link':
+        await this.follow(message.target, message.test);
         break;
-      }
       case 'rerun':
-        this.actions?.rerun();
+        this.shown?.actions.rerun();
         break;
       case 'rerunFailed':
-        this.actions?.rerun([...this.tests.values()].filter((test) => test.row.state === 'failed').map((test) => test.row.id));
+        this.shown?.actions.rerun([...this.shown.tests.values()].filter((test) => test.row.state === 'failed').map((test) => test.row.id));
         break;
       case 'stop':
-        this.actions?.stop();
+        this.shown?.actions.stop();
+        break;
+      case 'autoTest':
+        this.autoTest = message.on;
+        this.post();
+        break;
+      case 'show':
+        this.shown = this.runs.find((run) => run.id === message.id) ?? this.shown;
+        this.postAll();
         break;
     }
   }
 
   /** The line that failed, where the edits moved it, else the test. */
   async open(id: string): Promise<void> {
-    const test = this.tests.get(id);
+    const test = this.shown?.tests.get(id);
     if (test) {
       const failure = this.failures.get(test.uri.toString())?.find((f) => f.id === id);
       await this.show(test.uri, failure?.line ?? (test.row.state === 'failed' ? test.result?.line : undefined) ?? test.line);
@@ -180,36 +285,23 @@ export class TestsView implements vscode.WebviewViewProvider, vscode.Disposable 
     editor.revealRange(new vscode.Range(at, at), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
   }
 
-  private async sendDetail(id: string): Promise<void> {
-    const test = this.tests.get(id);
-    if (!test) {
-      return;
-    }
-    const { message, expected, actual, output } = test.result ?? {};
-    const found = await Promise.all(
-      stackFrames(message ?? '').map(async (frame) => {
-        const uri = frame.java ? await this.javaFile(frame.file, test) : [frame.file, path.join(test.dir, frame.file)].filter((file) => path.isAbsolute(file) && existsSync(file)).map((file) => vscode.Uri.file(file))[0];
-        return uri && { start: frame.start, end: frame.end, location: new vscode.Location(uri, new vscode.Position(frame.line, 0)) };
-      }),
-    );
-    if (this.tests.get(id) !== test) {
-      return;
-    }
-    const links = found.filter((link) => link !== undefined);
-    this.links.set(
-      id,
-      links.map((link) => link.location),
-    );
-    this.send({ type: 'detail', detail: { id, message, expected, actual, output, links: links.map(({ start, end }) => ({ start, end })) } });
+  private sendDetail(id: string, ids: readonly string[]): void {
+    const tests = ids.map((test) => this.shown?.tests.get(test)).filter((test) => test !== undefined);
+    const said = tests.map(({ result }) => [result?.output, result?.stack ?? result?.message].filter(Boolean).join('\n'));
+    const only = tests.length === 1 ? tests[0].result : undefined;
+    this.send({ type: 'detail', detail: { id, expected: only?.expected, actual: only?.actual, text: said.filter(Boolean).join('\n\n') } });
   }
 
-  /** A source file from its package: the test itself, or a file of the project; libraries are not found. */
-  private async javaFile(file: string, test: ShownTest): Promise<vscode.Uri | undefined> {
-    if (test.uri.path.endsWith(`/${file}`)) {
-      return test.uri;
+  /** Opens a file of a stack trace. `id`: the test that wrote it. */
+  private async follow({ file, java, line }: FrameTarget, id: string | undefined): Promise<void> {
+    const tests = [...(this.shown?.tests.values() ?? [])];
+    const near = tests.find((test) => test.row.id === id) ?? tests[0];
+    const uri = java ? await javaFile(file, near) : [file, path.join(near?.dir ?? '', file)].filter((f) => path.isAbsolute(f) && existsSync(f)).map((f) => vscode.Uri.file(f))[0];
+    if (uri) {
+      await this.show(uri, line);
+    } else {
+      void vscode.window.showInformationMessage(t('{0} is not in the project', path.basename(file)));
     }
-    const files = await vscode.workspace.findFiles(`**/${file}`, NOT_SOURCES, 5);
-    return files.find((uri) => uri.fsPath.startsWith(test.dir + path.sep)) ?? files[0];
   }
 
   private onEdit(event: vscode.TextDocumentChangeEvent): void {
@@ -237,11 +329,8 @@ export class TestsView implements vscode.WebviewViewProvider, vscode.Disposable 
       const failures = (this.failures.get(editor.document.uri.toString()) ?? []).filter((failure) => failure.line < editor.document.lineCount);
       editor.setDecorations(
         this.highlight,
-        failures.map(({ line, message }) => {
-          const first = message.split('\n')[0].replace(/^(?:[\w$]+\.)+(?=[A-Z]\w*(?:Error|Exception|Failure)\b)/, '');
-          const hover = new vscode.MarkdownString().appendCodeblock(message, 'text');
-          return { range: editor.document.lineAt(line).range, hoverMessage: hover, renderOptions: { after: { contentText: first.length > 160 ? `${first.slice(0, 160)}…` : first } } };
-        }),
+        // VS Code writes the message at the end of the line.
+        failures.map(({ line, message }) => ({ range: editor.document.lineAt(line).range, hoverMessage: new vscode.MarkdownString().appendCodeblock(message, 'text') })),
       );
     }
   }
@@ -267,6 +356,8 @@ export class TestsView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   dispose(): void {
+    clearTimeout(this.autoTimer);
+    clearTimeout(this.postTimer);
     this.disposables.forEach((d) => d.dispose());
   }
 }

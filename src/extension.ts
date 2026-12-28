@@ -134,7 +134,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   } catch (error) {
     log.warn(`Cannot watch the extensions folder: ${String(error)}`);
   }
-  const tests = new TestsView(context.extensionUri);
+  const tests = new TestsView(context.extensionUri, log);
   const project = new ProjectView(context, vcs.service, log);
   const setup = new SetupPrompt(context, log);
   const packs = new ExtensionPacks();

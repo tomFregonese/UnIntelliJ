@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dependencyLabel, mavenArgs, parsePom, pluginPrefix, splitCommandLine } from '../../src/maven/pomLogic';
+import { dependencyLabel, mavenArgs, parsePom, pluginPrefix, splitCommandLine, testedPom } from '../../src/maven/pomLogic';
 
 const pom = `<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
@@ -60,6 +60,10 @@ describe('Maven command line', () => {
   it('adds pom, offline, skip tests and profiles after the goals', () => {
     expect(mavenArgs({ executable: 'mvn', goals: ['clean', 'install'], pomFile: 'api/pom.xml', offline: true, skipTests: true, profiles: ['dev', '!prod'] })).toEqual(['clean', 'install', '-f', 'api/pom.xml', '-o', '-DskipTests', '-Pdev,!prod']);
     expect(mavenArgs({ executable: 'mvn', goals: ['test'], pomFile: 'pom.xml' })).toEqual(['test']);
+  });
+
+  it('recognizes a command that only runs the tests', () => {
+    expect([['test'], ['test', '-f', 'api/pom.xml'], ['clean', 'test'], ['test', '-Pdev'], ['test', '-DskipTests', 'x']].map(testedPom)).toEqual(['pom.xml', 'api/pom.xml', undefined, undefined, undefined]);
   });
 
   it('splits a typed goal line and finds plugin prefixes', () => {

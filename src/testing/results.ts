@@ -10,6 +10,8 @@ export interface TestResult {
   outcome: 'passed' | 'failed' | 'skipped';
   ms?: number;
   message?: string;
+  /** The whole stack trace, with the frames of the runner that `message` leaves out. */
+  stack?: string;
   /** 0-based line of the failure in the test file. */
   line?: number;
   /** What the test compared, when the message says it. */
@@ -44,14 +46,43 @@ export function surefireResults(xml: string): TestResult[] {
       result.output = output;
     }
     if (problem) {
-      const simpleName = (element.attributes.classname ?? '').split('.').pop()!.split('$')[0];
-      const frame = new RegExp(`\\(${simpleName.replace(/\$/g, '\\$')}\\.\\w+:(\\d+)\\)`).exec(problem.text);
-      result.message = ownFrames(problem.text).trim() || problem.attributes.message || problem.attributes.type;
-      result.line = frame ? Number(frame[1]) - 1 : undefined;
-      Object.assign(result, comparison(problem.attributes.message ?? ''));
+      Object.assign(result, javaFailure(element.attributes.classname ?? '', problem.text, problem.attributes.message ?? problem.attributes.type));
     }
     return [result];
   });
+}
+
+/** What the stack trace of a failed Java test says; `message` alone when there is none. */
+function javaFailure(className: string, stack: string, message = ''): Partial<TestResult> {
+  const simpleName = className.split('.').pop()!.split('$')[0];
+  const frame = new RegExp(`\\(${simpleName}\\.\\w+:(\\d+)\\)`).exec(stack);
+  return { message: ownFrames(stack).trim() || message, stack: stack.trim() || message, line: frame ? Number(frame[1]) - 1 : undefined, ...comparison(message) };
+}
+
+/**
+ * What Maven's output says of the test classes that ran, for a build that writes no XML report: their failures only.
+ * Surefire 3 writes `com.acme.ATest.adds -- Time elapsed: 0.1 s <<< FAILURE!`, Surefire 2 `adds(com.acme.ATest)  Time
+ * elapsed: 0.1 s  <<< FAILURE!`, then the stack trace up to an empty line.
+ */
+export function surefireOutput(output: string): Map<string, TestResult[]> {
+  const classes = new Map<string, TestResult[]>();
+  const lines = output.split('\n');
+  lines.forEach((line, i) => {
+    const ran = /Tests run: \d+, .*Time elapsed: .*?(?:--? ?)in ([\w.$]+)\s*$/.exec(line);
+    if (ran) {
+      classes.set(ran[1], classes.get(ran[1]) ?? []);
+      return;
+    }
+    const failed = /^(?:\[\w+\]\s+)?(?:([\w$]+)[^\s]*\(([\w.$]+)\)|([\w.$]+)\.([\w$]+)\S*)\s+(?:--\s+)?Time elapsed: ([\d.,]+) s(?:ec)?\s+<<< (?:FAILURE|ERROR)!/.exec(line);
+    if (failed) {
+      const [, name = failed[4], className = failed[3]] = failed;
+      const end = lines.findIndex((l, n) => n > i && l.trim() === '');
+      const stack = lines.slice(i + 1, end < 0 ? undefined : end).join('\n');
+      const result: TestResult = { path: [name], outcome: 'failed', ms: Number(failed[5].replace(/,/g, '')) * 1000, ...javaFailure(className, stack, stack.split('\n')[0]) };
+      classes.set(className, [...(classes.get(className) ?? []), result]);
+    }
+  });
+  return classes;
 }
 
 interface JsReport {
@@ -70,7 +101,7 @@ const ownFrames = (stack: string): string =>
     .join('\n');
 
 // eslint-disable-next-line no-control-regex
-const withoutColors = (text: string): string => text.replace(/\u001b\[[\d;]*m/g, '');
+export const withoutColors = (text: string): string => text.replace(/\u001b\[[\d;]*m/g, '');
 
 const slashes = (file: string): string => file.replace(/\\/g, '/').toLowerCase();
 
@@ -82,7 +113,8 @@ export function jsResults(json: string, file: string): { tests: TestResult[]; er
   const report = (JSON.parse(json) as JsReport).testResults?.find((r) => slashes(r.name ?? '') === slashes(file));
   const tests = (report?.assertionResults ?? []).map((test): TestResult => {
     const failed = test.status === 'failed';
-    const message = failed ? ownFrames(withoutColors((test.failureMessages ?? []).join('\n'))) : undefined;
+    const stack = failed ? withoutColors((test.failureMessages ?? []).join('\n')) : undefined;
+    const message = stack === undefined ? undefined : ownFrames(stack);
     const base = slashes(file).split('/').pop()!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const frame = message === undefined ? undefined : new RegExp(`${base}:(\\d+):\\d+`, 'i').exec(message);
     return {
@@ -90,6 +122,7 @@ export function jsResults(json: string, file: string): { tests: TestResult[]; er
       outcome: failed ? 'failed' : test.status === 'passed' ? 'passed' : 'skipped',
       ms: test.duration ?? undefined,
       message,
+      stack,
       line: frame ? Number(frame[1]) - 1 : undefined,
     };
   });
