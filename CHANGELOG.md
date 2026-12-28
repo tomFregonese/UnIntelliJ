@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.2
+
+- Maven: `test` no longer answers "No tests in…" when the modules are beside the parent project, or when the tests are inherited. Maven runs the command as asked, and the Tests tab shows what it ran. Profiles, options and `clean test` work too.
+- Tests tab: tests no longer end with "Maven exited with code 1" when `@BeforeAll` fails (its error is shown), when the reports use `@DisplayName`, or when the build leaves their class out.
+- Tests tab: inherited tests are listed. When the command fails without a failed test, the tab says so and shows the output.
+
 ## 0.13.1
 
 - Search Everywhere: the first letters typed right after double Shift are no longer lost while the window opens.
