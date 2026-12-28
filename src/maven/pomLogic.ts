@@ -164,6 +164,15 @@ export interface MavenOptions {
   profiles?: readonly string[];
 }
 
+/** pom.xml of a command that only runs the tests (`mvn test`, `mvn test -f api/pom.xml`), without other options. */
+export function testedPom(args: readonly string[]): string | undefined {
+  const [goal, option, pom, ...others] = args;
+  if (goal !== 'test' || others.length > 0) {
+    return undefined;
+  }
+  return option === undefined ? 'pom.xml' : option === '-f' ? pom : undefined;
+}
+
 /** Arguments after the executable, IntelliJ order: goals, then -f, -o, -DskipTests, -P. */
 export function mavenArgs(options: MavenOptions): string[] {
   const args = [...options.goals];

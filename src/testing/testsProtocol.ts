@@ -13,32 +13,54 @@ export interface TestRow {
 }
 
 export interface TestRunModel {
+  /** Number of the run: another one starts from a clean window. */
+  id: number;
+  name: string;
   running: boolean;
+  /** The run was stopped before its end. */
+  stopped: boolean;
+  /** The command failed before the tests, which are all `skipped`. */
+  notRun: boolean;
   tests: TestRow[];
   /** Test shown at the end of the run: the first failure. */
   selected?: string;
+  /** Runs again each time a file is saved. */
+  autoTest: boolean;
+  /** The last runs, this one included, the latest first. */
+  history: { id: number; name: string; state: TestState; time: string }[];
 }
 
-/** What a test said. */
+/** What a test said, or the tests of a block. */
 export interface TestDetail {
   id: string;
   expected?: string;
   actual?: string;
-  /** Error and stack trace. */
-  message?: string;
-  /** Places of `message` that lead to a file of the project. */
-  links: { start: number; end: number }[];
-  output?: string;
+  /** Its output, then its error and stack trace. */
+  text: string;
 }
 
-export type ToTestsWebview = { type: 'run'; run: TestRunModel } | { type: 'detail'; detail: TestDetail };
+/** A file and line of a stack trace, looked for when it is clicked. */
+export interface FrameTarget {
+  file: string;
+  java: boolean;
+  line: number;
+}
+
+export type ToTestsWebview =
+  | { type: 'run'; run: TestRunModel }
+  | { type: 'detail'; detail: TestDetail }
+  /** Output of the command of the run `id`: what comes after, or all of it. */
+  | { type: 'output'; id: number; text: string; all: boolean };
 
 export type FromTestsWebview =
   | { type: 'ready' }
-  | { type: 'select'; id: string }
+  /** `tests`: those of the row, itself or the tests of a block. */
+  | { type: 'select'; id: string; tests: string[] }
   /** Double click: the line that failed, else the test. */
   | { type: 'open'; id: string }
-  | { type: 'link'; id: string; index: number }
+  | { type: 'link'; target: FrameTarget; test?: string }
   | { type: 'rerun' }
   | { type: 'rerunFailed' }
-  | { type: 'stop' };
+  | { type: 'stop' }
+  | { type: 'autoTest'; on: boolean }
+  | { type: 'show'; id: number };

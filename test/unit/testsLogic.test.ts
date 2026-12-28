@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duration, lineAfter, stackFrames, testTree } from '../../src/testing/testsLogic';
+import { duration, foldFrames, lineAfter, stackFrames, testTree } from '../../src/testing/testsLogic';
 import type { TestRow } from '../../src/testing/testsProtocol';
 
 const at = (line: number, character = 0) => ({ line, character });
@@ -24,6 +24,16 @@ describe('stack traces', () => {
       ['src/cart.spec.ts', 11],
       ['C:/dev/app/a.mjs', 3],
       ['C:\\dev\\app\\b.js', 4],
+    ]);
+  });
+});
+
+describe('compilation errors of Maven', () => {
+  it('gives the file and the line, on Windows too', () => {
+    const text = '[ERROR] /home/me/my app/A.java:[7,12] cannot find symbol\n[ERROR] /C:/dev/app/B.java:[3,1] class expected';
+    expect(stackFrames(text).map(({ file, line, java }) => [file, line, java])).toEqual([
+      ['/home/me/my app/A.java', 6, false],
+      ['C:/dev/app/B.java', 2, false],
     ]);
   });
 });
@@ -53,11 +63,22 @@ describe('the tree of the tests', () => {
     expect(module.children.map((c) => [c.id, c.state, c.children.length])).toEqual([['a', 'failed', 2], ['b', 'passed', 1], ['c', 'skipped', 1]]);
   });
 
-  it('keeps only the failures when asked', () => {
-    expect(testTree([row('a1', 'passed'), row('b1', 'failed')], true)[0].children.map((c) => c.id)).toEqual(['b']);
+  it('hides the tests that passed or were ignored, and sorts', () => {
+    const tests = [row('b1', 'passed', 5), row('a1', 'failed', 9), row('c1', 'skipped')];
+    const blocks = (options: Parameters<typeof testTree>[1]) => testTree(tests, options)[0].children.map((c) => c.id);
+    expect(blocks({ passed: false, skipped: true, sort: 'none' })).toEqual(['a', 'c']);
+    expect(blocks({ passed: true, skipped: false, sort: 'name' })).toEqual(['a', 'b']);
+    expect(blocks({ passed: true, skipped: true, sort: 'duration' })).toEqual(['a', 'b', 'c']);
   });
 
   it('writes durations', () => {
-    expect([12.4, 3400, 125000].map(duration)).toEqual(['12 ms', '3.4 s', '2 min 5 s']);
+    expect([12.4, 10813, 3000, 125000].map(duration)).toEqual(['12 ms', '10 sec 813 ms', '3 sec', '2 min 5 sec']);
+  });
+});
+
+describe('the frames of a stack trace', () => {
+  it('folds those of the JDK and of the test runner', () => {
+    const lines = ['java.lang.IllegalStateException: no', '\tat com.acme.A.b(A.java:3)', '\tat java.base/java.util.ArrayList.forEach(ArrayList.java:1)', '\tat org.junit.jupiter.engine.X.run(X.java:2)', 'Caused by: x', '\tat com.acme.javax.C.d(C.java:3)'];
+    expect(foldFrames(lines).map((block) => [block.library, block.lines.length])).toEqual([[false, 2], [true, 2], [false, 2]]);
   });
 });

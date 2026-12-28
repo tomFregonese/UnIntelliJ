@@ -1,26 +1,46 @@
-/** Tests tool window (runs in the webview): tests by module and class on the left, error of the selected one on the right. */
+/** Tests tool window (runs in the webview): IntelliJ's test runner, with the tests on the left and what they said on the right. */
 import { setLanguage, t, type Language } from '../i18n/i18n';
-import { duration, testTree, TreeNode } from '../testing/testsLogic';
-import type { FromTestsWebview, TestDetail, TestRunModel, TestState, ToTestsWebview } from '../testing/testsProtocol';
+import { duration, foldFrames, SortBy, stackFrames, testTree, TreeNode } from '../testing/testsLogic';
+import type { FrameTarget, FromTestsWebview, TestDetail, TestRunModel, TestState, ToTestsWebview } from '../testing/testsProtocol';
 import { h } from './results/dom';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
 
-declare function acquireVsCodeApi(): { postMessage(message: FromTestsWebview): void };
+interface Options {
+  passed: boolean;
+  skipped: boolean;
+  sort: SortBy;
+  wrap: boolean;
+}
+
+declare function acquireVsCodeApi(): { postMessage(message: FromTestsWebview): void; getState(): Options | undefined; setState(state: Options): void };
 const vscode = acquireVsCodeApi();
 const post = (message: FromTestsWebview): void => vscode.postMessage(message);
 
-let run: TestRunModel = { running: false, tests: [] };
-let selected: string | undefined;
+/** Row above all the tests: its output is the one of the command. */
+const ROOT = '';
+/** Lines of the output shown, the last ones: a build with its dependencies writes tens of thousands. */
+const MAX_LINES = 5000;
+
+let run: TestRunModel = { id: 0, name: '', running: false, stopped: false, notRun: false, tests: [], autoTest: false, history: [] };
+let options: Options = { passed: true, skipped: true, sort: 'none', wrap: false, ...vscode.getState() };
+let selected = ROOT;
 let detail: TestDetail | undefined;
-let onlyFailures = false;
+let output = '';
+/** The console follows its end, until it is scrolled up. */
+let following = true;
 /** Blocks opened or closed by hand; the others are open when they have a failure. */
 const toggled = new Map<string, boolean>();
+/** Link of the stack trace reached with the arrows. */
+let currentLink = -1;
 
-const toolbar = h('div', { className: 'toolbar' });
+const bar = h('div', { className: 'toolbar' });
 const list = h('div', { className: 'list', tabindex: '0', role: 'tree', 'aria-label': t('Tests') });
-const pane = h('div', { className: 'detail', tabindex: '0' });
-document.getElementById('app')!.append(toolbar, h('div', { className: 'main' }, list, pane));
+const summary = h('div', { className: 'summary' });
+const progress = h('div', { className: 'progress' }, h('div', {}));
+const text = h('pre', { className: 'text', tabindex: '0' });
+const side = h('div', { className: 'side' });
+document.getElementById('app')!.append(bar, h('div', { className: 'main' }, list, h('div', { className: 'result' }, summary, progress, h('div', { className: 'console' }, text, side))));
 
 interface Row {
   node: TreeNode;
@@ -28,115 +48,278 @@ interface Row {
   open: boolean;
 }
 
+let tree: TreeNode[] = [];
 let rows: Row[] = [];
 
+const finished = (state: TestState): boolean => state !== 'running';
+const count = (state: TestState): number => run.tests.filter((test) => test.state === state).length;
+
 function visibleRows(): Row[] {
+  tree = testTree(run.tests, options);
+  if (run.tests.length === 0) {
+    return [];
+  }
+  const state: TestState = run.running ? 'running' : run.notRun || count('failed') > 0 ? 'failed' : count('passed') > 0 ? 'passed' : 'skipped';
+  const root: TreeNode = { id: ROOT, label: t('Test Results'), state, ms: run.tests.reduce((sum, test) => sum + (test.ms ?? 0), 0), test: false, children: tree };
   const result: Row[] = [];
   const add = (node: TreeNode, depth: number): void => {
-    const open = !node.test && (toggled.get(node.id) ?? (node.state === 'failed' || node.state === 'running'));
+    const open = !node.test && (toggled.get(node.id) ?? (node.id === ROOT || node.state === 'failed' || node.state === 'running'));
     result.push({ node, depth, open });
     if (open) {
       node.children.forEach((child) => add(child, depth + 1));
     }
   };
-  testTree(run.tests, onlyFailures).forEach((node) => add(node, 0));
+  add(root, 0);
   return result;
 }
 
-const STATE_ICON: Record<TestState, string> = { running: '', passed: '✓', failed: '✕', skipped: '–' };
-const STATE_NAME: Record<TestState, string> = { running: 'Running…', passed: 'Passed', failed: 'Failed', skipped: 'Skipped' };
+const STATE_NAME: Record<TestState, string> = { running: t('Running…'), passed: t('Passed'), failed: t('Failed'), skipped: t('Ignored') };
+const stateIcon = (state: TestState): HTMLElement => h('span', { className: `state ${state}`, 'aria-label': STATE_NAME[state] });
 
-const tool = (icon: string, title: string, message: FromTestsWebview, disabled: boolean): HTMLElement =>
-  h('button', { className: 'tool', title, disabled, onClick: () => post(message) }, h('span', { className: `icon icon-${icon}` }));
+function setOptions(change: Partial<Options>): void {
+  options = { ...options, ...change };
+  vscode.setState(options);
+  render();
+}
 
-function renderToolbar(): void {
-  const count = (state: TestState) => run.tests.filter((test) => test.state === state).length;
-  const failed = count('failed');
-  const filter = h(
-    'button',
-    {
-      className: onlyFailures ? 'tool on' : 'tool',
-      title: t('Show only failures'),
-      'aria-pressed': String(onlyFailures),
-      onClick: () => {
-        onlyFailures = !onlyFailures;
-        render();
-      },
-    },
-    h('span', { className: 'icon icon-filter' }),
-  );
-  const parts = [
-    failed > 0 && h('span', { className: 'failed' }, t('{0} failed', failed)),
-    count('passed') > 0 && h('span', { className: 'passed' }, t('{0} passed', count('passed'))),
-    count('skipped') > 0 && h('span', {}, t('{0} skipped', count('skipped'))),
-    run.running && h('span', {}, t('Running…')),
-  ];
+function tool(icon: string | HTMLElement, title: string, onClick: (event: MouseEvent) => void, { disabled = false, on }: { disabled?: boolean; on?: boolean } = {}): HTMLElement {
+  return h('button', { className: `tool${on ? ' on' : ''}`, title, disabled, onClick, 'aria-pressed': on === undefined ? undefined : String(on) }, typeof icon === 'string' ? h('span', { className: `icon icon-${icon}` }) : icon);
+}
+
+const separator = (): HTMLElement => h('span', { className: 'separator' });
+
+/** A menu under a button; `current`: the line with a check mark. */
+function menu(button: HTMLElement, items: { label: (Node | string)[]; current: boolean; run: () => void }[]): void {
+  closeMenu();
+  const { left, bottom } = button.getBoundingClientRect();
+  const popup = h('div', { className: 'menu', role: 'menu', style: `left:${left}px;top:${bottom + 2}px` });
+  for (const item of items) {
+    const line = h('div', { className: 'item', role: 'menuitem', onClick: () => (closeMenu(), item.run()) }, h('span', { className: `check${item.current ? ' icon icon-check' : ''}` }));
+    line.append(...item.label);
+    popup.append(line);
+  }
+  document.body.append(popup);
+}
+const closeMenu = (): void => document.querySelector('.menu')?.remove();
+
+const SORTS: [SortBy, string][] = [
+  ['none', t('In the Order of the Files')],
+  ['name', t('Alphabetically')],
+  ['duration', t('By Duration')],
+];
+
+/** Opens or closes every block, as far as the tests. */
+function setAll(open: boolean): void {
+  const set = (node: TreeNode): void => {
+    if (!node.test) {
+      toggled.set(node.id, open);
+      node.children.forEach(set);
+    }
+  };
+  tree.forEach(set);
+  toggled.set(ROOT, true);
+  render();
+}
+
+/** The failure after or before the selected row, in the order shown. */
+function nextFailure(step: 1 | -1): void {
+  const all: string[] = [];
+  const add = (node: TreeNode): void => (node.test ? void all.push(node.id) : node.children.forEach(add));
+  tree.forEach(add);
+  const failed = new Set(run.tests.filter((test) => test.state === 'failed').map((test) => test.id));
+  const at = all.indexOf(selected);
+  const id = (step > 0 ? all.slice(at + 1) : all.slice(0, Math.max(0, at)).reverse()).find((test) => failed.has(test));
+  if (id !== undefined) {
+    run.tests.find((test) => test.id === id)!.parents.forEach((parent) => toggled.set(parent.id, true));
+    toggled.set(ROOT, true);
+    select(id, true);
+  }
+}
+
+function renderBar(): void {
   const none = run.tests.length === 0;
-  toolbar.replaceChildren(
-    tool('debug-rerun', t('Rerun'), { type: 'rerun' }, run.running || none),
-    tool('debug-restart', t('Rerun Failed Tests'), { type: 'rerunFailed' }, run.running || failed === 0),
-    tool('debug-stop', t('Stop'), { type: 'stop' }, !run.running),
-    filter,
-    h('span', { className: 'summary' }, ...parts),
+  const failed = count('failed');
+  bar.replaceChildren(
+    h('span', { className: 'name', title: run.name }, run.name),
+    tool('debug-rerun', t('Rerun'), () => post({ type: 'rerun' }), { disabled: run.running || none }),
+    tool(h('span', { className: 'icon icon-debug-rerun failed-only' }), t('Rerun Failed Tests'), () => post({ type: 'rerunFailed' }), { disabled: run.running || failed === 0 }),
+    tool('refresh', t('Toggle Auto-Test: runs again each time a file is saved'), () => post({ type: 'autoTest', on: !run.autoTest }), { disabled: none, on: run.autoTest }),
+    tool('debug-stop', t('Stop'), () => post({ type: 'stop' }), { disabled: !run.running }),
+    separator(),
+    tool('check', t('Show Passed'), () => setOptions({ passed: !options.passed }), { on: options.passed }),
+    tool(h('span', { className: 'state skipped' }), t('Show Ignored'), () => setOptions({ skipped: !options.skipped }), { on: options.skipped }),
+    separator(),
+    tool('list-flat', t('Sort By'), (event) => menu(event.currentTarget as HTMLElement, SORTS.map(([sort, label]) => ({ label: [label], current: options.sort === sort, run: () => setOptions({ sort }) }))), { disabled: none }),
+    tool('expand-all', t('Expand All'), () => setAll(true), { disabled: none }),
+    tool('collapse-all', t('Collapse All'), () => setAll(false), { disabled: none }),
+    tool('arrow-up', t('Previous Failed Test'), () => nextFailure(-1), { disabled: failed === 0 }),
+    tool('arrow-down', t('Next Failed Test'), () => nextFailure(1), { disabled: failed === 0 }),
+    tool(
+      'history',
+      t('Test History'),
+      (event) => menu(event.currentTarget as HTMLElement, run.history.map(({ id, name, state, time }) => ({ label: [stateIcon(state), h('span', { className: 'label' }, name), h('span', { className: 'time' }, time)], current: id === run.id, run: () => post({ type: 'show', id }) }))),
+      { disabled: run.history.length === 0 },
+    ),
   );
+}
+
+function renderSummary(): void {
+  const total = run.tests.length;
+  const [failed, passed, skipped] = [count('failed'), count('passed'), count('skipped')];
+  const done = failed + passed + skipped;
+  const parts = [
+    failed > 0 && (failed === 1 ? t('{0} test failed', failed) : t('{0} tests failed', failed)),
+    passed > 0 && (failed > 0 ? t('{0} passed', passed) : passed === 1 ? t('{0} test passed', passed) : t('{0} tests passed', passed)),
+    run.notRun ? t('The tests did not run') : skipped > 0 && t('{0} ignored', skipped),
+  ].filter((part) => part !== false);
+  const time = run.tests.reduce((sum, test) => sum + (test.ms ?? 0), 0);
+  const totals = run.running ? t('{0} of {1} tests', done, total) : [total === 1 ? t('{0} test total', total) : t('{0} tests total', total), duration(time)].join(', ');
+  summary.replaceChildren(
+    ...(total === 0
+      ? []
+      : [stateIcon(run.running ? 'running' : run.notRun || failed > 0 ? 'failed' : passed > 0 ? 'passed' : 'skipped'), h('span', { className: 'counts' }, [run.stopped && t('Stopped'), ...parts].filter(Boolean).join(', ')), h('span', { className: 'total' }, totals)]),
+  );
+  progress.className = `progress ${run.notRun || failed > 0 ? 'failed' : run.stopped ? 'stopped' : 'passed'}`;
+  (progress.firstElementChild as HTMLElement).style.width = total === 0 ? '0' : `${(100 * (run.running ? done : total)) / total}%`;
 }
 
 function rowElement({ node, depth, open }: Row): HTMLElement {
   const element = h(
     'div',
-    { className: `row ${node.state}${node.id === selected ? ' selected' : ''}`, role: 'treeitem', 'aria-level': String(depth + 1), 'aria-selected': String(node.id === selected), title: t(STATE_NAME[node.state]) },
+    { className: `row${node.id === selected ? ' selected' : ''}`, role: 'treeitem', 'aria-level': String(depth + 1), 'aria-selected': String(node.id === selected), 'data-id': node.id, title: node.label },
     h('span', { className: `chevron${node.test ? '' : ` icon icon-chevron-${open ? 'down' : 'right'}`}` }),
-    h('span', { className: 'state' }, STATE_ICON[node.state]),
+    stateIcon(node.state),
     h('span', { className: 'name' }, node.label),
-    node.ms !== undefined && h('span', { className: 'time' }, duration(node.ms)),
+    node.ms !== undefined && finished(node.state) && h('span', { className: 'time' }, duration(node.ms)),
   );
   if (!node.test) {
     element.setAttribute('aria-expanded', String(open));
   }
-  element.dataset.id = node.id;
   element.style.paddingLeft = `${4 + depth * 16}px`;
   return element;
 }
 
-function renderDetail(): void {
-  const test = run.tests.find((x) => x.id === selected);
-  if (!test || !detail || detail.id !== selected) {
-    pane.replaceChildren(h('div', { className: 'empty' }, run.tests.length === 0 ? t('Run All Tests, in the menu of a folder of the Project view, shows its results here.') : t('Select a test to see its error or its output.')));
+/** Lines of the console: the frames of libraries folded, the others with a link. */
+function consoleNodes(content: string): Node[] {
+  return foldFrames(content.split('\n')).flatMap(({ library, lines }) => {
+    if (library) {
+      const label = h('button', { className: 'fold', title: t('Click to expand') }, lines.length === 1 ? t('<{0} internal line>', 1) : t('<{0} internal lines>', lines.length));
+      const block = h('div', { className: 'folded' }, label);
+      label.addEventListener('click', () => block.replaceWith(linked(lines.join('\n'))));
+      return [block];
+    }
+    const first = run.notRun ? lines.findIndex((line) => line.startsWith('[ERROR]')) : -1;
+    if (first < 0) {
+      return [linked(lines.join('\n'))];
+    }
+    const error = linked(lines.slice(first).join('\n'));
+    error.classList.add('error');
+    return [...(first > 0 ? [linked(lines.slice(0, first).join('\n'))] : []), error];
+  });
+}
+
+function linked(content: string): HTMLElement {
+  const block = h('div', {});
+  let end = 0;
+  for (const { start, end: after, file, java, line } of stackFrames(content)) {
+    if (start >= end) {
+      const link = h('a', { href: '#' }, content.slice(start, after));
+      link.dataset.target = JSON.stringify({ file, java, line });
+      block.append(content.slice(end, start), link);
+      end = after;
+    }
+  }
+  block.append(content.slice(end) || (end === 0 ? '\n' : ''));
+  return block;
+}
+
+const lastLines = (content: string): string => content.split('\n').slice(-MAX_LINES).join('\n');
+
+function renderText(): void {
+  currentLink = -1;
+  const top = text.scrollTop;
+  if (selected === ROOT) {
+    text.replaceChildren(...(output ? consoleNodes(lastLines(output.replace(/\n$/, ''))) : [h('div', { className: 'empty' }, run.id === 0 ? t('Run All Tests, in the menu of a folder of the Project view, shows its results here.') : run.running ? t('Running…') : t('No output'))]));
+    text.scrollTop = following ? text.scrollHeight : top;
+    if (run.notRun && following) {
+      // The first error: Maven writes its advice after them.
+      const error = text.querySelector<HTMLElement>('.error');
+      text.scrollTop += error ? error.getBoundingClientRect().top - text.getBoundingClientRect().top : 0;
+    }
     return;
   }
-  const { expected, actual, message, links, output } = detail;
-  const text = h('pre', { className: 'message' });
-  let end = 0;
-  links.forEach((link, index) => {
-    text.append((message ?? '').slice(end, link.start), h('a', { href: '#', 'data-index': String(index) }, (message ?? '').slice(link.start, link.end)));
-    end = link.end;
-  });
-  text.append((message ?? '').slice(end));
-  pane.replaceChildren(
-    ...(expected !== undefined && actual !== undefined
-      ? [h('div', { className: 'comparison' }, h('span', {}, t('Expected')), h('pre', { className: 'expected' }, expected), h('span', {}, t('Actual')), h('pre', { className: 'actual' }, actual))]
-      : []),
-    ...(message ? [text] : []),
-    ...(output ? [h('div', { className: 'heading' }, t('Output')), h('pre', {}, output)] : []),
-    ...(message || output ? [] : [h('div', { className: 'empty' }, t(STATE_NAME[test.state]))]),
+  if (detail?.id !== selected) {
+    return; // on its way
+  }
+  const { expected, actual, text: said } = detail;
+  const state = rows.find((row) => row.node.id === selected)?.node.state ?? 'passed';
+  text.replaceChildren(
+    ...(expected !== undefined && actual !== undefined ? [h('div', { className: 'comparison' }, h('span', {}, t('Expected')), h('span', { className: 'expected' }, expected), h('span', {}, t('Actual')), h('span', { className: 'actual' }, actual))] : []),
+    ...(said ? consoleNodes(said) : [h('div', { className: 'empty' }, finished(state) ? t('No output') : t('Running…'))]),
+  );
+  text.scrollTop = 0;
+}
+
+/** Up and down the stack trace: opens the file of each frame in turn. */
+function nextFrame(step: 1 | -1): void {
+  const links = [...text.querySelectorAll('a')];
+  const next = links[currentLink + step] as HTMLAnchorElement | undefined;
+  if (next) {
+    currentLink += step;
+    next.scrollIntoView({ block: 'nearest' });
+    openLink(next);
+  }
+}
+
+function openLink(link: HTMLElement): void {
+  text.querySelector('a.current')?.classList.remove('current');
+  link.classList.add('current');
+  post({ type: 'link', target: JSON.parse(link.dataset.target!) as FrameTarget, test: selected === ROOT ? undefined : selected });
+}
+
+function renderSide(): void {
+  text.classList.toggle('wrap', options.wrap);
+  side.replaceChildren(
+    tool('arrow-up', t('Up the Stack Trace'), () => nextFrame(-1)),
+    tool('arrow-down', t('Down the Stack Trace'), () => nextFrame(1)),
+    tool('menu', t('Soft-Wrap'), () => setOptions({ wrap: !options.wrap }), { on: options.wrap }),
+    tool('desktop-download', t('Scroll to the End'), () => {
+      following = true;
+      text.scrollTop = text.scrollHeight;
+    }),
+    tool('trash', t('Clear All'), () => {
+      if (selected === ROOT) {
+        output = '';
+      }
+      text.replaceChildren();
+    }),
   );
 }
 
 function render(): void {
   rows = visibleRows();
-  renderToolbar();
+  renderBar();
+  renderSummary();
+  renderSide();
   const top = list.scrollTop;
   list.replaceChildren(...rows.map(rowElement));
   list.scrollTop = top;
-  renderDetail();
+}
+
+/** Asks what the tests of a row said. */
+function ask(): void {
+  if (selected !== ROOT) {
+    const tests = run.tests.filter((test) => test.id === selected || test.parents.some((parent) => parent.id === selected));
+    post({ type: 'select', id: selected, tests: tests.map((test) => test.id) });
+  }
 }
 
 function select(id: string, reveal = false): void {
   selected = id;
-  if (run.tests.some((test) => test.id === id)) {
-    post({ type: 'select', id });
-  }
+  following = true;
+  ask();
   render();
+  renderText();
   if (reveal) {
     list.querySelector('.row.selected')?.scrollIntoView({ block: 'nearest' });
   }
@@ -212,38 +395,55 @@ list.addEventListener('keydown', (event) => {
   event.preventDefault();
 });
 
-pane.addEventListener('click', (event) => {
-  const index = (event.target as HTMLElement).dataset.index;
-  if (index !== undefined && detail) {
+text.addEventListener('click', (event) => {
+  const link = (event.target as HTMLElement).closest<HTMLElement>('a');
+  if (link) {
     event.preventDefault();
-    post({ type: 'link', id: detail.id, index: Number(index) });
+    currentLink = [...text.querySelectorAll('a')].indexOf(link as HTMLAnchorElement);
+    openLink(link);
   }
 });
+text.addEventListener('scroll', () => (following = text.scrollTop + text.clientHeight >= text.scrollHeight - 4));
+document.addEventListener('mousedown', (event) => !(event.target as HTMLElement).closest('.menu') && closeMenu());
+document.addEventListener('keydown', (event) => event.key === 'Escape' && closeMenu());
+window.addEventListener('blur', closeMenu);
 
 window.addEventListener('message', (event: MessageEvent<ToTestsWebview>) => {
   const message = event.data;
   if (message.type === 'detail') {
     if (message.detail.id === selected) {
       detail = message.detail;
-      renderDetail();
+      renderText();
     }
     return;
   }
-  const ended = run.running && !message.run.running;
-  if (!run.running && message.run.running) {
-    toggled.clear();
-    selected = undefined;
-    detail = undefined;
+  if (message.type === 'output') {
+    if (message.id === run.id) {
+      output = message.all ? message.text : output + message.text;
+      if (selected === ROOT) {
+        renderText();
+      }
+    }
+    return;
   }
+  const before = run;
   run = message.run;
-  if (run.selected && (ended || selected === undefined)) {
-    select(run.selected, true);
-  } else if (ended && selected) {
-    select(selected);
+  if (run.id !== before.id) {
+    toggled.clear();
+    detail = undefined;
+    output = '';
+    select(run.selected ?? ROOT, true);
+  } else if (before.running && !run.running) {
+    // At the end, the first failure, unless another test was chosen meanwhile.
+    select(selected === ROOT && run.selected !== undefined ? run.selected : selected, true);
   } else {
     render();
+    if (run.running) {
+      ask(); // the selected test may have its result now
+    }
   }
 });
 
 render();
+renderText();
 post({ type: 'ready' });

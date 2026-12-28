@@ -196,7 +196,7 @@ export function mavenRunArgs(classes: readonly TestClass[], packages: readonly s
   const named = !packages || fits(classes) ? classes : fits(simple) ? simple : packages;
   const [, ...args] = mavenTestArgs(reactor.selectors ? named : (packages ?? classes));
   return [
-    '-B', // no -q: the output says which module is running
+    '-B',
     ...(reactor.selectors ? ['-pl', reactor.selectors.map((s) => s || '.').join(','), '-am'] : []),
     ...args,
     // A failed test must not leave out the modules that come after.
@@ -206,7 +206,7 @@ export function mavenRunArgs(classes: readonly TestClass[], packages: readonly s
 
 /** Maven arguments running packages (`com/acme/**`), or test classes, or some methods of them. */
 export function mavenTestArgs(tests: readonly (string | TestClass)[]): string[] {
-  return ['-q', 'test', `-Dtest=${testFilter(tests)}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
+  return ['-B', 'test', `-Dtest=${testFilter(tests)}`, '-Dsurefire.failIfNoSpecifiedTests=false'];
 }
 
 function testFilter(tests: readonly (string | TestClass)[]): string {

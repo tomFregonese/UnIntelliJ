@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { jsResults, resultOf, surefireResults } from '../../src/testing/results';
+import { jsResults, resultOf, surefireOutput, surefireResults } from '../../src/testing/results';
 
 const surefire = `<?xml version="1.0" encoding="UTF-8"?>
 <testsuite name="demo.SumTest" tests="5">
@@ -36,6 +36,7 @@ describe('test results', () => {
       outcome: 'failed',
       ms: 5,
       message: 'org.opentest4j.AssertionFailedError: sum ==> expected: <3> but was: <2>\n\tat demo.SumTest.fails(SumTest.java:12)',
+      stack: expect.stringContaining('org.junit.jupiter.api.Assertions.assertEquals'),
       line: 11,
       expected: '3',
       actual: '2',
@@ -76,5 +77,33 @@ describe('test results', () => {
     expect(resultOf(['sum', 'later'], tests)).toMatchObject({ outcome: 'skipped' });
     expect(resultOf(['adds'], tests)).toBeUndefined();
     expect(jsResults(json, 'c:\\app\\broken.test.ts')).toEqual({ tests: [], error: 'Cannot find module' });
+  });
+});
+
+describe("Maven's output, without reports", () => {
+  it('gives the failures of the classes that ran, as Surefire 3 writes them', () => {
+    const output = `[INFO] Running com.acme.ATest
+[ERROR] Tests run: 3, Failures: 1, Errors: 1, Skipped: 0, Time elapsed: 0.05 s <<< FAILURE! -- in com.acme.ATest
+[ERROR] com.acme.ATest.adds -- Time elapsed: 0.012 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <5> but was: <4>
+\tat com.acme.ATest.adds(ATest.java:12)
+
+[ERROR] com.acme.ATest.opens(int)[1] -- Time elapsed: 1.5 s <<< ERROR!
+java.lang.NullPointerException
+\tat com.acme.A.open(A.java:3)
+\tat com.acme.ATest.opens(ATest.java:20)
+
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.acme.BTest
+[INFO] Results:`;
+    const classes = surefireOutput(output);
+    expect([...classes.keys()]).toEqual(['com.acme.ATest', 'com.acme.BTest']);
+    expect(resultOf(['adds'], classes.get('com.acme.ATest')!)).toMatchObject({ outcome: 'failed', ms: 12, line: 11, expected: '5', actual: '4' });
+    expect(resultOf(['opens'], classes.get('com.acme.ATest')!)).toMatchObject({ outcome: 'failed', ms: 1500, line: 19 });
+    expect(classes.get('com.acme.BTest')).toEqual([]);
+  });
+
+  it('reads Surefire 2 too', () => {
+    const output = 'Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.1 sec <<< FAILURE! - in com.acme.ATest\nadds(com.acme.ATest)  Time elapsed: 0.016 sec  <<< FAILURE!\njava.lang.AssertionError: no\n\tat com.acme.ATest.adds(ATest.java:9)\n\n';
+    expect(surefireOutput(output).get('com.acme.ATest')).toMatchObject([{ path: ['adds'], outcome: 'failed', ms: 16, line: 8, message: 'java.lang.AssertionError: no\n\tat com.acme.ATest.adds(ATest.java:9)' }]);
   });
 });
