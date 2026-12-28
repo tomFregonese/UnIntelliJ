@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.1
+
+- Search Everywhere: the first letters typed right after double Shift are no longer lost while the window opens.
+- Tests tab, rebuilt after IntelliJ's: it opens when the run starts, with the output of the command and the results of each class as it ends. The terminal stays hidden. A header counts and times the tests, with a progress bar.
+- Tests tab, new buttons: Toggle Auto-Test (runs again when a file is saved), Show Passed, Show Ignored, Sort By, Expand All, Collapse All, Previous and Next Failed Test, Test History; beside the output, Up and Down the Stack Trace, Soft-Wrap, Scroll to the End and Clear All.
+- Tests tab: stack traces have links to the files, and the frames of the JDK and of the test libraries are folded. When the code does not compile, the first error is shown, with a link to its line.
+- Tests tab: when Maven writes no report, the results are read from its output.
+- Maven: `test`, from the Maven window or the Run widget, shows its results in the Tests tab. With other goals or options, it runs in the terminal as before.
+
 ## 0.13.0
 
 - Search Everywhere (double Shift), Go to Class, Go to File, Go to Symbol and Find Action open in a window that looks like IntelliJ's popup, with the same results as before. Test files are on a green background, the letters found are highlighted and the tabs can be clicked. Shift+Enter opens beside.
