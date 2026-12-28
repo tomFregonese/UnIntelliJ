@@ -185,7 +185,7 @@ export const TASK_DEFINITIONS = [
   },
 ];
 
-/** `.pdf` files open in UnIntelliJ's own viewer (pdf.js, bundled: nothing leaves the machine); Search Everywhere is an editor on a file of its own (see `search/searchWindow.ts`). */
+/** `.pdf` files open in UnIntelliJ's own viewer (pdf.js, bundled: nothing leaves the machine); Search Everywhere, Usages and Push Commits are editors on files of their own (see `window/modalWindows.ts`). */
 export const CUSTOM_EDITORS = [
   { viewType: 'unintellij.pdfViewer', displayName: 'PDF Viewer', selector: [{ filenamePattern: '*.pdf' }], priority: 'default' },
   { viewType: 'unintellij.searchEverywhere', displayName: 'Search Everywhere', selector: [{ filenamePattern: 'unintellij-search:**' }], priority: 'option' },

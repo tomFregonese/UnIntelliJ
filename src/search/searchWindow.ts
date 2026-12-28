@@ -1,26 +1,13 @@
-import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
-import { language, t } from '../i18n/i18n';
+import { t } from '../i18n/i18n';
+import { closePanel, isSupported, ModalWindows, pageHtml, pageOptions, Size, START_MS, windowUri } from '../window/modalWindows';
 import { TypedText } from './typedText';
 import type { SearchItem } from './searchEverywhere';
 import type { FromSearchPage, SearchChrome, SearchRow, ToSearchPage } from './searchProtocol';
 
 const OPENING_CONTEXT_KEY = 'unintellij.searchEverywhereOpening';
-const VIEW_TYPE = 'unintellij.searchEverywhere';
-const SCHEME = 'unintellij-search';
-/** The editor group in the middle of the window, where VS Code shows its own settings. */
-const MODAL_GROUP = -4;
-/** First version of VS Code that opens the editor of an extension there. */
-const FIRST_VERSION = [1, 113] as const;
 const SIZE_KEY = 'searchEverywhere.size';
-const DEFAULT_SIZE = { width: 720, height: 600 };
-/** Title bar and borders that VS Code draws around the page. */
-const FRAME = { width: 2, height: 34 };
-/** How long to wait for the editor to be the active one again once the window is closed. */
-const REFOCUS_MS = 500;
-
-/** A page that has not started by then never will: VS Code opened something else, or nothing. */
-const START_MS = 3000;
+const DEFAULT_SIZE: Size = { width: 720, height: 600 };
 
 /** What Search Everywhere needs of its popup: VS Code's Quick Pick, or {@link SearchWindow}. */
 export interface SearchPopup {
@@ -50,97 +37,31 @@ export interface SearchWindowActions {
   find(): void;
 }
 
-function isSupported(): boolean {
-  const [major, minor] = vscode.version.split('.').map(Number);
-  return (major > FIRST_VERSION[0] || (major === FIRST_VERSION[0] && minor >= FIRST_VERSION[1])) && vscode.workspace.getConfiguration('workbench.editor').get('useModal') !== 'off';
-}
+/** Opens Search Everywhere in a window that looks like IntelliJ's popup: VS Code's Quick Pick has no row background. */
+export class SearchWindows {
+  readonly uri = windowUri('search');
 
-/**
- * Opens Search Everywhere in a page of ours in the middle of the window, which looks like IntelliJ's popup: VS Code's
- * Quick Pick has no row background. The page is a custom editor, the only one that VS Code opens there, on a file that
- * exists only for that.
- */
-export class SearchWindows implements vscode.Disposable {
-  private opening: SearchWindow | undefined;
-  private readonly files = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
-  private readonly disposables: vscode.Disposable[] = [];
-  /** VS Code writes the folder of the file after the title: a no-break space, not seen. */
-  readonly uri = vscode.Uri.from({ scheme: SCHEME, path: '\u00a0/search' });
-
-  constructor(
-    private readonly context: vscode.ExtensionContext,
-    private readonly log: vscode.LogOutputChannel,
-  ) {
-    const readOnly = () => {
-      throw vscode.FileSystemError.NoPermissions(this.uri);
-    };
-    this.disposables.push(
-      this.files,
-      vscode.workspace.registerFileSystemProvider(
-        SCHEME,
-        {
-          onDidChangeFile: this.files.event,
-          watch: () => new vscode.Disposable(() => undefined),
-          stat: () => ({ type: vscode.FileType.File, ctime: 0, mtime: 0, size: 0 }),
-          readFile: () => new Uint8Array(),
-          readDirectory: () => [],
-          createDirectory: readOnly,
-          writeFile: readOnly,
-          delete: readOnly,
-          rename: readOnly,
-        },
-        { isReadonly: true },
-      ),
-      vscode.window.registerCustomEditorProvider(
-        VIEW_TYPE,
-        {
-          openCustomDocument: (uri) => ({ uri, dispose: () => undefined }),
-          resolveCustomEditor: (_document, panel) => {
-            const window = this.opening;
-            this.opening = undefined;
-            if (window) {
-              window.attach(panel);
-            } else {
-              panel.dispose(); // not opened by a search
-            }
-          },
-        },
-        { supportsMultipleEditorsPerDocument: false },
-      ),
-    );
-  }
+  constructor(private readonly windows: ModalWindows) {}
 
   /** The window, or undefined where VS Code has none: an older version, or the user turned it off. */
   create(actions: SearchWindowActions, onFailure: (value: string) => void): SearchWindow | undefined {
-    return isSupported() ? new SearchWindow(this, this.context.extensionUri, actions, onFailure) : undefined;
+    return isSupported() ? new SearchWindow(this, this.windows.extensionUri, actions, onFailure) : undefined;
   }
 
-  async open(window: SearchWindow): Promise<void> {
-    this.opening = window;
-    const size = this.context.globalState.get(SIZE_KEY, DEFAULT_SIZE);
-    // VS Code's own command: `vscode.openWith` cannot name this group.
-    await vscode.commands.executeCommand('_workbench.openWith', this.uri, VIEW_TYPE, [MODAL_GROUP, { modal: { size, maximized: false } }]);
+  open(window: SearchWindow): Promise<void> {
+    return this.windows.open(this.uri, SIZE_KEY, DEFAULT_SIZE, (panel) => window.attach(panel));
   }
 
-  /** The window did not open as it should: what VS Code may have opened in its place is closed. */
-  async giveUp(reason: string): Promise<void> {
-    this.opening = undefined;
-    this.log.warn(`Search Everywhere: no window in this VS Code, Quick Pick used instead: ${reason}`);
-    const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs);
-    await vscode.window.tabGroups.close(tabs.filter(({ input }) => (input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText) && input.uri.scheme === SCHEME));
+  giveUp(reason: string): Promise<void> {
+    return this.windows.giveUp('Search Everywhere', reason);
   }
 
-  /** A deleted file leaves the closed editors and the history: Reopen Closed Tab must not bring the search back. */
   forget(): void {
-    this.files.fire([{ type: vscode.FileChangeType.Deleted, uri: this.uri }]);
+    this.windows.forget(this.uri);
   }
 
-  saveSize(size: { width: number; height: number }): void {
-    void this.context.globalState.update(SIZE_KEY, size);
-  }
-
-  dispose(): void {
-    this.disposables.forEach((d) => d.dispose());
+  saveSize(size: Size): void {
+    this.windows.saveSize(SIZE_KEY, size);
   }
 }
 
@@ -161,7 +82,7 @@ export class SearchWindow implements SearchPopup {
   private readonly sent = new Map<number, readonly SearchItem[]>();
   private chromeShown: SearchChrome | undefined;
   private isBusy = false;
-  private size: { width: number; height: number } | undefined;
+  private size: Size | undefined;
   private readonly hadEditor = vscode.window.activeTextEditor !== undefined;
   private readonly changeValue = new vscode.EventEmitter<string>();
   private readonly accept = new vscode.EventEmitter<void>();
@@ -287,33 +208,22 @@ export class SearchWindow implements SearchPopup {
     }
     this.panel = panel;
     panel.title = t('Search Everywhere');
-    panel.webview.options = { enableScripts: true, localResourceRoots: ['dist', 'media', 'icons'].map((d) => vscode.Uri.joinPath(this.extensionUri, d)) };
+    panel.webview.options = pageOptions(this.extensionUri);
     panel.webview.onDidReceiveMessage((message: FromSearchPage) => this.onMessage(message));
     panel.onDidDispose(() => {
       this.panel = undefined;
       this.end();
     });
-    panel.webview.html = this.html(panel.webview);
+    const field = `<input type="text" class="query" autofocus spellcheck="false" aria-label="${t('Search Everywhere')}">`;
+    panel.webview.html = pageHtml(panel.webview, this.extensionUri, { title: panel.title, page: 'search', body: field });
     this.showField();
   }
 
   async hide(): Promise<void> {
     const { panel } = this;
     this.end();
-    if (!panel) {
-      return;
-    }
-    panel.dispose();
-    if (this.hadEditor && !vscode.window.activeTextEditor) {
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(() => done(), REFOCUS_MS);
-        const listener = vscode.window.onDidChangeActiveTextEditor((editor) => editor && done());
-        const done = (): void => {
-          clearTimeout(timer);
-          listener.dispose();
-          resolve();
-        };
-      });
+    if (panel) {
+      await closePanel(panel, this.hadEditor);
     }
   }
 
@@ -378,7 +288,7 @@ export class SearchWindow implements SearchPopup {
         this.actions.find();
         break;
       case 'size':
-        this.size = { width: message.width + FRAME.width, height: message.height + FRAME.height };
+        this.size = message;
         break;
       case 'close':
         void this.hide();
@@ -425,26 +335,5 @@ export class SearchWindow implements SearchPopup {
       code: item.remember?.kind === 'text',
       toSide: item.buttons !== undefined,
     };
-  }
-
-  private html(webview: vscode.Webview): string {
-    const nonce = randomBytes(16).toString('base64');
-    const uri = (...segments: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, ...segments));
-    return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; font-src ${webview.cspSource}; img-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${t('Search Everywhere')}</title>
-<link rel="stylesheet" href="${uri('media', 'product-icons.css')}">
-<link rel="stylesheet" href="${uri('media', 'controls.css')}">
-<link rel="stylesheet" href="${uri('media', 'search.css')}">
-</head>
-<body data-vscode-context='{"preventDefaultContextMenuItems": true}' data-lang="${language()}" data-icons="${uri('icons')}">
-<div id="app"><input type="text" class="query" autofocus spellcheck="false" aria-label="${t('Search Everywhere')}"></div>
-<script nonce="${nonce}" src="${uri('dist', 'webview', 'search.js')}"></script>
-</body>
-</html>`;
   }
 }

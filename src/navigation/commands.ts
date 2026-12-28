@@ -9,6 +9,7 @@ import { SearchEverywhere, TabId } from '../search/searchEverywhere';
 import { SearchWindows } from '../search/searchWindow';
 import { JavaServer } from '../settings/javaServer';
 import { AngularNavigation } from './angular';
+import { ModalWindows } from '../window/modalWindows';
 import { PopupBridge } from './popupBridge';
 import { Usages } from './usages';
 
@@ -19,7 +20,7 @@ export interface Navigation {
 }
 
 /** Search Everywhere, Go to Class/File/Symbol, Find Action, Recent Files/Locations, File Structure. */
-export function registerNavigationCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, javaServer: JavaServer, bridge?: PopupBridge): Navigation {
+export function registerNavigationCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, javaServer: JavaServer, windows: ModalWindows, bridge?: PopupBridge): Navigation {
   const projectIndex = new ProjectIndex(context.extensionUri, context.storageUri, log);
   if (context.storageUri) {
     // The file list saved by 0.7.2 and 0.7.3, replaced by the project index.
@@ -28,8 +29,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
   const fileIndex = new FileIndex();
   const history = new NavigationHistory(context.workspaceState);
   const chosen = new ChosenResults(context.workspaceState);
-  const windows = new SearchWindows(context, log);
-  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint(), chosen, projectIndex, windows);
+  const searchEverywhere = new SearchEverywhere(context.extensionUri, fileIndex, history, log, () => javaServer.searchHint(), chosen, projectIndex, new SearchWindows(windows));
   const recent = new RecentPopups(context.extensionUri, history);
   const open = (tab: TabId) => () => searchEverywhere.show(tab);
   return {
@@ -41,7 +41,6 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       history,
       chosen,
       searchEverywhere,
-      windows,
       vscode.commands.registerCommand('unintellij.searchEverywhere', open('all')),
       vscode.commands.registerCommand('unintellij.gotoClass', open('classes')),
       vscode.commands.registerCommand('unintellij.gotoFile', open('files')),
@@ -55,7 +54,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.recentLocations', () => recent.showRecentLocations()),
       vscode.commands.registerCommand('unintellij.fileStructure', () => showFileStructure(context.extensionUri)),
       vscode.commands.registerCommand('unintellij.invalidateCaches', () => invalidateCaches(projectIndex)),
-      ...new Usages(context.extensionUri, bridge).register(),
+      ...new Usages(context.extensionUri, windows, bridge).register(),
       new AngularNavigation(),
     ],
   };

@@ -5,7 +5,8 @@ import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
 import { validateBranchName } from './branchesLogic';
-import { ChangedFile, layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
+import { layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
+import { openCommitDiff } from './commitDiff';
 import { VcsService } from './vcsService';
 import { squashMessage } from './historyRewriteLogic';
 import { fileIconPath } from '../search/fileIcons';
@@ -206,28 +207,10 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
           await this.saveMessage(message.hashes, message.message);
           break;
         case 'openDiff':
-          await this.openDiff(message.hash, message.file);
+          await openCommitDiff(this.vcs, `${message.hash}^`, message.hash, message.file);
           break;
       }
     });
-  }
-
-  private async openDiff(hash: string, file: ChangedFile): Promise<void> {
-    const api = this.vcs.gitApi;
-    const root = this.vcs.repository?.rootUri;
-    if (!api || !root) {
-      return;
-    }
-    const after = vscode.Uri.joinPath(root, file.path);
-    const before = vscode.Uri.joinPath(root, file.oldPath ?? file.path);
-    const title = `${path.basename(file.path)} (${short(hash)}^ ↔ ${short(hash)})`;
-    if (file.status === 'A') {
-      await vscode.window.showTextDocument(api.toGitUri(after, hash), { preview: true });
-    } else if (file.status === 'D') {
-      await vscode.window.showTextDocument(api.toGitUri(before, `${hash}^`), { preview: true });
-    } else {
-      await vscode.commands.executeCommand('vscode.diff', api.toGitUri(before, `${hash}^`), api.toGitUri(after, hash), title, { preview: true });
-    }
   }
 
   private async run(title: string, args: string[]): Promise<void> {

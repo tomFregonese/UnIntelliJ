@@ -38,6 +38,8 @@
     "test/unit/conflictsWebview.test.ts",
     "test/unit/projectWebview.test.ts",
     "test/unit/testsWebview.test.ts",
-    "test/unit/searchWebview.test.ts"
+    "test/unit/searchWebview.test.ts",
+    "test/unit/usagesWebview.test.ts",
+    "test/unit/pushWebview.test.ts"
   ]
 }

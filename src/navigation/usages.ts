@@ -6,11 +6,13 @@ import { PopupBridge } from './popupBridge';
 import { t } from '../i18n/i18n';
 import { fileIconPath } from '../search/fileIcons';
 import { openLocation } from '../search/searchEverywhere';
+import { FromUsagesPage, UsageRow, UsagesMessage } from './usagesProtocol';
+import { isSupported, ModalPage, ModalWindows } from '../window/modalWindows';
 import { covers, ctrlClickTarget, importLines, isTestPath, matchRange, Spot, usagesOf } from './usagesLogic';
-
 
 /** More would make the popup slow to fill and useless to read (IntelliJ also pages them). */
 const MAX_USAGES = 500;
+const WINDOW_SIZE = { width: 860, height: 480 };
 
 type Located = Spot & { uri: vscode.Uri };
 
@@ -35,10 +37,12 @@ export class Usages {
   /** The usages shown in the window's popup, by popup id (the newest only). */
   private shown: { id: number; spots: Located[]; more?: () => void } | undefined;
   private popups = 0;
+  private window: ModalPage<UsagesMessage, FromUsagesPage> | undefined;
   private readonly icons = new Map<string, string>();
 
   constructor(
     private readonly extensionUri: vscode.Uri,
+    private readonly windows: ModalWindows,
     private readonly bridge?: PopupBridge,
   ) {
     this.colors = new CodeColors(extensionUri);
@@ -53,13 +57,8 @@ export class Usages {
               if (message.type === 'theme' && Array.isArray(message.classes)) {
                 this.colors.setWindowClasses(message.classes.filter((c) => typeof c === 'string'));
               }
-              const spot = message.type === 'open' && this.shown?.id === message.id ? this.shown.spots[message.index] : undefined;
-              if (message.type === 'open' && this.shown?.id === message.id && message.index === this.shown.spots.length) {
-                this.shown.more?.();
-              }
-              if (spot) {
-                this.shown = undefined;
-                void openLocation(spot.uri, message.type === 'open' && message.toSide, new vscode.Position(spot.start.line, spot.start.character), spot.end.line === spot.start.line ? spot.end.character - spot.start.character : 0);
+              if (message.type === 'open') {
+                this.onOpen(message);
               }
             }),
           ]
@@ -71,6 +70,23 @@ export class Usages {
       // this provider answers it on a declaration by showing the usages popup instead of the peek view.
       vscode.languages.registerDeclarationProvider('*', { provideDeclaration: (document, position) => this.declarationOrUsages(document, position) }),
     ];
+  }
+
+  /** A row of the popup was chosen. */
+  private onOpen({ id, index, toSide }: Pick<FromUsagesPage, 'id' | 'index' | 'toSide'>): void {
+    if (this.shown?.id !== id) {
+      return;
+    }
+    const { spots, more } = this.shown;
+    if (index === spots.length) {
+      more?.();
+    } else if (spots[index]) {
+      this.shown = undefined;
+      const { uri, start, end } = spots[index];
+      const open = () => openLocation(uri, toSide, new vscode.Position(start.line, start.character), end.line === start.line ? end.character - start.character : 0);
+      // Once the window is closed, or the file would open in it.
+      void (this.window ? this.window.close().then(open) : open());
+    }
   }
 
   private withEditor(run: (document: vscode.TextDocument, position: vscode.Position) => Promise<void>): Promise<void> | undefined {
@@ -102,7 +118,9 @@ export class Usages {
       case 'declaration':
         return openLocation(declarations[0].uri, false, new vscode.Position(declarations[0].start.line, declarations[0].start.character));
       case 'choose':
-        return this.pick(declarations, [], t('Choose Declaration'));
+        if (!(await this.popup(declarations, [], { title: t('Choose Declaration'), symbol: '', scope: '', total: declarations.length }))) {
+          await this.pick(declarations, [], t('Choose Declaration'));
+        }
     }
   }
 
@@ -123,7 +141,7 @@ export class Usages {
     if (usages.length === 1) {
       return openLocation(usages[0].uri, false, new vscode.Position(usages[0].start.line, usages[0].start.character), usages[0].end.character - usages[0].start.character);
     }
-    if (await this.popup(usages.slice(0, MAX_USAGES), imports.slice(0, MAX_USAGES), word, usages.length)) {
+    if (await this.popup(usages.slice(0, MAX_USAGES), imports.slice(0, MAX_USAGES), { title: t('Usages of'), symbol: word, scope: t('in Project Files'), total: usages.length })) {
       return;
     }
     await this.pick(usages, imports, usages.length > MAX_USAGES ? t('Usages of {0} (first {1} of {2})', word, MAX_USAGES, usages.length) : t('Usages of {0} ({1})', word, usages.length));
@@ -144,12 +162,12 @@ export class Usages {
   }
 
   /**
-   * IntelliJ's Show Usages popup, drawn in the window by Islands+ (VS Code's API has no such popup):
-   * each usage's line of code in the editor's colors with the usage marked, its file and line number,
-   * test code on a green background. The last row adds the imports. False when Islands+ is not running in this window.
+   * IntelliJ's Show Usages popup: each usage's line of code in the editor's colors with the usage marked, its file and
+   * line number, test code on a green background. The last row adds the imports. Islands+ draws it at the caret; without
+   * it, it is a window of ours in the middle of VS Code's. False when this VS Code has neither.
    */
-  private async popup(spots: readonly Located[], imports: readonly Located[], word: string, total: number, selected = 0): Promise<boolean> {
-    if (!this.bridge?.connected) {
+  private async popup(spots: readonly Located[], imports: readonly Located[], header: { title: string; symbol: string; scope: string; total: number }, selected = 0): Promise<boolean> {
+    if (!this.bridge?.connected && (!isSupported() || this.windows.failed)) {
       return false;
     }
     const wanted: WantedLines = new Map();
@@ -160,14 +178,14 @@ export class Usages {
     }
     const lines = await this.colors.colorize(wanted);
     const dark = vscode.window.activeColorTheme.kind === vscode.ColorThemeKind.Dark || vscode.window.activeColorTheme.kind === vscode.ColorThemeKind.HighContrast;
-    const rows = await Promise.all(
+    const rows: UsageRow[] = await Promise.all(
       spots.map(async (spot) => {
         const name = path.posix.basename(spot.uri.path);
         const line = lines.get(`${spot.uri.toString()}#${spot.start.line}`);
         return {
           icon: await this.icon(name, dark),
           segments: line?.segments ?? [],
-          match: line ? matchRange(spot, line.indent, ' '.repeat(line.indent) + line.segments.map((s) => s.text).join(''), word) : undefined,
+          match: line ? matchRange(spot, line.indent, ' '.repeat(line.indent) + line.segments.map((s) => s.text).join(''), header.symbol) : undefined,
           file: name,
           line: String(spot.start.line + 1),
           path: vscode.workspace.asRelativePath(spot.uri, true),
@@ -179,18 +197,24 @@ export class Usages {
       rows.push({ icon: '', segments: [{ text: showImports(imports.length) }], match: undefined, file: '', line: '', path: '', test: false });
     }
     const id = ++this.popups;
-    this.shown = { id, spots: [...spots], more: imports.length > 0 ? () => void this.popup([...spots, ...imports], [], word, total + imports.length, spots.length) : undefined };
-    return this.bridge.send({
-      type: 'usages',
-      id,
-      title: t('Usages of'),
-      symbol: word,
-      scope: t('in Project Files'),
-      count: total > spots.length ? t('first {0} of {1} usages', spots.length, total) : t('{0} usages', total),
-      empty: t('Nothing matches'),
-      rows,
-      selected,
-    });
+    const { total } = header;
+    this.shown = { id, spots: [...spots], more: imports.length > 0 ? () => void this.popup([...spots, ...imports], [], { ...header, total: total + imports.length }, spots.length) : undefined };
+    const count = header.symbol === '' ? '' : total > spots.length ? t('first {0} of {1} usages', spots.length, total) : t('{0} usages', total);
+    const message: UsagesMessage = { type: 'usages', id, title: header.title, symbol: header.symbol, scope: header.scope, count, empty: t('Nothing matches'), rows, selected };
+    return this.bridge?.send(message) || this.showWindow(message, () => this.popup(spots, imports, header, selected));
+  }
+
+  /** Shows the usages in the window, opened if it is not. */
+  private async showWindow(message: UsagesMessage, recolor: () => Promise<boolean>): Promise<boolean> {
+    if (this.window?.isOpen) {
+      this.window.post(message);
+      return true;
+    }
+    this.window = new ModalPage(this.windows, 'usages', WINDOW_SIZE, (from) => this.onOpen(from));
+    const { window } = this;
+    window.post(message);
+    const opened = await window.open([message.title, message.symbol].filter(Boolean).join(' '));
+    return opened && window.isOpen && this.colors.setShownTheme(window.theme) ? recolor() : opened;
   }
 
   /** The file's New UI icon as a data URI (the window's page cannot load extension files). */
