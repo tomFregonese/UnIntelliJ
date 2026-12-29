@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FromDatabaseView, TreeRow } from '../../src/database/databaseProtocol';
 
 const sent: FromDatabaseView[] = [];
@@ -35,6 +35,19 @@ describe('Database tool window webview', () => {
   it('shows the rows with their nesting and the menu context of each', () => {
     expect([...document.querySelectorAll('.row .label')].map((l) => l.textContent)).toEqual(['local', 'public', 'person', 'order_line', 'product']);
     expect(JSON.parse(rowEl('table:person').dataset.vscodeContext!)).toMatchObject({ webviewSection: 'table', key: 'table:person' });
+  });
+
+  it('takes the focus back after a refresh, but not from a menu that has the keyboard', async () => {
+    const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    tree().focus();
+    await deliver({ type: 'rows', rows });
+    expect(document.activeElement).toBe(document.body);
+    focused.mockReturnValue(true);
+    window.dispatchEvent(new Event('focus'));
+    expect(document.activeElement).toBe(tree());
+    await deliver({ type: 'rows', rows });
+    expect(document.activeElement).toBe(tree());
+    focused.mockRestore();
   });
 
   it('selects a row on click without redrawing it, so a double-click opens the table', () => {

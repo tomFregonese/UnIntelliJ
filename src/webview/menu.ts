@@ -1,4 +1,4 @@
-/** Popup menus (runs in the webview): IntelliJ's, with a field that searches, groups to fold and submenus. */
+/** Popup menus (runs in the webview): IntelliJ's, with a field that searches, groups to fold, submenus, and trees with check boxes. */
 import { setLanguage, t, type Language } from '../i18n/i18n';
 import { bestLabel, findWords, type FromMenuPage, type MenuRow, type RowGroup, type ToMenuPage } from '../menu/menuProtocol';
 import type { PageMessage } from '../window/pageMessage';
@@ -19,6 +19,23 @@ interface Line {
   /** With their ranks in the row. */
   buttons: { element: HTMLElement; index: number }[];
   group: Group;
+  /** The row that this one is below, in a tree. */
+  parent?: Line;
+  /** Of a row with rows below it. */
+  tree?: Tree;
+  /** Has the words searched for, or a row below it has. */
+  found?: boolean;
+  matches?: boolean;
+}
+
+interface Tree {
+  open: boolean;
+  /** Opened during this search: all its rows show, not only those with the words. */
+  whole: boolean;
+  /** `loading` until the rows are there, `failed` when they cannot be: opening it again asks again. */
+  state?: 'loading' | 'loaded' | 'failed';
+  /** In place of the rows: that they are loading, or why there are none. */
+  note?: Line;
 }
 
 interface Group {
@@ -32,6 +49,11 @@ interface Group {
 class List {
   readonly element = h('div', { role: 'listbox' });
   private groups: Group[] = [];
+  private query = '';
+  /** Buttons of the row that has the most of them. */
+  private places = 0;
+  /** Keeps the place of the arrow on every row. */
+  private isTree = false;
   selected: Line | undefined;
   /** Of the selected line: what Enter presses, once the arrows went to it. */
   button: Line['buttons'][number] | undefined;
@@ -44,40 +66,15 @@ class List {
     let index = 0;
     this.selected = undefined;
     // Rows with fewer buttons than others leave their place empty: the details stay aligned.
-    const buttons = Math.max(0, ...groups.flatMap(({ rows }) => rows.map((row) => row.buttons?.length ?? 0)));
+    this.places = Math.max(0, ...groups.flatMap(({ rows }) => rows.map((row) => row.buttons?.length ?? 0)));
+    this.isTree = groups.some(({ rows }) => rows.some((row) => row.hasChildren));
     this.groups = groups.map(({ label, folded = false, rows }) => {
       const group: Group = { element: h('div', { className: 'group', role: 'group' }), rows: [], folded };
       if (label) {
         const element = h('div', { className: 'line title', role: 'option' }, h('span', { className: 'icon' }), h('span', { className: 'label' }, label));
         group.title = { element, index: -1, buttons: [], group };
       }
-      group.rows = rows.map((row) => {
-        const text = h('span', { className: 'label' }, row.label);
-        const badges = (row.badges ?? []).map((badge) => {
-          const element = h('span', { className: 'badge' }, badge.text);
-          element.style.color = `var(--vscode-${badge.color.replace(/\./g, '-')})`;
-          return element;
-        });
-        const places = (row.buttons ?? []).map((button) =>
-          button ? h('span', { className: `icon icon-${button.icon} button`, role: 'button', title: button.label, 'aria-label': button.label }) : h('span', { className: 'icon' }),
-        );
-        const element = h(
-          'div',
-          { className: `line${row.inert ? ' inert' : ''}`, role: 'option', title: row.label },
-          row.avatar
-            ? h('span', { className: `avatar avatar-${row.avatar.color}`, 'aria-hidden': 'true' }, row.avatar.text)
-            : row.image
-              ? h('span', { className: `image image-${row.image}`, 'aria-hidden': 'true' })
-              : h('span', { className: `icon${row.icon ? ` icon-${row.icon}` : ''}` }),
-          text,
-          ...badges,
-          h('span', { className: 'detail' }, row.detail),
-          ...Array.from({ length: buttons - (row.buttons?.length ?? 0) }, () => h('span', { className: 'icon' })),
-          ...places,
-          row.hasSubmenu && h('span', { className: 'icon icon-chevron-right arrow' }),
-        );
-        return { element, row, index: index++, label: text, buttons: places.map((element, index) => ({ element, index })).filter(({ index }) => row.buttons![index]), group };
-      });
+      group.rows = rows.map((row) => this.line(row, index++, group));
       group.element.append(...(group.title ? [group.title.element] : []), ...group.rows.map((line) => line.element));
       return group;
     });
@@ -86,6 +83,127 @@ class List {
     const start = this.lines().find((line) => line.row?.selected);
     if (start) {
       this.select(start);
+    }
+    this.groups.flatMap(({ rows }) => rows).forEach((line) => line.row!.open && this.open(line));
+  }
+
+  private line(row: MenuRow, index: number, group: Group, parent?: Line): Line {
+    const text = h('span', { className: 'label' }, row.label);
+    const badges = (row.badges ?? []).map((badge) => {
+      const element = h('span', { className: 'badge' }, badge.text);
+      element.style.color = `var(--vscode-${badge.color.replace(/\./g, '-')})`;
+      return element;
+    });
+    const places = (row.buttons ?? []).map((button) =>
+      button ? h('span', { className: `icon icon-${button.icon} button`, role: 'button', title: button.label, 'aria-label': button.label }) : h('span', { className: 'icon' }),
+    );
+    const element = h(
+      'div',
+      { className: `line${row.inert && !row.hasChildren ? ' inert' : ''}`, role: 'option', title: row.label, 'aria-checked': row.checked === undefined ? undefined : String(row.checked) },
+      this.isTree && h('span', { className: `icon${row.hasChildren ? ' icon-chevron-right twist' : ''}` }),
+      row.checked !== undefined && h('input', { type: 'checkbox', tabindex: '-1', 'aria-hidden': 'true', checked: row.checked }),
+      row.avatar
+        ? h('span', { className: `avatar avatar-${row.avatar.color}`, 'aria-hidden': 'true' }, row.avatar.text)
+        : row.image
+          ? h('span', { className: `image image-${row.image}`, 'aria-hidden': 'true' })
+          : h('span', { className: `icon${row.icon ? ` icon-${row.icon}` : ''}` }),
+      text,
+      ...badges,
+      h('span', { className: 'detail' }, row.detail),
+      ...Array.from({ length: this.places - (row.buttons?.length ?? 0) }, () => h('span', { className: 'icon' })),
+      ...places,
+      row.hasSubmenu && h('span', { className: 'icon icon-chevron-right arrow' }),
+    );
+    let level = 0;
+    for (let above = parent; above; above = above.parent) {
+      level++;
+    }
+    if (level > 0) {
+      element.style.paddingLeft = `${8 + level * 20}px`;
+    }
+    return {
+      element,
+      row,
+      index,
+      label: text,
+      buttons: places.map((element, index) => ({ element, index })).filter(({ index }) => row.buttons![index]),
+      group,
+      parent,
+      tree: row.hasChildren ? { open: false, whole: false } : undefined,
+    };
+  }
+
+  /** Rows below a row, or the note in their place, right after it. */
+  private insert(parent: Line, lines: readonly Line[]): void {
+    const { rows } = parent.group;
+    rows.splice(rows.indexOf(parent) + 1, 0, ...lines);
+    parent.element.after(...lines.map((line) => line.element));
+  }
+
+  /** Its rows show below the row. */
+  isOpen(line: Line): boolean {
+    return this.query === '' ? line.tree!.open : line.tree!.whole;
+  }
+
+  open(line: Line): void {
+    const tree = line.tree!;
+    tree[this.query === '' ? 'open' : 'whole'] = true;
+    if (tree.state !== 'loading' && tree.state !== 'loaded') {
+      tree.state = 'loading';
+      this.setNote(line, { label: t('Loading…'), inert: true });
+      vscode.postMessage({ type: 'children', row: line.index });
+    }
+    this.refresh();
+  }
+
+  close(line: Line): void {
+    line.tree![this.query === '' ? 'open' : 'whole'] = false;
+    this.refresh();
+  }
+
+  private setNote(line: Line, row?: MenuRow): void {
+    const tree = line.tree!;
+    const old = tree.note;
+    if (old) {
+      line.group.rows.splice(line.group.rows.indexOf(old), 1);
+      old.element.remove();
+    }
+    tree.note = row && this.line(row, -1, line.group, line);
+    if (tree.note) {
+      this.insert(line, [tree.note]);
+    }
+    if (old && old === this.selected) {
+      this.select(line);
+    }
+  }
+
+  addChildren(row: number, first: number, rows: readonly MenuRow[], error?: string): void {
+    const parent = this.groups.flatMap((group) => group.rows).find((line) => line.index === row);
+    if (!parent?.tree) {
+      return;
+    }
+    parent.tree.state = error === undefined ? 'loaded' : 'failed';
+    this.setNote(parent, error !== undefined ? { label: error, image: 'warning', inert: true } : rows.length === 0 ? { label: t('Nothing found'), inert: true } : undefined);
+    const lines = rows.map((child, i) => this.line(child, first + i, parent.group, parent));
+    this.insert(parent, lines);
+    this.refresh();
+    // From the row above, where the user has not moved since: down to the one to start from.
+    const start = lines.find((line) => line.row!.selected);
+    if (start && this.selected === parent && this.query === '') {
+      this.select(start);
+    } else if (!this.selected) {
+      this.selectBest();
+    }
+    lines.forEach((line) => line.row!.open && this.open(line));
+  }
+
+  setChecked(rows: readonly number[]): void {
+    for (const { element, row, index } of this.groups.flatMap((group) => group.rows)) {
+      if (row!.checked !== undefined) {
+        row!.checked = rows.includes(index);
+        element.querySelector('input')!.checked = row!.checked;
+        element.setAttribute('aria-checked', String(row!.checked));
+      }
     }
   }
 
@@ -100,28 +218,63 @@ class List {
 
   /** Shows the rows that have the words; folded groups open while there are some. */
   filter(query: string): void {
-    const searching = query.trim() !== '';
+    this.query = query.trim();
+    for (const { tree } of this.groups.flatMap((group) => group.rows)) {
+      if (tree) {
+        tree.whole = false;
+      }
+    }
+    this.refresh();
+    if (this.query !== '') {
+      this.selectBest();
+    }
+  }
+
+  private selectBest(): void {
+    const rows = this.lines().filter((line) => line.matches);
+    this.select(rows[bestLabel(this.query, rows.map((line) => line.row!.label))]);
+  }
+
+  /** Shows what the search and the open rows let show. */
+  private refresh(): void {
+    const { query } = this;
+    const searching = query !== '';
     for (const group of this.groups) {
       const open = searching || !group.folded;
-      let found = false;
-      for (const { element, row, label } of group.rows) {
-        const inLabel = findWords(query, row!.label);
-        const shown = inLabel !== undefined || findWords(query, `${row!.label} ${row!.detail ?? ''}`) !== undefined;
-        element.hidden = !open || !shown;
-        found ||= shown;
-        if (searching ? shown : label!.childElementCount > 0) {
+      for (const line of group.rows) {
+        const { row, label, parent } = line;
+        const isNote = parent?.tree!.note === line;
+        const inLabel = isNote && searching ? undefined : findWords(query, row!.label);
+        line.matches = inLabel !== undefined || (!isNote && findWords(query, `${row!.label} ${row!.detail ?? ''}`) !== undefined);
+        line.found = line.matches;
+        for (let above = parent; line.matches && above && !above.found; above = above.parent) {
+          above.found = true;
+        }
+        if (searching || label!.childElementCount > 0) {
           mark(label!, row!.label, inLabel ?? []);
         }
       }
-      group.element.hidden = !found;
+      for (const { element, parent, found } of group.rows) {
+        element.hidden = !open || !(parent && !(searching && found) ? !parent.element.hidden && this.isOpen(parent) : found);
+      }
+      for (const line of group.rows.filter(({ tree }) => tree)) {
+        const isOpen = this.isOpen(line) || (searching && group.rows.some(({ parent, found }) => parent === line && found));
+        line.element.setAttribute('aria-expanded', String(isOpen));
+        line.element.querySelector('.twist')!.className = `icon icon-chevron-${isOpen ? 'down' : 'right'} twist`;
+      }
+      group.element.hidden = !group.rows.some((line) => line.found);
       group.title?.element.setAttribute('aria-expanded', String(open));
       group.title?.element.firstElementChild!.setAttribute('class', `icon icon-chevron-${open ? 'down' : 'right'}`);
     }
     const lines = this.lines();
-    if (searching) {
-      const rows = lines.filter((line) => line.row);
-      this.select(rows[bestLabel(query, rows.map((line) => line.row!.label))]);
-    } else if (!this.selected || !lines.includes(this.selected)) {
+    if (this.selected && !lines.includes(this.selected)) {
+      let above = this.selected.parent;
+      while (above && !lines.includes(above)) {
+        above = above.parent;
+      }
+      this.select(above);
+    }
+    if (!this.selected && !searching) {
       this.select(lines[0]);
     }
   }
@@ -260,6 +413,14 @@ function pressWithKey(key: string, repeated: boolean): boolean {
   return true;
 }
 
+function toggle(line: Line): void {
+  if (main.isOpen(line)) {
+    main.close(line);
+  } else {
+    main.open(line);
+  }
+}
+
 const current = (): List => (sub.element.hidden ? main : sub);
 
 function activate(list: List, line: Line | undefined, x?: number, y?: number): void {
@@ -272,6 +433,10 @@ function activate(list: List, line: Line | undefined, x?: number, y?: number): v
     }
   } else if (line.row.hasSubmenu) {
     openSubmenu(line, x, y);
+  } else if (line.row.checked !== undefined) {
+    vscode.postMessage({ type: 'check', row: line.index });
+  } else if (line.row.inert && line.tree) {
+    toggle(line);
   } else if (!line.row.inert) {
     vscode.postMessage(list === sub ? { type: 'run', row: parent!.line.index, sub: line.index } : { type: 'run', row: line.index });
   }
@@ -288,6 +453,11 @@ window.addEventListener('message', ({ data }: MessageEvent<ToMenuPage>) => {
     closeSubmenu();
     main.update(data.groups, input.value);
     showEmpty();
+  } else if (data.type === 'children') {
+    main.addChildren(data.row, data.first, data.rows, data.error);
+    showEmpty();
+  } else if (data.type === 'checked') {
+    main.setChecked(data.rows);
   } else if (data.row === parent?.line.index) {
     showSubmenu(data.groups);
   }
@@ -303,6 +473,10 @@ function openWithArrow(): boolean {
   }
   if (selected.row?.hasSubmenu) {
     openSubmenu(selected);
+    return true;
+  }
+  if (selected.tree && !main.isOpen(selected)) {
+    main.open(selected);
     return true;
   }
   if (main.moveButton(1)) {
@@ -323,7 +497,16 @@ function closeWithArrow(): boolean {
   if (main.moveButton(-1)) {
     return true;
   }
-  const group = main.selected?.group;
+  const { selected } = main;
+  if (selected?.tree && main.isOpen(selected)) {
+    main.close(selected);
+    return true;
+  }
+  if (input.value === '' && selected?.parent) {
+    main.select(selected.parent);
+    return true;
+  }
+  const group = selected?.group;
   if (input.value !== '' || !group?.title || group.folded) {
     return false;
   }
@@ -357,6 +540,14 @@ document.addEventListener('keydown', (event) => {
         activate(current(), current().selected);
       }
     },
+    // In a search, it separates two words.
+    ' ': () => {
+      if (input.value !== '' || current() === sub || main.selected?.row?.checked === undefined) {
+        return false;
+      }
+      activate(main, main.selected);
+      return true;
+    },
     Escape: () => (current() === sub ? closeSubmenu() : vscode.postMessage({ type: 'close' })),
   };
   const action = actions[event.key] ?? (() => pressWithKey(event.key, event.repeat));
@@ -384,6 +575,9 @@ document.addEventListener('click', (event) => {
   if (line && button) {
     main.select(line);
     press(line, button.index);
+  } else if (line?.tree && (target as Element).classList.contains('twist')) {
+    main.select(line);
+    toggle(line);
   } else if (line && !wasOpen) {
     main.select(line);
     activate(main, line, line.row?.hasSubmenu ? clientX + 12 : undefined);

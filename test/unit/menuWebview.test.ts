@@ -101,6 +101,92 @@ describe('Menu page', () => {
     ]);
   });
 
+  describe('rows below a row', () => {
+    const source = (label: string, open = false) => ({ label, detail: 'postgres@localhost', hasChildren: true, open, selected: open, inert: true });
+    const schemas = ['audit', 'public', 'shop'].map((label) => ({ label, selected: label === 'public' }));
+
+    beforeEach(() => {
+      deliver({ type: 'menu', placeholder: 'Search', groups: [{ rows: [source('local', true), source('server')] }] });
+    });
+
+    it('asks for the rows of an open one, and goes down to the one to start from', () => {
+      expect(sent).toEqual([{ type: 'children', row: 0 }]);
+      expect(visible()).toEqual(['local', 'Loading…', 'server']);
+      deliver({ type: 'children', row: 0, first: 2, rows: schemas });
+      expect(visible()).toEqual(['local', 'audit', 'public', 'shop', 'server']);
+      expect(selected()).toBe('public');
+      press('Enter');
+      expect(sent.at(-1)).toEqual({ type: 'run', row: 3 });
+    });
+
+    it('leaves the selection where the user has moved it meanwhile', () => {
+      press('ArrowDown', 'ArrowDown');
+      deliver({ type: 'children', row: 0, first: 2, rows: schemas });
+      expect(selected()).toBe('server');
+    });
+
+    it('shows an error in place of the rows, as text, and asks again when opened again', () => {
+      press('ArrowDown', 'ArrowDown', 'ArrowRight');
+      deliver({ type: 'children', row: 1, first: 2, rows: [], error: '<b>refused</b>' });
+      expect(visible()).toEqual(['local', 'Loading…', 'server', '<b>refused</b>']);
+      line('<b>refused</b>').click();
+      press('ArrowUp', 'ArrowLeft', 'ArrowRight');
+      expect(sent).toEqual([{ type: 'children', row: 0 }, { type: 'children', row: 1 }, { type: 'children', row: 1 }]);
+      deliver({ type: 'children', row: 0, first: 2, rows: schemas });
+      expect(visible()).toEqual(['local', 'audit', 'public', 'shop', 'server', 'Loading…']);
+    });
+
+    it('closes with the arrows or a click on its arrow, and keeps its rows', () => {
+      deliver({ type: 'children', row: 0, first: 2, rows: schemas });
+      press('ArrowLeft', 'ArrowLeft');
+      expect([selected(), ...visible()]).toEqual(['local', 'local', 'server']);
+      line('local').querySelector<HTMLElement>('.twist')!.click();
+      expect(visible()).toHaveLength(5);
+      expect(sent).toHaveLength(1);
+    });
+
+    it('finds rows below, with the ones above them, and shows all those of a row opened meanwhile', () => {
+      deliver({ type: 'children', row: 0, first: 2, rows: schemas });
+      type('sho');
+      expect([selected(), ...visible()]).toEqual(['shop', 'local', 'shop']);
+      type('local');
+      expect([selected(), ...visible()]).toEqual(['local', 'local', 'server']); // the detail of both
+      press('ArrowRight');
+      expect(visible()).toEqual(['local', 'audit', 'public', 'shop', 'server']);
+      type('');
+      expect(visible()).toHaveLength(5);
+    });
+
+    it('finds what is typed before the rows are there', () => {
+      type('audit');
+      expect(document.querySelector<HTMLElement>('.empty')!.hidden).toBe(false);
+      deliver({ type: 'children', row: 0, first: 2, rows: schemas });
+      expect([selected(), ...visible()]).toEqual(['audit', 'local', 'audit']);
+    });
+  });
+
+  describe('check boxes', () => {
+    const boxes = () => [...document.querySelectorAll<HTMLInputElement>('.list input')].map((box) => box.checked);
+
+    beforeEach(() => deliver({ type: 'menu', placeholder: 'Search', groups: [{ rows: [{ label: 'app', checked: true, hasChildren: true, inert: false }, { label: 'demo', checked: false }] }] }));
+
+    it('are asked to change with Space, Enter or a click, and show the answer', () => {
+      expect(boxes()).toEqual([true, false]);
+      press(' ', 'Enter');
+      line('demo').click();
+      expect(sent).toEqual([{ type: 'check', row: 0 }, { type: 'check', row: 0 }, { type: 'check', row: 1 }]);
+      deliver({ type: 'checked', rows: [1] });
+      expect(boxes()).toEqual([false, true]);
+      expect(line('demo').getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('leave Space to the search, once something is typed', () => {
+      type('demo');
+      press(' ');
+      expect(sent).toEqual([]);
+    });
+  });
+
   describe('buttons of a row', () => {
     const remove = { icon: 'close', label: 'Remove', key: 'Delete' };
     const projects = (...names: string[]): RowGroup[] => [{ rows: [{ label: 'Open…' }] }, { label: 'Recent', rows: names.map((label) => ({ label, avatar: { text: '<i>', color: 3 }, buttons: [remove] })) }];

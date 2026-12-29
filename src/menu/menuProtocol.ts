@@ -31,6 +31,12 @@ export interface MenuRow {
   buttons?: (RowButton | null)[];
   /** Opens a menu of its own. */
   hasSubmenu?: boolean;
+  /** Has rows below it, asked for the first time that it opens. */
+  hasChildren?: boolean;
+  /** Its rows show when the menu opens. */
+  open?: boolean;
+  /** With a check box: choosing the row checks it or not, and the menu stays open. */
+  checked?: boolean;
   /** Does nothing: only there to be read. */
   inert?: boolean;
   /** The one to start from, when the menu opens. */
@@ -44,15 +50,21 @@ export interface RowGroup {
   rows: MenuRow[];
 }
 
-/** Rows are named by their rank in the whole menu, all groups counted. */
+/** Rows are named by their rank in the whole menu, all groups counted; those that come later follow the others. */
 export type ToMenuPage =
   | { type: 'menu'; placeholder: string; groups: RowGroup[] }
   /** The answer to a button: the rows are new, the search and the selection stay. */
   | { type: 'update'; groups: RowGroup[] }
-  | { type: 'submenu'; row: number; groups: RowGroup[] };
+  | { type: 'submenu'; row: number; groups: RowGroup[] }
+  /** The rows below a row, the first one named `first`; or why there are none. */
+  | { type: 'children'; row: number; first: number; rows: MenuRow[]; error?: string }
+  /** The rows that are checked, after a change: the others are not. */
+  | { type: 'checked'; rows: number[] };
 
 export type FromMenuPage =
   | { type: 'submenu'; row: number }
+  | { type: 'children'; row: number }
+  | { type: 'check'; row: number }
   | { type: 'run'; row: number; /** In the submenu of the row. */ sub?: number }
   | { type: 'button'; row: number; button: number }
   | { type: 'fold'; label: string; folded: boolean };

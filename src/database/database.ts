@@ -10,8 +10,10 @@ import { ResultsView } from './resultsView';
 import { SqlScripts } from './sqlScript';
 import { SqlEditor } from './sqlEditor';
 import { quoteIdent } from './sqlLogic';
-import { DataSource, shownDatabases, visibleSchemas, withDatabases, withSchemas } from './dataSourceLogic';
-import { allFolders, folderOf, FolderPath, formatFolder, moveFolder, moveSources, parseFolder, removeFolder, renameFolder, samePath } from './folderLogic';
+import type { DataSource } from './dataSourceLogic';
+import { askDestination, askNewFolder } from './folderDialogs';
+import { allFolders, folderOf, type FolderPath, formatFolder, moveFolder, moveSources, removeFolder, renameFolder, samePath } from './folderLogic';
+import { chooseDatabases, chooseSchemas, type ShownServer } from './shownPick';
 
 /** PostgreSQL and H2 support (IntelliJ's Database tool window, data sources, SQL consoles, results). */
 export function registerDatabase(context: vscode.ExtensionContext, windows: ModalWindows): { scripts: SqlScripts; disposables: vscode.Disposable[] } {
@@ -22,14 +24,13 @@ export function registerDatabase(context: vscode.ExtensionContext, windows: Moda
   const view = new DatabaseView(context.extensionUri, store, connections, context.workspaceState);
   const results = new ResultsView(context.extensionUri, connections, windows);
   const sql = new SqlEditor(context.workspaceState, store, connections, results, windows);
-  const replace = async (updated: DataSource): Promise<void> => {
-    await store.save(
-      store.all.map((s) => (s.id === updated.id ? updated : s)),
-      {},
-    );
-  };
-  const failed = (source: DataSource, error: unknown) =>
-    void vscode.window.showErrorMessage(t('Cannot connect to {0}: {1}', source.name, error instanceof Error ? error.message : String(error)));
+  /** The server of a source as it is stored, for what is shown of it. */
+  const server = (source: DataSource): ShownServer => ({
+    source,
+    databases: (s) => view.databases(s),
+    schemas: (s) => view.schemas(s),
+    change: async (change) => store.save(store.all.map((s) => (s.id === source.id ? change(s) : s)), {}),
+  });
   const selectedSource = (node?: DbNode) => {
     const chosen = node ?? view.selected;
     return chosen && 'source' in chosen ? chosen.source : undefined;
@@ -69,25 +70,7 @@ export function registerDatabase(context: vscode.ExtensionContext, windows: Moda
       if (!source) {
         return;
       }
-      let all: string[];
-      try {
-        all = await view.databases(source);
-      } catch (error) {
-        failed(source, error);
-        return;
-      }
-      const shown = shownDatabases(source);
-      pickLive(
-        all.map((d) => ({ label: d, description: d === source.database ? t('connection database') : undefined, picked: shown.includes(d) })),
-        t('Databases shown for {0}', source.name),
-        t('Check the databases to show'),
-        async (chosen) => {
-          const current = store.get(source.id);
-          if (current) {
-            await replace(withDatabases(current, chosen));
-          }
-        },
-      );
+      await chooseDatabases(windows, server(source));
     }),
     onNode('unintellij.database.chooseSchemas', async (node) => {
       if (node?.kind !== 'database') {
@@ -97,26 +80,7 @@ export function registerDatabase(context: vscode.ExtensionContext, windows: Moda
       if (!base) {
         return;
       }
-      let all: string[];
-      try {
-        all = await view.schemas(node.source);
-      } catch (error) {
-        failed(node.source, error);
-        return;
-      }
-      const shown = visibleSchemas(base, node.source.database);
-      const database = node.source.database;
-      pickLive(
-        all.map((s) => ({ label: s, picked: !shown || shown.includes(s) })),
-        t('Schemas shown for {0}', `${base.name} › ${database}`),
-        t('Check the schemas to show'),
-        async (chosen) => {
-          const current = store.get(base.id);
-          if (current) {
-            await replace(withSchemas(current, database, chosen, all));
-          }
-        },
-      );
+      await chooseSchemas(windows, server(base), node.source.database);
     }),
     onNode('unintellij.database.openTable', async (node) => {
       if (node?.kind === 'table') {
@@ -125,18 +89,9 @@ export function registerDatabase(context: vscode.ExtensionContext, windows: Moda
     }),
     // Data source folders (IntelliJ's groups), any depth: also by drag and drop in the tree.
     onNode('unintellij.database.newFolder', async (node) => {
-      const parent = node?.kind === 'group' ? node.path : [];
-      const path = await askFolderName(windows, parent);
-      if (!path) {
-        return;
-      }
-      const preselected = node && 'source' in node ? node.source.id : undefined;
-      const picked = await vscode.window.showQuickPick(
-        store.all.map((s) => ({ label: s.name, description: formatFolder(folderOf(s)), id: s.id, picked: s.id === preselected })),
-        { canPickMany: true, title: t('New folder {0}', formatFolder(path)), placeHolder: t('Check the data sources to put in it (a folder holds at least one)') },
-      );
-      if (picked?.length) {
-        await store.save(moveSources(store.all, picked.map((p) => p.id), path), {});
+      const folder = await askNewFolder(windows, store.all, node?.kind === 'group' ? node.path : [], node && 'source' in node ? node.source.id : undefined);
+      if (folder) {
+        await store.save(moveSources(store.all, folder.ids, folder.path), {});
       }
     }),
     onNode('unintellij.database.moveToFolder', async (node) => {
@@ -145,17 +100,9 @@ export function registerDatabase(context: vscode.ExtensionContext, windows: Moda
         return;
       }
       const current = moved.kind === 'group' ? moved.path.slice(0, -1) : folderOf(store.get(moved.source.id) ?? moved.source);
-      const apply = (destination: FolderPath) => (moved.kind === 'group' ? moveFolder(store.all, moved.path, destination) : moveSources(store.all, [moved.source.id], destination));
-      type Choice = vscode.QuickPickItem & { path?: FolderPath };
-      const choices: Choice[] = [
-        ...(current.length > 0 ? [{ label: `$(root-folder) ${t('No Folder')}`, path: [] }] : []),
-        ...allFolders(store.all)
-          .filter((f) => !samePath(f, current) && apply(f) !== undefined)
-          .map((f): Choice => ({ label: `$(folder) ${f[f.length - 1]}`, description: f.length > 1 ? formatFolder(f.slice(0, -1)) : undefined, path: f })),
-        { label: `$(new-folder) ${t('New Folder…')}` },
-      ];
-      const choice = await vscode.window.showQuickPick(choices, { title: t('Move {0} to', moved.kind === 'group' ? formatFolder(moved.path) : moved.source.name), matchOnDescription: true });
-      const destination = choice && (choice.path ?? (await askFolderName(windows, [])));
+      const apply = (path: FolderPath) => (moved.kind === 'group' ? moveFolder(store.all, moved.path, path) : moveSources(store.all, [moved.source.id], path));
+      const folders = allFolders(store.all).filter((path) => !samePath(path, current) && apply(path) !== undefined);
+      const destination = await askDestination(windows, moved.kind === 'group' ? formatFolder(moved.path) : moved.source.name, current, folders);
       const sources = destination && apply(destination);
       if (sources) {
         await store.save(sources, {});
@@ -190,43 +137,4 @@ export function registerDatabase(context: vscode.ExtensionContext, windows: Moda
     }),
   ];
   return { scripts: new SqlScripts(store, connections, results, windows), disposables };
-}
-
-/** Asks a folder name (`a/b` for sub-folders), created under `parent`. */
-async function askFolderName(windows: ModalWindows, parent: FolderPath): Promise<string[] | undefined> {
-  const answer = await askText(windows, {
-    title: parent.length ? t('New folder in {0}', formatFolder(parent)) : t('New Folder'),
-    label: t('Folder name; a/b creates a folder b in a folder a'),
-    validate: (value) => (parseFolder(value).length ? undefined : t('Enter a folder name')),
-    button: t('Create'),
-  });
-  const path = answer ? parseFolder(answer.text) : [];
-  return path.length ? [...parent, ...path] : undefined;
-}
-
-/**
- * Checkbox list applied as soon as a box is checked or unchecked, like IntelliJ's popups: no OK
- * needed, clicking outside (or Escape) closes it with the changes kept. Saves run one at a time.
- */
-function pickLive(items: (vscode.QuickPickItem & { picked: boolean })[], title: string, placeholder: string, save: (chosen: string[]) => Promise<void>): void {
-  const pick = vscode.window.createQuickPick<vscode.QuickPickItem>();
-  pick.canSelectMany = true;
-  pick.title = title;
-  pick.placeholder = placeholder;
-  pick.items = items;
-  pick.selectedItems = items.filter((i) => i.picked);
-  let last = JSON.stringify(pick.selectedItems.map((i) => i.label));
-  let queue = Promise.resolve();
-  pick.onDidChangeSelection((selected) => {
-    const chosen = selected.map((i) => i.label);
-    const key = JSON.stringify(chosen);
-    if (key === last) {
-      return;
-    }
-    last = key;
-    queue = queue.then(() => save(chosen)).catch((error: unknown) => void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error)));
-  });
-  pick.onDidAccept(() => pick.hide());
-  pick.onDidHide(() => pick.dispose());
-  pick.show();
 }
