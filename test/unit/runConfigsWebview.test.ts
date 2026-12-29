@@ -63,4 +63,11 @@ describe('Run/Debug Configurations webview', () => {
     expect(document.querySelector('select')!.selectedOptions[0].textContent).toBe('<deleted data source>');
     expect(saved()).toEqual([script]);
   });
+
+  it('does not bring back a configuration deleted elsewhere, and keeps the other changes', () => {
+    const id = addScript();
+    receive({ type: 'file', id, file: '/sql/wipe.sql' });
+    receive({ type: 'removed', id: 'n' });
+    expect(saved().map((c) => c.id)).toEqual([id]);
+  });
 });

@@ -10,14 +10,16 @@ const PADDING = 13;
 /** Enough for a submenu. */
 const MIN_HEIGHT = 340;
 
-export interface MenuButton extends RowButton {
-  /** The menu stays open, with the groups given back. */
-  run: () => Promise<MenuGroup[]>;
-}
+export type MenuButton = RowButton &
+  (
+    | { closes?: undefined; /** The menu stays open, with the groups given back. */ run: () => Promise<MenuGroup[]> }
+    /** Chosen like an item: the menu closes, and the caller runs it. */
+    | { closes: true; run: () => unknown }
+  );
 
 export interface MenuItem extends Omit<MenuRow, 'hasSubmenu' | 'inert' | 'buttons'> {
   /** Not in a submenu. */
-  buttons?: MenuButton[];
+  buttons?: (MenuButton | null)[];
   run?: () => unknown;
   submenu?: () => MenuGroup[];
 }
@@ -44,7 +46,7 @@ const rowsOf = (groups: readonly MenuGroup[], folded: readonly string[] = []): R
     .map(({ label, items }) => ({
       label,
       folded: label !== undefined && folded.includes(label),
-      rows: items.map(({ run, submenu, buttons, ...row }) => ({ ...row, buttons: buttons?.map(({ icon, label, key }) => ({ icon, label, key })), hasSubmenu: submenu !== undefined, inert: !run && !submenu })),
+      rows: items.map(({ run, submenu, buttons, ...row }) => ({ ...row, buttons: buttons?.map((button) => button && { icon: button.icon, label: button.label, key: button.key }), hasSubmenu: submenu !== undefined, inert: !run && !submenu })),
     }));
 
 function contentHeight(groups: readonly MenuGroup[]): number {
@@ -79,9 +81,16 @@ export async function chooseInMenu(windows: ModalWindows, menu: Menu): Promise<M
         chosen = message.sub === undefined ? items[message.row] : submenu?.row === message.row ? submenu.items[message.sub] : undefined;
         void page.close();
         break;
-      case 'button':
-        void press(items[message.row]?.buttons?.[message.button]);
+      case 'button': {
+        const button = items[message.row]?.buttons?.[message.button];
+        if (button?.closes) {
+          chosen = { label: button.label, run: button.run };
+          void page.close();
+        } else {
+          void press(button);
+        }
         break;
+      }
       case 'fold':
         if (menu.id) {
           void windows.state.update(foldedKey, [...folded().filter((label) => label !== message.label), ...(message.folded ? [message.label] : [])]);
@@ -90,7 +99,7 @@ export async function chooseInMenu(windows: ModalWindows, menu: Menu): Promise<M
     }
   };
   // The page waits for the answer: its rows are always those of `items`.
-  const press = async (button: MenuButton | undefined): Promise<void> => {
+  const press = async (button: Exclude<MenuButton, { closes: true }> | null | undefined): Promise<void> => {
     try {
       groups = (await button?.run()) ?? groups;
     } finally {
@@ -109,7 +118,8 @@ export async function chooseInMenu(windows: ModalWindows, menu: Menu): Promise<M
   return chosen;
 }
 
-type Pick = vscode.QuickPickItem & { item?: MenuItem };
+type PickButton = vscode.QuickInputButton & { button: MenuButton };
+type Pick = vscode.QuickPickItem & { item?: MenuItem; buttons?: PickButton[] };
 
 const picksOf = (groups: readonly MenuGroup[]): Pick[] =>
   groups.flatMap(({ label = '', items }, index): Pick[] => [
@@ -117,7 +127,7 @@ const picksOf = (groups: readonly MenuGroup[]): Pick[] =>
     ...items.map((item) => ({
       label: item.icon ? `$(${item.icon}) ${item.label}` : item.label,
       description: [...(item.badges ?? []).map((badge) => badge.text), item.detail].filter(Boolean).join('  '),
-      buttons: item.buttons?.map(({ icon, label }) => ({ iconPath: new vscode.ThemeIcon(icon), tooltip: label })),
+      buttons: item.buttons?.filter((button) => button !== null).map((button) => ({ iconPath: new vscode.ThemeIcon(button.icon), tooltip: button.label, button })),
       item,
     })),
   ]);
@@ -125,13 +135,20 @@ const picksOf = (groups: readonly MenuGroup[]): Pick[] =>
 async function chooseInQuickPick(groups: readonly MenuGroup[], title: string, placeholder?: string): Promise<MenuItem | undefined> {
   const pick = vscode.window.createQuickPick<Pick>();
   Object.assign(pick, { title, placeholder, matchOnDescription: true, items: picksOf(groups) });
-  pick.onDidTriggerItemButton(async ({ item, button }) => {
-    const groups = await item.item?.buttons?.[item.buttons!.indexOf(button)]?.run();
-    if (groups) {
-      pick.items = picksOf(groups);
-    }
-  });
+  const start = pick.items.find(({ item }) => item?.selected);
+  if (start) {
+    pick.activeItems = [start];
+  }
   const item = await new Promise<MenuItem | undefined>((resolve) => {
+    pick.onDidTriggerItemButton(async (event) => {
+      const { button } = event.button as PickButton;
+      if (button.closes) {
+        resolve({ label: button.label, run: button.run });
+        pick.hide();
+      } else {
+        pick.items = picksOf(await button.run());
+      }
+    });
     pick.onDidAccept(() => {
       resolve(pick.selectedItems[0]?.item);
       pick.hide();

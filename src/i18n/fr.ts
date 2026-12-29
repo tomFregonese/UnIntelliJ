@@ -27,7 +27,6 @@ export const FR: Record<string, string> = {
   "$(check) {0} file{1} committed: {2}": "$(check) {0} fichier{1} commité{1} : {2}",
   "$(desktop-download) Unstash Changes…": "$(desktop-download) Réappliquer une remise (unstash)…",
   "$(discard) Rollback File…": "$(discard) Annuler les modifications du fichier…",
-  "$(edit) Edit Configurations…": "$(edit) Modifier les configurations…",
   "$(git-commit) Commit…": "$(git-commit) Commit…",
   "$(git-merge) Merge…": "$(git-merge) Fusionner (merge)…",
   "$(history) Show Git Log": "$(history) Afficher le log Git",
@@ -1247,4 +1246,6 @@ export const FR: Record<string, string> = {
   "Rename File": "Renommer le fichier",
   "Rename Directory": "Renommer le dossier",
   "Checkout branch": "Extraire la branche",
+  "Edit": "Modifier",
+  "Delete the configuration '{0}'?": "Supprimer la configuration « {0} » ?",
 };

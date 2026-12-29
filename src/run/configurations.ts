@@ -357,3 +357,18 @@ export function configurationIcon(configuration: RunConfiguration): vscode.Theme
       return new vscode.ThemeIcon('debug-alt');
   }
 }
+
+/** The icon in a menu, in colors like IntelliJ's (`media/menu.css`). */
+export function configurationImage(configuration: RunConfiguration): string {
+  switch (configuration.kind) {
+    case 'npm':
+    case 'maven':
+      return configuration.kind;
+    case 'sql':
+      return 'database';
+    case 'eclipse':
+      return { java: 'application', remote: 'remote', maven: 'maven', junit: 'junit', unsupported: 'warning' }[configuration.launch.kind];
+    default:
+      return 'application';
+  }
+}

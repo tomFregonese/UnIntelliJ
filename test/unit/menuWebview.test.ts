@@ -148,5 +148,24 @@ describe('Menu page', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', repeat: true }));
       expect(sent).toEqual([]);
     });
+
+    it('goes to the buttons with the arrows, over an empty place, and presses with Enter the one reached', () => {
+      const run = { icon: 'play', label: 'Run' };
+      const rows = [
+        { label: 'script', buttons: [run, null, remove] },
+        { label: 'start', selected: true, buttons: [run, { icon: 'debug-alt', label: 'Debug' }, null] },
+      ];
+      deliver({ type: 'menu', placeholder: 'Search', groups: [{ label: 'npm', rows }] });
+      expect(selected()).toBe('start');
+      const current = () => document.querySelector('.button.current')?.getAttribute('title');
+      press('ArrowRight', 'ArrowRight', 'ArrowRight');
+      expect(current()).toBe('Debug');
+      press('ArrowLeft', 'ArrowLeft');
+      expect([current(), visible()]).toEqual([undefined, ['npm', 'script', 'start']]);
+      press('ArrowRight', 'ArrowUp');
+      expect(current()).toBeUndefined();
+      press('ArrowRight', 'ArrowRight', 'Enter');
+      expect(sent).toEqual([{ type: 'button', row: 0, button: 2 }]);
+    });
   });
 });

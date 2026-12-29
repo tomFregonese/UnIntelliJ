@@ -40,6 +40,66 @@ body {
   color: var(--vscode-icon-foreground);
 }
 
+/* IntelliJ's icons in colors, not part of the icon font. */
+.image {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: center / contain no-repeat;
+}
+
+.image-application {
+  background-image: url('run/application-dark.svg');
+}
+
+.vscode-light .image-application {
+  background-image: url('run/application-light.svg');
+}
+
+.image-junit {
+  background-image: url('run/junit-dark.svg');
+}
+
+.vscode-light .image-junit {
+  background-image: url('run/junit-light.svg');
+}
+
+.image-maven {
+  background-image: url('run/maven-dark.svg');
+}
+
+.vscode-light .image-maven {
+  background-image: url('run/maven-light.svg');
+}
+
+.image-remote {
+  background-image: url('run/remote-dark.svg');
+}
+
+.vscode-light .image-remote {
+  background-image: url('run/remote-light.svg');
+}
+
+.image-npm {
+  background-image: url('../icons/symbols/package.svg');
+}
+
+.vscode-light .image-npm {
+  background-image: url('../icons/symbols/package_light.svg');
+}
+
+.image-database {
+  background-image: url('database/database-dark.svg');
+}
+
+.vscode-light .image-database {
+  background-image: url('database/database-light.svg');
+}
+
+.image-warning {
+  background-image: url('warning.svg');
+}
+
 /* IntelliJ's generated project icon: 20 px, in the column of the icons. */
 .avatar {
   flex: none;
@@ -174,8 +234,19 @@ body {
   visibility: visible;
 }
 
-.button:hover {
+.button:hover,
+.button.current {
   background: var(--vscode-toolbar-hoverBackground);
+}
+
+/* The arrows went to it. */
+.button.current {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+.button.icon-play,
+.button.icon-debug-alt {
+  color: var(--vscode-debugIcon-startForeground);
 }
 
 .match {

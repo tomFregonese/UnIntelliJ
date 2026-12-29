@@ -16,6 +16,8 @@ interface Line {
   /** Rank of the row in its menu. */
   index: number;
   label?: HTMLElement;
+  /** With their ranks in the row. */
+  buttons: { element: HTMLElement; index: number }[];
   group: Group;
 }
 
@@ -31,6 +33,8 @@ class List {
   readonly element = h('div', { role: 'listbox' });
   private groups: Group[] = [];
   selected: Line | undefined;
+  /** Of the selected line: what Enter presses, once the arrows went to it. */
+  button: Line['buttons'][number] | undefined;
 
   constructor(className: string) {
     this.element.className = className;
@@ -45,7 +49,7 @@ class List {
       const group: Group = { element: h('div', { className: 'group', role: 'group' }), rows: [], folded };
       if (label) {
         const element = h('div', { className: 'line title', role: 'option' }, h('span', { className: 'icon' }), h('span', { className: 'label' }, label));
-        group.title = { element, index: -1, group };
+        group.title = { element, index: -1, buttons: [], group };
       }
       group.rows = rows.map((row) => {
         const text = h('span', { className: 'label' }, row.label);
@@ -54,26 +58,35 @@ class List {
           element.style.color = `var(--vscode-${badge.color.replace(/\./g, '-')})`;
           return element;
         });
+        const places = (row.buttons ?? []).map((button) =>
+          button ? h('span', { className: `icon icon-${button.icon} button`, role: 'button', title: button.label, 'aria-label': button.label }) : h('span', { className: 'icon' }),
+        );
         const element = h(
           'div',
           { className: `line${row.inert ? ' inert' : ''}`, role: 'option', title: row.label },
           row.avatar
             ? h('span', { className: `avatar avatar-${row.avatar.color}`, 'aria-hidden': 'true' }, row.avatar.text)
-            : h('span', { className: `icon${row.icon ? ` icon-${row.icon}` : ''}` }),
+            : row.image
+              ? h('span', { className: `image image-${row.image}`, 'aria-hidden': 'true' })
+              : h('span', { className: `icon${row.icon ? ` icon-${row.icon}` : ''}` }),
           text,
           ...badges,
           h('span', { className: 'detail' }, row.detail),
           ...Array.from({ length: buttons - (row.buttons?.length ?? 0) }, () => h('span', { className: 'icon' })),
-          ...(row.buttons ?? []).map((button) => h('span', { className: `icon icon-${button.icon} button`, role: 'button', title: button.label, 'aria-label': button.label })),
+          ...places,
           row.hasSubmenu && h('span', { className: 'icon icon-chevron-right arrow' }),
         );
-        return { element, row, index: index++, label: text, group };
+        return { element, row, index: index++, label: text, buttons: places.map((element, index) => ({ element, index })).filter(({ index }) => row.buttons![index]), group };
       });
       group.element.append(...(group.title ? [group.title.element] : []), ...group.rows.map((line) => line.element));
       return group;
     });
     this.element.replaceChildren(...this.groups.map((group) => group.element));
     this.filter('');
+    const start = this.lines().find((line) => line.row?.selected);
+    if (start) {
+      this.select(start);
+    }
   }
 
   /** New rows for the same search: the selection stays at its place in the list. */
@@ -124,12 +137,30 @@ class List {
   }
 
   select(line: Line | undefined): void {
+    this.selectButton(undefined);
     this.selected?.element.classList.remove('selected');
     this.selected?.element.removeAttribute('aria-selected');
     this.selected = line;
     line?.element.classList.add('selected');
     line?.element.setAttribute('aria-selected', 'true');
     line?.element.scrollIntoView({ block: 'nearest' });
+  }
+
+  selectButton(button: List['button']): void {
+    this.button?.element.classList.remove('current');
+    this.button = button;
+    button?.element.classList.add('current');
+  }
+
+  /** To the next button of the selected line, or back to the line itself. False when there is none that way. */
+  moveButton(step: 1 | -1): boolean {
+    const buttons = this.selected?.buttons ?? [];
+    const at = (this.button ? buttons.indexOf(this.button) : -1) + step;
+    if (at < -1 || buttons.length === 0) {
+      return false;
+    }
+    this.selectButton(at < 0 ? undefined : buttons[Math.min(at, buttons.length - 1)]);
+    return true;
   }
 
   move(to: (at: number, last: number) => number): void {
@@ -209,6 +240,9 @@ function showEmpty(): void {
 let updating = false;
 
 function press(line: Line, button: number): void {
+  if (updating) {
+    return;
+  }
   updating = true;
   vscode.postMessage({ type: 'button', row: line.index, button });
 }
@@ -216,11 +250,11 @@ function press(line: Line, button: number): void {
 /** The key presses a button of the selected row: only where it has no text to act on. */
 function pressWithKey(key: string, repeated: boolean): boolean {
   const { selected } = main;
-  const button = selected?.row?.buttons?.findIndex((b) => b.key === key) ?? -1;
+  const button = selected?.row?.buttons?.findIndex((b) => b?.key === key) ?? -1;
   if (button < 0 || current() === sub || input.selectionStart !== input.value.length) {
     return false;
   }
-  if (!repeated && !updating) {
+  if (!repeated) {
     press(selected!, button);
   }
   return true;
@@ -261,7 +295,7 @@ window.addEventListener('message', ({ data }: MessageEvent<ToMenuPage>) => {
 
 input.addEventListener('input', search);
 
-/** Right opens what is selected, Left closes it: only where the arrows have no text to move in. */
+/** Right opens what is selected or goes to its buttons, Left does the reverse: only where the arrows have no text to move in. */
 function openWithArrow(): boolean {
   const { selected } = main;
   if (current() === sub || input.selectionStart !== input.value.length || !selected) {
@@ -269,6 +303,9 @@ function openWithArrow(): boolean {
   }
   if (selected.row?.hasSubmenu) {
     openSubmenu(selected);
+    return true;
+  }
+  if (main.moveButton(1)) {
     return true;
   }
   if (!selected.row && selected.group.folded && input.value === '') {
@@ -281,6 +318,9 @@ function openWithArrow(): boolean {
 function closeWithArrow(): boolean {
   if (current() === sub) {
     closeSubmenu();
+    return true;
+  }
+  if (main.moveButton(-1)) {
     return true;
   }
   const group = main.selected?.group;
@@ -310,7 +350,13 @@ document.addEventListener('keydown', (event) => {
     PageUp: move((at) => Math.max(0, at - page)),
     ArrowRight: openWithArrow,
     ArrowLeft: closeWithArrow,
-    Enter: () => activate(current(), current().selected),
+    Enter: () => {
+      if (current() === main && main.button) {
+        press(main.selected!, main.button.index);
+      } else {
+        activate(current(), current().selected);
+      }
+    },
     Escape: () => (current() === sub ? closeSubmenu() : vscode.postMessage({ type: 'close' })),
   };
   const action = actions[event.key] ?? (() => pressWithKey(event.key, event.repeat));
@@ -334,12 +380,10 @@ document.addEventListener('click', (event) => {
   const line = main.lineOf(target);
   const wasOpen = parent?.line === line;
   closeSubmenu();
-  const button = (target as Element).closest('.button');
+  const button = line?.buttons.find(({ element }) => element === target);
   if (line && button) {
     main.select(line);
-    if (!updating) {
-      press(line, [...line.element.querySelectorAll('.button')].indexOf(button));
-    }
+    press(line, button.index);
   } else if (line && !wasOpen) {
     main.select(line);
     activate(main, line, line.row?.hasSubmenu ? clientX + 12 : undefined);

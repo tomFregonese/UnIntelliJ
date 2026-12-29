@@ -245,6 +245,16 @@ window.addEventListener('message', (event: MessageEvent<ToRunWebview>) => {
     configs = model.configs.map((c) => ({ ...c }));
     selected = model.selected && [...configs.map((c) => c.id), ...model.launches.map((l) => l.id)].includes(model.selected) ? model.selected : (configs[0]?.id ?? model.launches[0]?.id);
     render();
+  } else if (event.data.type === 'removed') {
+    const { id } = event.data;
+    configs = configs.filter((c) => c.id !== id);
+    if (model) {
+      model = { ...model, configs: model.configs.filter((c) => c.id !== id) };
+    }
+    if (selected === id) {
+      selected = configs[0]?.id ?? model?.launches[0]?.id;
+    }
+    render();
   } else if (event.data.type === 'file') {
     const { id, file } = event.data;
     // Named after its file, unless the user already named it.

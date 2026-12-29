@@ -34,7 +34,9 @@ export interface RunConfigsModel {
 export type ToRunWebview =
   | { type: 'model'; model: RunConfigsModel }
   /** File chosen for a Database Script configuration. */
-  | { type: 'file'; id: string; file: string };
+  | { type: 'file'; id: string; file: string }
+  /** Deleted elsewhere: Apply must not bring it back. */
+  | { type: 'removed'; id: string };
 
 export type FromRunWebview =
   | { type: 'ready' }

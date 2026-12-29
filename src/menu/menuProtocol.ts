@@ -21,15 +21,20 @@ export interface MenuRow {
   icon?: string;
   /** Takes the place of the icon, except in a Quick Pick. */
   avatar?: Avatar;
+  /** The same, for an icon in colors: the end of its class `.image-…`. */
+  image?: string;
   /** Short texts after the label, each in a color of the theme. */
   badges?: { text: string; color: string }[];
   /** Dimmed, on the right: a shortcut, a location. */
   detail?: string;
-  buttons?: RowButton[];
+  /** Null leaves the place empty: a button is in the same column on every row. */
+  buttons?: (RowButton | null)[];
   /** Opens a menu of its own. */
   hasSubmenu?: boolean;
   /** Does nothing: only there to be read. */
   inert?: boolean;
+  /** The one to start from, when the menu opens. */
+  selected?: boolean;
 }
 
 export interface RowGroup {
