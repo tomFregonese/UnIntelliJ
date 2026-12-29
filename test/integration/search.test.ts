@@ -94,6 +94,28 @@ suite('Search Everywhere', () => {
     assert.strictEqual(labels(results)[0], 'user-card.component.ts');
   });
 
+  test('All: recent files whose name matches best come first, then the last opened', async () => {
+    const popup = api.searchEverywhere;
+    const file = (name: string) => ({ uri: vscode.Uri.joinPath(workspace(), 'src/app', name).toString(), edited: false });
+    const history = popup['history'];
+    const files = history.files;
+    const recentRows = async (query: string) => {
+      const rows = (await api.search('all', query)).filter((r) => r.kind !== vscode.QuickPickItemKind.Separator);
+      return labels(rows);
+    };
+    try {
+      history.files = () => ['audit-documents.component.html', 'UserDetailController.java', 'UserDataCleaner.java'].map(file);
+      assert.deepStrictEqual((await recentRows('UDC')).slice(0, 3), ['UserDetailController.java', 'UserDataCleaner.java', 'audit-documents.component.html']);
+      // Letters inside words only: the files and classes that start with them go first.
+      history.files = () => ['audit-documents.sample.html'].map(file);
+      const rows = await recentRows('US');
+      assert.ok(rows.includes('audit-documents.sample.html'), rows.join(', '));
+      assert.match(rows[0], /^user\W?service/i);
+    } finally {
+      history.files = files;
+    }
+  });
+
   test('All: groups results by kind', async () => {
     const results = await api.search('all', 'user');
     const separators = results.filter((r) => r.kind === vscode.QuickPickItemKind.Separator).map((r) => r.label);
