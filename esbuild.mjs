@@ -27,7 +27,7 @@ const extension = {
 /** Webview scripts run in the browser. */
 /** @type {import('esbuild').BuildOptions} */
 const webviews = {
-  entryPoints: { settings: 'src/webview/settings.ts', commit: 'src/webview/commit.ts', gitLog: 'src/webview/gitLog.ts', runConfigs: 'src/webview/runConfigs.ts', dataSources: 'src/webview/dataSources.ts', results: 'src/webview/results.ts', database: 'src/webview/database.ts', pdf: 'src/webview/pdf.ts', conflicts: 'src/webview/conflicts.ts', project: 'src/webview/project.ts', tests: 'src/webview/tests.ts', search: 'src/webview/search.ts', usages: 'src/webview/usages.ts', push: 'src/webview/push.ts', menu: 'src/webview/menu.ts' },
+  entryPoints: { settings: 'src/webview/settings.ts', commit: 'src/webview/commit.ts', gitLog: 'src/webview/gitLog.ts', runConfigs: 'src/webview/runConfigs.ts', dataSources: 'src/webview/dataSources.ts', results: 'src/webview/results.ts', database: 'src/webview/database.ts', pdf: 'src/webview/pdf.ts', conflicts: 'src/webview/conflicts.ts', project: 'src/webview/project.ts', tests: 'src/webview/tests.ts', search: 'src/webview/search.ts', usages: 'src/webview/usages.ts', push: 'src/webview/push.ts', menu: 'src/webview/menu.ts', dialog: 'src/webview/dialog.ts' },
   bundle: true,
   outdir: 'dist/webview',
   format: 'iife',

@@ -6,6 +6,8 @@ import { MAVEN_RUNS_KEY, MavenRunData, rememberMavenRun } from '../run/runConfig
 import { findWrapper, wrapperCommand } from './wrapper';
 import { dependencyLabel, KNOWN_GOALS, LIFECYCLE, mavenArgs, Plugin, Pom, Profile, parsePom, projectLabel, splitCommandLine } from './pomLogic';
 import { rememberSideView } from '../appearance/sideView';
+import { askText } from '../dialog/dialog';
+import type { ModalWindows } from '../window/modalWindows';
 
 export interface MavenProject {
   pom: Pom;
@@ -47,7 +49,10 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
   private loading: Promise<MavenProject[]> | undefined;
   private lastClick: { key: string; time: number } | undefined;
 
-  constructor(private readonly state: vscode.Memento) {
+  constructor(
+    private readonly state: vscode.Memento,
+    private readonly windows: ModalWindows,
+  ) {
     this.view = vscode.window.createTreeView('unintellij.maven', { treeDataProvider: this, showCollapseAll: true, manageCheckboxStateManually: true });
     const watcher = vscode.workspace.createFileSystemWatcher('**/pom.xml');
     this.disposables.push(
@@ -278,14 +283,17 @@ export class MavenView implements vscode.TreeDataProvider<Node>, vscode.Disposab
       void vscode.window.showInformationMessage(t('No pom.xml in this workspace.'));
       return;
     }
-    const line = await vscode.window.showInputBox({
+    const answer = await askText(this.windows, {
       title: t('Execute Maven Goal ({0})', projectLabel(project.pom)),
-      prompt: t('Goals and options, for example: clean install -DskipTests'),
+      label: t('Goals and options, for example: clean install -DskipTests'),
       value: this.state.get<string>('maven.lastGoal') ?? 'clean install',
+      validate: (value) => (value.trim() ? undefined : t('A goal is required')),
+      button: t('Execute'),
     });
-    if (!line?.trim()) {
+    if (!answer) {
       return;
     }
+    const line = answer.text;
     await this.state.update('maven.lastGoal', line.trim());
     await this.run(project, splitCommandLine(line.replace(/^\s*mvn\s+/, '')));
   }

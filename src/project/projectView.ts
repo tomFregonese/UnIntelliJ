@@ -4,11 +4,13 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { writeFilesToClipboard } from './fileClipboard';
 import { VcsService } from '../vcs/vcsService';
-import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, oneAtATime, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, validateFileName } from './projectLogic';
+import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, oneAtATime, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, stemRange, validateFileName } from './projectLogic';
 import { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode, ProjectSnapshot, ToProjectView } from './projectProtocol';
 import { fileIcons, folderIcons, IconPair } from '../search/fileIconTheme';
 import { isTestPath } from '../navigation/usagesLogic';
+import { askText } from '../dialog/dialog';
 import { t } from '../i18n/i18n';
+import type { ModalWindows } from '../window/modalWindows';
 import { rememberSideView } from '../appearance/sideView';
 
 export const PROJECT_VIEW = 'unintellij.project';
@@ -73,6 +75,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     private readonly context: vscode.ExtensionContext,
     private readonly vcs: VcsService,
     private readonly log: vscode.LogOutputChannel,
+    private readonly windows: ModalWindows,
   ) {
     this.mode = context.workspaceState.get<ProjectMode>(MODE_KEY, 'project');
     this.showHidden = context.workspaceState.get<boolean>(SHOW_HIDDEN_KEY, false);
@@ -631,10 +634,16 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     if (!dir) {
       return;
     }
-    const name = await vscode.window.showInputBox({ title: directory ? t('New Directory') : t('New File'), prompt: directory ? t('Name (a/b/c creates nested directories)') : t('Name (with extension; a/b.ts creates directories)'), validateInput: validateFileName });
-    if (!name) {
+    const answer = await askText(this.windows, {
+      title: directory ? t('New Directory') : t('New File'),
+      label: directory ? t('Name (a/b/c creates nested directories)') : t('Name (with extension; a/b.ts creates directories)'),
+      validate: validateFileName,
+      button: t('Create'),
+    });
+    if (!answer) {
       return;
     }
+    const name = answer.text;
     const uri = vscode.Uri.joinPath(dir, name);
     if (directory) {
       await vscode.workspace.fs.createDirectory(uri);
@@ -653,8 +662,15 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       return;
     }
     const old = path.posix.basename(target.uri.path);
-    const dot = target.directory ? -1 : old.lastIndexOf('.');
-    const name = await vscode.window.showInputBox({ title: t('Rename {0}', target.directory ? 'Directory' : 'File'), value: old, valueSelection: [0, dot > 0 ? dot : old.length], validateInput: validateFileName });
+    const answer = await askText(this.windows, {
+      title: target.directory ? t('Rename Directory') : t('Rename File'),
+      label: t('New name'),
+      value: old,
+      selection: target.directory ? undefined : stemRange(old),
+      validate: validateFileName,
+      button: t('Rename'),
+    });
+    const name = answer?.text;
     if (!name || name === old) {
       return;
     }
@@ -798,17 +814,18 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     if (!ask && !(await taken(name))) {
       return name;
     }
-    const dot = name.lastIndexOf('.');
-    return vscode.window.showInputBox({
+    const answer = await askText(this.windows, {
       title: t('Copy {0}', name),
-      prompt: t('New name in {0}', vscode.workspace.asRelativePath(dest, false)),
+      label: t('New name in {0}', vscode.workspace.asRelativePath(dest, false)),
       value: name,
-      valueSelection: [0, dot > 0 ? dot : name.length],
-      validateInput: async (value) => {
+      selection: stemRange(name),
+      validate: async (value) => {
         const invalid = validateFileName(value);
         return invalid ?? ((await taken(value)) ? t('{0} already exists.', value) : undefined);
       },
+      button: t('Copy'),
     });
+    return answer?.text;
   }
 
   // --- Drag and drop -------------------------------------------------------------------------------

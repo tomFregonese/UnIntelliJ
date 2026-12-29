@@ -138,11 +138,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     log.warn(`Cannot watch the extensions folder: ${String(error)}`);
   }
   const tests = new TestsView(context.extensionUri, log);
-  const project = new ProjectView(context, vcs.service, log);
+  const project = new ProjectView(context, vcs.service, log, windows);
   const setup = new SetupPrompt(context, log);
   const packs = new ExtensionPacks();
-  const database = registerDatabase(context);
-  const maven = new MavenView(context.workspaceState);
+  const database = registerDatabase(context, windows);
+  const maven = new MavenView(context.workspaceState, windows);
   context.subscriptions.push(
     javaServer,
     windows,

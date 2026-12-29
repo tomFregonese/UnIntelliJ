@@ -7,6 +7,8 @@ import { pushTarget } from './pushProtocol';
 import { PushWindow, pushState } from './pushWindow';
 import { VcsService } from './vcsService';
 import { ModalWindows } from '../window/modalWindows';
+import { askText } from '../dialog/dialog';
+import { askNewBranch } from './newBranch';
 import { chooseInMenu, Menu, MenuGroup, MenuItem } from '../menu/menu';
 import { t } from '../i18n/i18n';
 
@@ -195,15 +197,10 @@ export class Branches implements vscode.Disposable {
     if (!this.requireRepository()) {
       return;
     }
-    const name = await vscode.window.showInputBox({
-      title: from ? t('Create New Branch from \'{0}\'', from) : t('Create New Branch'),
-      prompt: t('New branch name'),
-      validateInput: validateBranchName,
-    });
-    if (!name) {
-      return;
+    const branch = await askNewBranch(this.windows, from ? t('Create New Branch from \'{0}\'', from) : t('Create New Branch'), from);
+    if (branch) {
+      await this.operation(t('Creating branch {0}', branch.name), () => this.vcs.git(branch.args));
     }
-    await this.operation(t('Creating branch {0}', name), () => this.vcs.git(['checkout', '-b', name, ...(from ? [from] : [])]));
   }
 
   private async checkoutRemote(branch: BranchInfo): Promise<void> {
@@ -217,14 +214,21 @@ export class Branches implements vscode.Disposable {
   }
 
   private async checkoutRevision(): Promise<void> {
-    const ref = await vscode.window.showInputBox({ title: t('Checkout Tag or Revision'), prompt: t('Tag, commit hash or any revision') });
+    const ref = (
+      await askText(this.windows, {
+        title: t('Checkout Tag or Revision'),
+        label: t('Tag, commit hash or any revision'),
+        validate: (value) => (value.trim() ? undefined : t('A tag or a revision is required')),
+        button: t('Checkout'),
+      })
+    )?.text;
     if (ref) {
       await this.operation(t('Checking out {0}', ref), () => this.vcs.git(['checkout', ref]));
     }
   }
 
   private async rename(name: string): Promise<void> {
-    const next = await vscode.window.showInputBox({ title: t('Rename Branch \'{0}\'', name), value: name, validateInput: validateBranchName });
+    const next = (await askText(this.windows, { title: t('Rename Branch \'{0}\'', name), label: t('New branch name'), value: name, validate: validateBranchName, button: t('Rename') }))?.text;
     if (next && next !== name) {
       await this.operation(t('Renaming {0}', name), () => this.vcs.git(['branch', '-m', name, next]));
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { TypedText } from '../../src/search/typedText';
+import { TypedText } from '../../src/window/typedText';
 
-describe('text typed while Search Everywhere opens', () => {
+describe('text typed while a window opens', () => {
   it('is the last search until something is typed, which replaces it', () => {
     const typed = new TypedText('order');
     const field = typed.part();

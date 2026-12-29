@@ -41,6 +41,7 @@
     "test/unit/searchWebview.test.ts",
     "test/unit/usagesWebview.test.ts",
     "test/unit/pushWebview.test.ts",
-    "test/unit/menuWebview.test.ts"
+    "test/unit/menuWebview.test.ts",
+    "test/unit/dialogWebview.test.ts"
   ]
 }

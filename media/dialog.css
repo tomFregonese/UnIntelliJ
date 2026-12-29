@@ -1,0 +1,137 @@
+/* Dialogs, after IntelliJ's. The heights are those of `contentHeight` in `src/dialog/dialogProtocol.ts`. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  line-height: 18px;
+  user-select: none;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-y: auto;
+  padding: 14px 20px;
+}
+
+.message {
+  display: flex;
+  gap: 12px;
+}
+
+.message .icon {
+  flex: none;
+  color: var(--vscode-icon-foreground);
+}
+
+.message .text,
+.message .detail {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  color: var(--vscode-descriptionForeground);
+}
+
+.field {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+input[type='text'] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border));
+  border-radius: 4px;
+  outline: none;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+
+input[type='text']:focus {
+  border-color: var(--vscode-focusBorder);
+  box-shadow: 0 0 0 1px var(--vscode-focusBorder);
+}
+
+.invalid input[type='text'] {
+  border-color: var(--vscode-inputValidation-errorBorder);
+  box-shadow: 0 0 0 1px var(--vscode-inputValidation-errorBorder);
+}
+
+/* Its line is kept: the fields below do not move when an error shows. */
+.error {
+  min-height: 18px;
+  color: var(--vscode-errorForeground);
+  overflow-wrap: anywhere;
+}
+
+.choice {
+  padding: 3px 0;
+}
+
+.choice .detail {
+  padding-left: 22px;
+}
+
+.buttons {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 20px 14px;
+}
+
+.buttons button {
+  min-width: 72px;
+  height: 28px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.buttons button.secondary {
+  border-color: var(--vscode-input-border, var(--vscode-widget-border));
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+}
+
+.buttons button:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.buttons button.secondary:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.buttons button:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}

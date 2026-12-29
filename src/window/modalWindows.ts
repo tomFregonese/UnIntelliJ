@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { language } from '../i18n/i18n';
 import type { PopupBridge } from '../navigation/popupBridge';
+import type { EarlyTyping } from './earlyTyping';
 import type { PageMessage } from './pageMessage';
 
 const VIEW_TYPE = 'unintellij.searchEverywhere';
@@ -12,6 +13,8 @@ export const MODAL_GROUP = -4;
 const FIRST_VERSION = [1, 113] as const;
 /** Title bar and borders that VS Code draws around the page. */
 const FRAME = { width: 2, height: 34 };
+/** The least height of a window of VS Code, which puts a lower one in the middle as if it were that low. */
+const MIN_HEIGHT = 300;
 /** Height of the status bar, in the new interface of VS Code (28) as in the former one (22). */
 const STATUS_BAR = 28;
 /** How long to wait for VS Code once a window is closed: for the editor to be the active one again. */
@@ -42,12 +45,13 @@ export interface Size {
   height: number;
 }
 
-/** Where a menu opens, instead of the middle of the window. VS Code keeps it inside the window. */
+/** Where a page opens, and how high. VS Code keeps it inside the window. */
 export interface Place {
-  left: number;
+  /** The middle of the window when absent. */
+  left?: number;
   /** Just above the status bar when absent. */
   top?: number;
-  /** Height of the content: the window is not higher. */
+  /** Height of the content: the window is not higher, unless VS Code cannot make it that low. */
   height: number;
 }
 
@@ -135,9 +139,9 @@ export class ModalWindows implements vscode.Disposable {
   async open(uri: vscode.Uri, sizeKey: string, defaultSize: Size, attach: (panel: vscode.WebviewPanel) => void, place?: Place): Promise<void> {
     this.opening = attach;
     const saved = this.context.globalState.get(sizeKey, defaultSize);
-    const size = place ? { width: saved.width, height: Math.min(saved.height, place.height + FRAME.height) } : saved;
-    // Without the window's height: as low as VS Code allows.
-    const position = place && { left: place.left, top: place.top ?? (this.height ?? Number.MAX_SAFE_INTEGER) - STATUS_BAR - size.height };
+    const size = place ? { width: saved.width, height: Math.max(MIN_HEIGHT, Math.min(saved.height, place.height + FRAME.height)) } : saved;
+    // `false` is the middle; absent, where the user last moved a window. Without the window's height: as low as VS Code allows.
+    const position = place && place.left !== undefined && { left: place.left, top: place.top ?? (this.height ?? Number.MAX_SAFE_INTEGER) - STATUS_BAR - size.height };
     // VS Code's own command: `vscode.openWith` cannot name this group.
     await vscode.commands.executeCommand('_workbench.openWith', uri, VIEW_TYPE, [MODAL_GROUP, { modal: { size, position, maximized: false } }]);
   }
@@ -250,7 +254,7 @@ export function pageHtml(webview: vscode.Webview, extensionUri: vscode.Uri, { ti
 
 export const pageOptions = (extensionUri: vscode.Uri): vscode.WebviewOptions => ({ enableScripts: true, localResourceRoots: ['dist', 'media', 'icons'].map((d) => vscode.Uri.joinPath(extensionUri, d)) });
 
-/** A window whose page shows what it is sent: Usages, Push Commits, menus. */
+/** A window whose page shows what it is sent: Usages, Push Commits, menus, dialogs. */
 export class ModalPage<To, From extends { type: string }> {
   private panel: vscode.WebviewPanel | undefined;
   private ready = false;
@@ -261,6 +265,8 @@ export class ModalPage<To, From extends { type: string }> {
   theme: string | undefined;
   private readonly hadEditor = vscode.window.activeTextEditor !== undefined;
   private show: () => Promise<void> = async () => undefined;
+  /** Resolves once VS Code has opened the window, or could not. */
+  private shown: Promise<void> = Promise.resolve();
   private started: (opened: boolean) => void = () => undefined;
   private readonly uri: vscode.Uri;
   private static opened = 0;
@@ -274,8 +280,10 @@ export class ModalPage<To, From extends { type: string }> {
     private readonly page: string,
     private readonly defaultSize: Size,
     private readonly onMessage: (message: From) => void,
-    /** The middle of the window when absent. */
+    /** The middle of the window, in the size the user gave it, when absent. */
     private readonly place?: Place,
+    /** For a page with a field, already in its body: nothing typed while it opens is lost. */
+    private readonly field?: { typing: EarlyTyping; body: string },
   ) {
     // One of its own each time: the last one is still being forgotten when a window opens again at once.
     this.uri = windowUri(`${page}-${++ModalPage.opened}`);
@@ -305,11 +313,13 @@ export class ModalPage<To, From extends { type: string }> {
           reason = String(error);
           this.started(false);
         });
-    void this.show();
+    this.field?.typing.start();
+    this.shown = this.show();
     const result = await opened;
     timer.dispose();
     if (!result) {
       this.closed = true;
+      this.field?.typing.stop();
       await this.windows.giveUp(title, reason).catch(() => undefined);
     }
     return result;
@@ -325,14 +335,15 @@ export class ModalPage<To, From extends { type: string }> {
     panel.webview.options = pageOptions(this.windows.extensionUri);
     panel.webview.onDidReceiveMessage((message: From | PageMessage) => this.receive(message));
     panel.onDidDispose(() => this.panel === panel && this.end());
-    panel.webview.html = pageHtml(panel.webview, this.windows.extensionUri, { title, page: this.page });
+    panel.webview.html = pageHtml(panel.webview, this.windows.extensionUri, { title, page: this.page, body: this.field?.body });
+    this.field?.typing.showField();
   }
 
   private receive(message: From | PageMessage): void {
     const own = message as PageMessage;
     switch (own.type) {
       case 'ready':
-        if (this.place && this.windows.height !== own.height) {
+        if (this.place?.left !== undefined && this.windows.height !== own.height) {
           this.windows.height = own.height;
           if (this.place.top === undefined) {
             void this.move();
@@ -343,6 +354,7 @@ export class ModalPage<To, From extends { type: string }> {
         this.theme = own.theme;
         this.windows.started();
         this.started(true);
+        this.field?.typing.stop();
         this.waiting.splice(0).forEach((m) => this.post(m));
         break;
       case 'size':
@@ -363,7 +375,7 @@ export class ModalPage<To, From extends { type: string }> {
     panel?.dispose();
     await this.windows.closed(this.uri);
     if (!this.closed) {
-      await this.show();
+      this.shown = this.show();
     }
   }
 
@@ -390,12 +402,14 @@ export class ModalPage<To, From extends { type: string }> {
     }
     this.closed = true;
     this.panel = undefined;
+    this.field?.typing.stop();
     this.started(true); // closed by the user while it was opening: nothing else to show
     if (this.size) {
       this.windows.saveSize(this.sizeKey, this.size);
     }
     if (this.place) {
-      this.restored = this.windows.closed(this.uri).then(() => this.windows.forgetPlace());
+      // Closed while it was opening: VS Code shows it all the same, and only then drops it.
+      this.restored = this.shown.then(() => this.windows.closed(this.uri)).then(() => this.windows.forgetPlace());
     }
     this.ended();
     // Once VS Code has closed it: what is forgotten before comes back.

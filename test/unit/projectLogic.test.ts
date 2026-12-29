@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareEntries, displayPath, folderIcon, globToRegExp, groupPackages, isHiddenPath, pathSegments, rootKind, sameName, validateFileName, oneAtATime } from '../../src/project/projectLogic';
+import { compareEntries, displayPath, folderIcon, globToRegExp, groupPackages, isHiddenPath, pathSegments, rootKind, sameName, stemRange, validateFileName, oneAtATime } from '../../src/project/projectLogic';
 
 describe('projectLogic', () => {
   it('recognizes Maven roots and excluded folders', () => {
@@ -86,5 +86,11 @@ describe('one snapshot at a time', () => {
     });
     await Promise.all([post(), post(), post()]);
     expect(runs).toBe(2);
+  });
+});
+
+describe('stemRange', () => {
+  it('leaves the extension out, but not the whole name of a dot file', () => {
+    expect(['Order.java', 'a.test.ts', '.gitignore', 'Makefile'].map((name) => name.slice(...stemRange(name)))).toEqual(['Order', 'a.test', '.gitignore', 'Makefile']);
   });
 });

@@ -228,7 +228,7 @@ suite('Search Everywhere', () => {
       const found = await eventually(async () => (window['ready'] ? labels([...window.items]) : []), (items) => items.includes('user.service.ts'));
       assert.ok(found.includes('user.service.ts'), found.join());
       assert.strictEqual(window.value, 'usrsvc');
-      assert.strictEqual(window['fields'].length, 0);
+      assert.strictEqual(window['typing']!['fields'].length, 0);
     } finally {
       await window.hide();
     }

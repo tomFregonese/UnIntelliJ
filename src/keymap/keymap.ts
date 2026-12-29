@@ -224,7 +224,7 @@ export const INTERNAL_KEYBINDINGS: readonly Keybinding[] = [
   ...pdfZoom('unintellij.pdf.actualSize', [['ctrl+0', 'cmd+0'], ['ctrl+numpad0', 'cmd+numpad0']]),
   { key: 'tab', command: 'unintellij.searchEverywhere.nextTab', when: 'inQuickOpen && unintellij.searchEverywhereVisible' },
   { key: 'shift+tab', command: 'unintellij.searchEverywhere.previousTab', when: 'inQuickOpen && unintellij.searchEverywhereVisible' },
-  // Letters typed right after double Shift, during the few milliseconds when no field has the focus.
+  // Letters typed right after double Shift, or as a dialog opens, during the few milliseconds when no field has the focus.
   ...[...'abcdefghijklmnopqrstuvwxyz'].flatMap((letter) => [letter, letter.toUpperCase()].map((text) => ({ key: text === letter ? letter : `shift+${letter}`, command: 'unintellij.searchEverywhere.type', args: text, when: 'unintellij.searchEverywhereOpening && !inputFocus' }))),
 ];
 

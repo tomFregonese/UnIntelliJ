@@ -1,4 +1,5 @@
 /** Branch listing for the IntelliJ branches popup. Pure: no `vscode` import. */
+import { t } from '../i18n/i18n';
 
 export interface BranchInfo {
   /** Short name: `main`, `origin/main`. */
@@ -86,13 +87,16 @@ export function localNameForRemote(remoteBranch: string): string {
 /** Git refname check (subset of `git check-ref-format --branch`). */
 export function validateBranchName(name: string): string | undefined {
   if (!name.trim()) {
-    return 'Branch name is required';
+    return t('Branch name is required');
   }
   if (/[\s~^:?*[\\]|\.\.|@\{|\/\/|^[-/.]|[/.]$|\.lock$/.test(name)) {
-    return `'${name}' is not a valid branch name`;
+    return t('\'{0}\' is not a valid branch name', name);
   }
   return undefined;
 }
+
+/** `git` arguments that create a branch, from HEAD or from `from`. */
+export const newBranchArgs = (name: string, checkout: boolean, from?: string): string[] => [...(checkout ? ['checkout', '-b'] : ['branch']), name, ...(from ? [from] : [])];
 
 export interface CommitInfo {
   hash: string;
