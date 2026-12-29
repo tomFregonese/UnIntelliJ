@@ -474,11 +474,12 @@ suite('Version control', function () {
       const editor = await open('one\nTWO\nthree\nfour\nfive\nSIX\nseven');
       // Until VS Code has computed the changes, its command does nothing.
       await eventually('the popup on the block of the inline diff, not on the closest to the caret', async () => {
-        editor.selection = new vscode.Selection(2, 0, 2, 0);
+        // After the last change, VS Code starts again from the first one.
+        editor.selection = new vscode.Selection(6, 0, 6, 0);
         await new Promise((resolve) => setTimeout(resolve, 100));
         await vscode.commands.executeCommand('editor.action.dirtydiff.next');
         await new Promise((resolve) => setTimeout(resolve, 500));
-        return api.vcs.changePopup['shown']?.line === 5;
+        return api.vcs.changePopup['shown']?.line === 1;
       });
       await eventually('the inline diff closed', () => vscode.window.visibleTextEditors.every((e) => e.viewColumn !== undefined));
     });
