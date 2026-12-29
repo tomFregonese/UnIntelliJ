@@ -409,7 +409,9 @@ export class ModalPage<To, From extends { type: string }> {
     }
     if (this.place) {
       // Closed while it was opening: VS Code shows it all the same, and only then drops it.
-      this.restored = this.shown.then(() => this.windows.closed(this.uri)).then(() => this.windows.forgetPlace());
+      // It may also never tell that it has opened a window closed meanwhile.
+      const shown = Promise.race([this.shown, new Promise((resolve) => setTimeout(resolve, REFOCUS_MS))]);
+      this.restored = shown.then(() => this.windows.closed(this.uri)).then(() => this.windows.forgetPlace());
     }
     this.ended();
     // Once VS Code has closed it: what is forgotten before comes back.
