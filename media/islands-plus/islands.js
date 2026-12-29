@@ -205,6 +205,8 @@
       }
       if (message.type === 'usages') {
         showUsages(message);
+      } else if (message.type === 'locate') {
+        locate(message.entry);
       }
     };
     socket.onclose = function () {
@@ -214,6 +216,15 @@
       }
     };
     bridge = socket;
+  }
+
+  /** Where an entry is: UnIntelliJ opens its menu under it in the title bar, above it in the status bar. */
+  function locate(entry) {
+    var item = findItem(entry);
+    if (item) {
+      var rect = item.getBoundingClientRect();
+      send({ type: 'located', entry: entry, left: rect.left, top: item.closest('.unintellij-titlebar-widgets') ? rect.bottom + 4 : undefined });
+    }
   }
 
   /** The window's classes name the theme it shows: UnIntelliJ colors popup code with that theme. */

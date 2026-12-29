@@ -4,8 +4,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { UnIntelliJApi } from '../../src/extension';
+import { chooseInMenu } from '../../src/menu/menu';
+import { Branches } from '../../src/vcs/branches';
 import { PushWindow, pushState } from '../../src/vcs/pushWindow';
-import type { ModalWindows } from '../../src/window/modalWindows';
+import { isSupported, type ModalWindows } from '../../src/window/modalWindows';
 
 const EXTENSION_ID = 'TomFregonese.UnIntelliJ';
 
@@ -384,6 +386,24 @@ suite('Version control', function () {
       assert.deepStrictEqual(pushed, [true]);
     });
 
+    test('a remote branch is deleted only once confirmed, and only that one', async () => {
+      const remoteBranches = () => execFileSync('git', ['branch', '--format=%(refname:short)'], { cwd: remote, encoding: 'utf8' }).split('\n').filter(Boolean);
+      const branches = new Branches(service(), { get: (_: string, value: unknown) => value, update: async () => undefined, keys: () => [] } as unknown as vscode.Memento, { error: assert.fail } as unknown as vscode.LogOutputChannel, {} as ModalWindows);
+      const { showWarningMessage } = vscode.window;
+      const answers: unknown[] = [undefined, 'Delete'];
+      (vscode.window as { showWarningMessage: unknown }).showWarningMessage = async () => answers.shift();
+      try {
+        const branch = { name: 'origin/other', remote: true, remoteName: 'origin', ahead: 0, behind: 0, date: 0 };
+        await branches['deleteRemoteBranch'](branch);
+        assert.deepStrictEqual(remoteBranches(), ['main', 'mine', 'other']);
+        await branches['deleteRemoteBranch'](branch);
+        assert.deepStrictEqual(remoteBranches(), ['main', 'mine']);
+      } finally {
+        (vscode.window as { showWarningMessage: unknown }).showWarningMessage = showWarningMessage;
+        branches.dispose();
+      }
+    });
+
     test('Push… opens the window', async function () {
       if (Number(vscode.version.split('.')[1]) < 113) {
         this.skip(); // Quick Pick
@@ -393,6 +413,43 @@ suite('Version control', function () {
       assert.deepStrictEqual(tabs().map((tab) => tab.label), ['Push Commits to origin/mine']);
       await vscode.window.tabGroups.close(tabs());
       await eventually('the window is closed', () => tabs().length === 0);
+    });
+  });
+
+  suite('menus', () => {
+    const windows = () => api.searchEverywhere['windows']!['windows'];
+    const menu = { title: 'Menu', placeholder: 'Search', groups: [{ items: [{ label: 'One', run: () => 1 }] }], entry: 'unintellij.branch.name' };
+    const pages = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter(({ input }) => (input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText) && input.uri.scheme.startsWith('unintellij-search'));
+
+    test('a menu closed without a choice gives the editor back, and leaves no window behind', async function () {
+      if (!isSupported()) {
+        this.skip();
+      }
+      await vscode.window.showTextDocument(vscode.Uri.file(file('a.txt')));
+      const choice = chooseInMenu(windows(), menu);
+      await eventually('the menu is open and placed', () => windows().height !== undefined && pages().length === 1);
+      await vscode.window.tabGroups.close(pages());
+      assert.strictEqual(await choice, undefined);
+      assert.strictEqual(pages().length, 0);
+      assert.strictEqual(vscode.window.activeTextEditor?.document.fileName, vscode.Uri.file(file('a.txt')).fsPath);
+    });
+
+    test('a Quick Pick takes the place of a menu that does not open', async () => {
+      const target = windows();
+      target.open = () => Promise.reject(new Error('no such command'));
+      try {
+        const choice = chooseInMenu(target, menu);
+        let item: Awaited<typeof choice>;
+        void choice.then((chosen) => (item = chosen));
+        await eventually('the item is chosen', async () => {
+          await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+          return item !== undefined;
+        });
+        assert.strictEqual(item!.label, 'One');
+      } finally {
+        delete (target as unknown as { open?: unknown }).open;
+        target['failures'] = 0;
+      }
     });
   });
 

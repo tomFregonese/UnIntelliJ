@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Branches: the menu of the branch name is now IntelliJ's, in one window above the status bar (under the name with Islands+): search, foldable Recent, Local and Remote groups, incoming and outgoing commits, and the actions of a branch in a submenu (click, right-click, Enter or →). Deleting a remote branch deletes the one chosen, after a confirmation. Versions of VS Code without such windows keep the previous lists.
+
 ## 0.13.6
 
 - Editor tabs: the tab you work in is blue again, like IntelliJ's, and the selected tab of the other groups is gray. The new interface of VS Code ignored these colors of the theme.

@@ -3,6 +3,8 @@ import { cpSync, mkdtempSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
+import { WebSocket } from 'ws';
+import { PopupBridge, POPUP_PROTOCOL } from '../../src/navigation/popupBridge';
 import { WorkbenchPatcher } from '../../src/islandsPlus/patcher';
 import { checksum, checksumKey, WORKBENCH_CANDIDATES } from '../../src/islandsPlus/patchLogic';
 
@@ -53,5 +55,31 @@ suite('Islands+ patcher', () => {
 
   test('the running installation is not patched by tests', async () => {
     assert.ok(!readFileSync(join(vscode.env.appRoot, relative!), 'utf8').includes('UNINTELLIJ-ISLANDS'));
+  });
+});
+
+suite('Islands+ bridge', () => {
+  test('asks the window where an entry is, and does not wait for a script that never answers', async () => {
+    const bridge = new PopupBridge();
+    const [port, token] = (await bridge.address).split(' ');
+    const script = new WebSocket(`ws://127.0.0.1:${port}/?token=${token}`, { origin: 'vscode-file://vscode-app' });
+    try {
+      assert.strictEqual(await bridge.locate('entry'), undefined, 'no script yet');
+      script.on('message', (data) => {
+        const { type, entry } = JSON.parse(String(data)) as { type: string; entry: string };
+        if (type === 'locate' && entry === 'entry') {
+          script.send(JSON.stringify({ type: 'located', entry, left: 80, top: 36 }));
+        }
+      });
+      await new Promise((resolve) => script.once('open', resolve));
+      const hello = new Promise((resolve) => bridge.onMessage(resolve));
+      script.send(JSON.stringify({ type: 'hello', protocol: POPUP_PROTOCOL }));
+      await hello;
+      assert.deepStrictEqual(await bridge.locate('entry'), { left: 80, top: 36 });
+      assert.strictEqual(await bridge.locate('unknown'), undefined);
+    } finally {
+      script.close();
+      bridge.dispose();
+    }
   });
 });

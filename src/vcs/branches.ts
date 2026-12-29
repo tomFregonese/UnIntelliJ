@@ -2,15 +2,19 @@ import * as vscode from 'vscode';
 import { showGitError } from './gitErrors';
 import { getSetting } from '../config/settings';
 import { shortcutFor } from '../search/actions';
-import { BranchInfo, COMMIT_FORMAT, listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, REF_FORMAT, trackingLabel, validateBranchName } from './branchesLogic';
+import { BranchInfo, COMMIT_FORMAT, listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, REF_FORMAT, validateBranchName } from './branchesLogic';
 import { pushTarget } from './pushProtocol';
 import { PushWindow, pushState } from './pushWindow';
 import { VcsService } from './vcsService';
 import { ModalWindows } from '../window/modalWindows';
+import { chooseInMenu, Menu, MenuGroup, MenuItem } from '../menu/menu';
 import { t } from '../i18n/i18n';
 
 const RECENT_KEY = 'vcs.recentBranches';
 const FORCE_WITH_LEASE = 1; // ForcePushMode.ForceWithLease in git.d.ts
+
+/** The branch widget: where the menus open. */
+export const BRANCH_ENTRY = 'unintellij.branch.name';
 
 type Action = vscode.QuickPickItem & { run?: () => Thenable<unknown> };
 
@@ -111,84 +115,80 @@ export class Branches implements vscode.Disposable {
     const current = this.current();
     const recentNames = this.state.get<string[]>(RECENT_KEY, []).filter((b) => b !== current);
     const local = branches.filter((b) => !b.remote);
-    const remote = branches.filter((b) => b.remote);
-    const branchItem = (b: BranchInfo): Action => ({
-      label: `${b.name === current ? '$(check)' : '$(git-branch)'} ${b.name}`,
-      description: [trackingLabel(b), b.upstream && b.upstream !== b.name ? `→ ${b.upstream}` : ''].filter(Boolean).join('  '),
-      run: () => this.branchActions(b),
+    const branchItem = (b: BranchInfo): MenuItem => ({
+      label: b.name,
+      icon: b.name === current ? 'check' : 'git-branch',
+      badges: [
+        { text: `↙${b.behind}`, color: 'unintellij.incomingCommits', count: b.behind },
+        { text: `↗${b.ahead}`, color: 'unintellij.outgoingCommits', count: b.ahead },
+      ].filter(({ count }) => count > 0),
+      detail: b.upstream,
+      submenu: () => this.branchActions(b, current),
     });
-    const items: Action[] = [
-      { label: t('$(repo-pull) Update Project…'), description: shortcutFor('unintellij.updateProject'), run: () => vscode.commands.executeCommand('unintellij.updateProject') },
-      { label: t('$(git-commit) Commit…'), description: shortcutFor('unintellij.commit'), run: () => vscode.commands.executeCommand('unintellij.commit') },
-      { label: t('$(repo-push) Push…'), description: shortcutFor('unintellij.push'), run: () => this.push() },
-      { label: t('$(repo-fetch) Fetch'), description: shortcutFor('unintellij.fetch'), run: () => vscode.commands.executeCommand('unintellij.fetch') },
-      { label: t('$(add) New Branch…'), run: () => this.newBranch(current) },
-      { label: t('$(tag) Checkout Tag or Revision…'), run: () => this.checkoutRevision() },
-    ];
-    const recent = recentNames.map((n) => local.find((b) => b.name === n)).filter((b): b is BranchInfo => b !== undefined);
-    if (recent.length > 0) {
-      items.push(separator(t('Recent')), ...recent.map(branchItem));
-    }
-    items.push(separator(t('Local')), ...local.map(branchItem));
-    if (remote.length > 0) {
-      items.push(separator(t('Remote')), ...remote.map(branchItem));
-    }
-    const picked = await vscode.window.showQuickPick(items, { title: t('Git Branches · {0}', current ?? 'detached HEAD'), placeHolder: t('Type to search branches and actions'), matchOnDescription: true });
-    await picked?.run?.();
+    const command = (label: string, icon: string, id: string): MenuItem => ({ label, icon, detail: shortcutFor(id), run: () => vscode.commands.executeCommand(id) });
+    await this.choose({
+      id: 'branches',
+      title: t('Git Branches · {0}', current ?? 'detached HEAD'),
+      placeholder: t('Type to search branches and actions'),
+      groups: [
+        {
+          items: [
+            command(t('Update Project…'), 'repo-pull', 'unintellij.updateProject'),
+            command(t('Commit…'), 'git-commit', 'unintellij.commit'),
+            command(t('Push…'), 'repo-push', 'unintellij.push'),
+            command(t('Fetch'), 'repo-fetch', 'unintellij.fetch'),
+            { label: t('New Branch…'), icon: 'add', run: () => this.newBranch(current) },
+            { label: t('Checkout Tag or Revision…'), icon: 'tag', run: () => this.checkoutRevision() },
+          ],
+        },
+        { label: t('Recent'), items: recentNames.flatMap((name) => local.filter((b) => b.name === name)).map(branchItem) },
+        { label: t('Local'), items: local.map(branchItem) },
+        { label: t('Remote'), items: branches.filter((b) => b.remote).map(branchItem) },
+      ],
+    });
   }
 
-  private async branchActions(branch: BranchInfo): Promise<void> {
-    const current = this.current();
-    const isCurrent = branch.name === current;
-    const items: Action[] = [];
-    if (branch.remote) {
-      items.push(
-        { label: t('Checkout'), run: () => this.checkoutRemote(branch) },
-        { label: t('New Branch from \'{0}\'…', branch.name), run: () => this.newBranch(branch.name) },
-      );
-      if (current) {
-        items.push(
-          separator(''),
-          { label: t('Merge \'{0}\' into \'{1}\'', branch.name, current), run: () => this.operation(t('Merging {0}', branch.name), () => this.vcs.git(['merge', branch.name])) },
-          { label: t('Rebase \'{0}\' onto \'{1}\'', current, branch.name), run: () => this.operation(t('Rebasing {0}', current), () => this.vcs.git(['rebase', branch.name])) },
-          { label: t('Compare with \'{0}\'', current), run: () => this.compare(branch.name, current) },
-        );
-      }
-      items.push(separator(''), { label: t('Delete…'), run: () => vscode.commands.executeCommand('git.deleteRemoteBranch') });
-    } else if (isCurrent) {
-      items.push(
-        { label: t('New Branch from \'{0}\'…', branch.name), run: () => this.newBranch(branch.name) },
-        { label: t('Update'), run: () => vscode.commands.executeCommand('unintellij.updateProject') },
-        { label: t('Push…'), run: () => this.push() },
-        separator(''),
-        { label: t('Rename…'), run: () => this.rename(branch.name) },
-      );
-    } else {
-      items.push(
-        { label: t('Checkout'), run: () => this.operation(`Checking out ${branch.name}`, () => this.vcs.git(['checkout', branch.name])) },
-        { label: t('New Branch from \'{0}\'…', branch.name), run: () => this.newBranch(branch.name) },
-      );
-      if (current) {
-        items.push(
-          { label: t('Checkout and Rebase onto \'{0}\'', current), run: () => this.operation(t('Rebasing {0}', branch.name), () => this.vcs.git(['rebase', current, branch.name])) },
-          separator(''),
-          { label: t('Compare with \'{0}\'', current), run: () => this.compare(branch.name, current) },
-          { label: t('Rebase \'{0}\' onto \'{1}\'', current, branch.name), run: () => this.operation(t('Rebasing {0}', current), () => this.vcs.git(['rebase', branch.name])) },
-          { label: t('Merge \'{0}\' into \'{1}\'', branch.name, current), run: () => this.operation(t('Merging {0}', branch.name), () => this.vcs.git(['merge', branch.name])) },
-        );
-      }
-      items.push(
-        ...[
-          separator(''),
-          branch.upstream && { label: t('Update'), run: () => this.updateBranch(branch) },
-          { label: t('Push…'), run: () => this.push(branch.name) },
-          { label: t('Rename…'), run: () => this.rename(branch.name) },
-          { label: t('Delete'), run: () => this.deleteBranch(branch.name) },
-        ].filter((i): i is Action => Boolean(i)),
-      );
+  /** Opens a menu at the branch widget and runs what is chosen. */
+  private async choose(menu: Omit<Menu, 'entry'>): Promise<void> {
+    await (await chooseInMenu(this.windows, { ...menu, entry: BRANCH_ENTRY }))?.run?.();
+  }
+
+  private branchActions(branch: BranchInfo, current: string | undefined): MenuGroup[] {
+    const { name } = branch;
+    const git = (label: string, title: string, ...args: string[]): MenuItem => ({ label, run: () => this.operation(title, () => this.vcs.git(args)) });
+    const newBranch: MenuItem = { label: t('New Branch from \'{0}\'…', name), run: () => this.newBranch(name) };
+    const rename: MenuItem = { label: t('Rename…'), run: () => this.rename(name) };
+    if (name === current && !branch.remote) {
+      return [{ items: [newBranch, { label: t('Update'), run: () => vscode.commands.executeCommand('unintellij.updateProject') }, { label: t('Push…'), run: () => this.push() }] }, { items: [rename] }];
     }
-    const picked = await vscode.window.showQuickPick(items, { title: t('Branch \'{0}\'', branch.name) });
-    await picked?.run?.();
+    const withCurrent: MenuItem[] = current
+      ? [
+          { label: t('Compare with \'{0}\'', current), run: () => this.compare(name, current) },
+          git(t('Rebase \'{0}\' onto \'{1}\'', current, name), t('Rebasing {0}', current), 'rebase', name),
+          git(t('Merge \'{0}\' into \'{1}\'', name, current), t('Merging {0}', name), 'merge', name),
+        ]
+      : [];
+    if (branch.remote) {
+      return [{ items: [{ label: t('Checkout'), run: () => this.checkoutRemote(branch) }, newBranch] }, { items: withCurrent }, { items: [{ label: t('Delete…'), run: () => this.deleteRemoteBranch(branch) }] }];
+    }
+    return [
+      {
+        items: [
+          git(t('Checkout'), t('Checking out {0}', name), 'checkout', name),
+          newBranch,
+          ...(current ? [git(t('Checkout and Rebase onto \'{0}\'', current), t('Rebasing {0}', name), 'rebase', current, name)] : []),
+        ],
+      },
+      { items: withCurrent },
+      {
+        items: [
+          ...(branch.upstream ? [{ label: t('Update'), run: () => this.updateBranch(branch) }] : []),
+          { label: t('Push…'), run: () => this.push(name) },
+          rename,
+          { label: t('Delete'), run: () => this.deleteBranch(name) },
+        ],
+      },
+    ];
   }
 
   async newBranch(from?: string): Promise<void> {
@@ -240,6 +240,14 @@ export class Branches implements vscode.Disposable {
     }
   }
 
+  private async deleteRemoteBranch({ name, remoteName = '' }: BranchInfo): Promise<void> {
+    const answer = await vscode.window.showWarningMessage(t('Delete the branch \'{0}\' from \'{1}\'? It is removed for everyone.', localNameForRemote(name), remoteName), { modal: true }, t('Delete'));
+    if (answer === t('Delete')) {
+      // Pushing nothing to a branch deletes it; VS Code's push asks for the credentials it may need.
+      await this.operation(t('Deleting {0}', name), () => this.vcs.repository!.push(remoteName, `:refs/heads/${localNameForRemote(name)}`));
+    }
+  }
+
   private async updateBranch(branch: BranchInfo): Promise<void> {
     const repository = this.vcs.repository!;
     const [remote, ...rest] = (branch.upstream ?? '').split('/');
@@ -251,16 +259,18 @@ export class Branches implements vscode.Disposable {
       this.vcs.git(['log', `--format=${COMMIT_FORMAT}`, '-n', '200', `${current}..${branch}`], false),
       this.vcs.git(['log', `--format=${COMMIT_FORMAT}`, '-n', '200', `${branch}..${current}`], false),
     ]);
-    const item = (c: ReturnType<typeof parseCommits>[number]): Action => ({ label: c.subject, description: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` });
-    await vscode.window.showQuickPick(
-      [
-        separator(t('In \'{0}\' but not in \'{1}\'', branch, current)),
-        ...parseCommits(incoming).map(item),
-        separator(t('In \'{0}\' but not in \'{1}\'', current, branch)),
-        ...parseCommits(outgoing).map(item),
+    const items = (output: string): MenuItem[] => {
+      const commits = parseCommits(output).map((c) => ({ label: c.subject, icon: 'git-commit', detail: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` }));
+      return commits.length > 0 ? commits : [{ label: t('No commits') }];
+    };
+    await this.choose({
+      title: t('Compare \'{0}\' with \'{1}\'', branch, current),
+      placeholder: t('Type to filter'),
+      groups: [
+        { label: t('In \'{0}\' but not in \'{1}\'', branch, current), items: items(incoming) },
+        { label: t('In \'{0}\' but not in \'{1}\'', current, branch), items: items(outgoing) },
       ],
-      { title: t('Compare \'{0}\' with \'{1}\'', branch, current) },
-    );
+    });
   }
 
   // --- Push dialog --------------------------------------------------------------------------------
@@ -283,7 +293,7 @@ export class Branches implements vscode.Disposable {
         void vscode.window.showWarningMessage(t('No remote configured for this repository.'));
         return;
       }
-      remote = remotes.length === 1 ? remotes[0] : await vscode.window.showQuickPick(remotes, { title: t('Push to remote') });
+      remote = remotes.length === 1 ? remotes[0] : (await chooseInMenu(this.windows, { title: t('Push to remote'), placeholder: t('Type to filter'), groups: [{ items: remotes.map((label) => ({ label, run: () => undefined })) }], entry: BRANCH_ENTRY }))?.label;
       if (!remote) {
         return;
       }

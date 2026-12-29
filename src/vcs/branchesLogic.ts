@@ -83,11 +83,6 @@ export function localNameForRemote(remoteBranch: string): string {
   return slash >= 0 ? remoteBranch.slice(slash + 1) : remoteBranch;
 }
 
-/** `↑2 ↓1` like IntelliJ's incoming/outgoing indicators. */
-export function trackingLabel(branch: BranchInfo): string {
-  return [branch.ahead > 0 ? `↑${branch.ahead}` : '', branch.behind > 0 ? `↓${branch.behind}` : ''].filter(Boolean).join(' ');
-}
-
 /** Git refname check (subset of `git check-ref-format --branch`). */
 export function validateBranchName(name: string): string | undefined {
   if (!name.trim()) {

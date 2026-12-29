@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, trackingLabel, validateBranchName, widgetBranchName } from '../../src/vcs/branchesLogic';
+import { listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, validateBranchName, widgetBranchName } from '../../src/vcs/branchesLogic';
 
 const row = (...fields: string[]) => fields.join('\0');
 
@@ -23,11 +23,6 @@ describe('parseRefs', () => {
 describe('helpers', () => {
   it('derive the local name of a remote branch', () => {
     expect(localNameForRemote('origin/feature/x')).toBe('feature/x');
-  });
-
-  it('format ahead/behind like IntelliJ', () => {
-    expect(trackingLabel({ name: 'm', remote: false, ahead: 2, behind: 1, date: 0 })).toBe('↑2 ↓1');
-    expect(trackingLabel({ name: 'm', remote: false, ahead: 0, behind: 0, date: 0 })).toBe('');
   });
 
   it('validate branch names', () => {

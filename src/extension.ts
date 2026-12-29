@@ -110,7 +110,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   if (popupBridge) {
     context.subscriptions.push(popupBridge);
   }
-  const windows = new ModalWindows(context, log);
+  const windows = new ModalWindows(context, log, popupBridge);
   const navigation = registerNavigationCommands(context, log, javaServer, windows, popupBridge);
   const vcs = registerVcsCommands(context, log, windows);
   let givenBack = false;
