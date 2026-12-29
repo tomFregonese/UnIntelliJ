@@ -152,6 +152,11 @@ export function scrollToShow(scrollTop: number, height: number, rowHeight: numbe
   return top + rowHeight > scrollTop + height ? top + rowHeight - height : scrollTop;
 }
 
+/** The scroll position that puts a row in the middle of the list. */
+export function scrollToCenter(height: number, rowHeight: number, index: number): number {
+  return Math.max(0, index * rowHeight - (height - rowHeight) / 2);
+}
+
 // --- Git colors ------------------------------------------------------------------------------------
 
 /** A folder takes the color of the most important change inside it (Explorer and IntelliJ do the same). */

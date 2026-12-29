@@ -496,7 +496,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
         chain.slice(0, -1).forEach((e) => this.open.add(e.id));
         this.saveOpen();
         await this.postSnapshot();
-        this.post({ type: 'select', ids: [chain[chain.length - 1].id] });
+        this.post({ type: 'select', ids: [chain[chain.length - 1].id], center: true });
         return;
       }
     }

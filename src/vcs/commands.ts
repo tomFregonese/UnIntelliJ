@@ -15,6 +15,7 @@ export interface Vcs {
   service: VcsService;
   commitView: CommitView;
   gitLog: GitLogView;
+  changePopup: ChangePopup;
   disposables: vscode.Disposable[];
   /** Gives VS Code's Source Control views back (UnIntelliJ is being uninstalled). */
   restoreNativeViews(): Promise<void>;
@@ -27,10 +28,12 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
   const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible());
   const branches = new Branches(service, context.workspaceState, log, windows);
   const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message));
+  const changePopup = new ChangePopup(service, context.extensionUri);
   return {
     service,
     commitView,
     gitLog,
+    changePopup,
     restoreNativeViews: () => nativeScmViews.restore(),
     disposables: [
       gitLog,
@@ -41,7 +44,7 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       new BranchWidget(service, branches, log),
       new UnusedImports(service, log),
       new IgnoredFiles(service, log),
-      new ChangePopup(service, context.extensionUri),
+      changePopup,
       vscode.commands.registerCommand('unintellij.fetch', () => branches.fetch()),
       vscode.commands.registerCommand('unintellij.commit', () => commitView.focus()),
       vscode.commands.registerCommand('unintellij.push', () => branches.push()),

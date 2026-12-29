@@ -234,6 +234,47 @@ suite('Search Everywhere', () => {
     }
   });
 
+  test('opens its window although the extensions were blocked meanwhile', async function () {
+    const popup = api.searchEverywhere;
+    popup.show('files', 'usrsvc');
+    const window = popup['quickPick'] as SearchWindow;
+    try {
+      if (!('attach' in window)) {
+        this.skip(); // before VS Code 1.113: Quick Pick
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const end = Date.now() + 3500;
+      while (Date.now() < end) {
+        // blocked, as another extension would
+      }
+      await eventually(async () => window['ready'], Boolean);
+      assert.strictEqual(popup['quickPick'], window);
+    } finally {
+      popup['quickPick']?.hide();
+      await eventually(async () => popup.visible, (visible) => !visible);
+    }
+  }).timeout(15000);
+
+  test('gives up its window only where none ever opened', () => {
+    const windows = api.searchEverywhere['windows']!['windows'];
+    const context = windows['context'];
+    let worksIn: string | undefined;
+    const globalState = { get: () => worksIn, update: (_key: string, value: string) => void (worksIn = value) };
+    (windows as unknown as { context: unknown }).context = { globalState };
+    try {
+      windows['failures'] = 1;
+      assert.strictEqual(windows.unavailable, false, 'one may be slow');
+      windows['failures'] = 2;
+      assert.strictEqual(windows.unavailable, true);
+      windows.started();
+      windows['failures'] = 5;
+      assert.strictEqual(windows.unavailable, false, 'slow, but it works in this version');
+    } finally {
+      (windows as unknown as { context: unknown }).context = context;
+      windows['failures'] = 0;
+    }
+  });
+
   const failures: [string, (windows: SearchWindows) => Promise<unknown>][] = [
     ['VS Code refuses to open the window', () => Promise.reject(new Error('no such command'))],
     ['nothing opens', () => Promise.resolve()],
@@ -254,12 +295,13 @@ suite('Search Everywhere', () => {
         assert.strictEqual(found[0], 'user.service.ts');
         assert.strictEqual(quickPick()!.value, 'usrsvc');
         assert.strictEqual(opened, tried ? 1 : 0);
-        assert.strictEqual(popup['windowFailed'], tried, 'Quick Pick from then on');
+        assert.strictEqual(windows['windows']['failures'], tried ? 1 : 0);
+        assert.strictEqual(windows['windows'].unavailable, false, 'the window is tried again next time');
         const left = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter(({ input }) => (input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom) && input.uri.scheme === windows.uri.scheme);
         assert.strictEqual(left.length, 0, 'what opened instead is closed');
       } finally {
         delete (windows as unknown as { open?: unknown }).open;
-        popup['windowFailed'] = false;
+        windows['windows']['failures'] = 0;
         popup['quickPick']?.hide();
         await eventually(async () => popup.visible, (visible) => !visible);
       }

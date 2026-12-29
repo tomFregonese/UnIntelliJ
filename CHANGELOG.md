@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Editor tabs: the tab you work in is blue again, like IntelliJ's, and the selected tab of the other groups is gray. The new interface of VS Code ignored these colors of the theme.
+- Project: Select Opened File (the target) puts the file in the middle of the list, not at its edge.
+- Change bars: the popup now looks and opens like IntelliJ's: under the changed lines, a short bar of buttons, then the former code in its frame. It opens at once, without waiting for the other extensions, and the text no longer jumps when a bar is clicked.
+- Search Everywhere, Usages and Push Commits: when the computer was too busy to open the window in time, VS Code's former list replaced it until the next restart. It now does so for that time only, and extensions blocked for a moment no longer count as a failure.
 
 ## 0.13.5
 

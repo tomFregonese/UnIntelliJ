@@ -5,7 +5,7 @@
  */
 import type { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode, ToProjectView } from '../project/projectProtocol';
 import { mayHaveTests } from '../project/projectLogic';
-import { click, flatten, folderStatuses, isIgnored, Modifiers, onKey, Row, scrollToShow, TreeState, typeAhead, visibleRange } from '../project/treeLogic';
+import { click, flatten, folderStatuses, isIgnored, Modifiers, onKey, Row, scrollToCenter, scrollToShow, TreeState, typeAhead, visibleRange } from '../project/treeLogic';
 
 declare function acquireVsCodeApi(): { postMessage(message: FromProjectView): void };
 const vscode = acquireVsCodeApi();
@@ -206,10 +206,10 @@ function toggle(id: string, wanted: boolean): void {
   setRows();
 }
 
-function reveal(id: string | undefined): void {
+function reveal(id: string | undefined, center = false): void {
   const index = rows.findIndex((r) => r.node.id === id);
   if (index >= 0) {
-    tree.scrollTop = scrollToShow(tree.scrollTop, tree.clientHeight, ROW_HEIGHT, index);
+    tree.scrollTop = center ? scrollToCenter(tree.clientHeight, ROW_HEIGHT, index) : scrollToShow(tree.scrollTop, tree.clientHeight, ROW_HEIGHT, index);
   }
 }
 
@@ -431,7 +431,7 @@ window.addEventListener('message', (event: MessageEvent<ToProjectView>) => {
       const ids = message.ids.filter((id) => rows.some((r) => r.node.id === id));
       if (ids.length > 0) {
         setSelection({ selected: ids, anchor: ids[0], focus: ids[0] });
-        reveal(ids[0]);
+        reveal(ids[0], message.center);
         render();
         tree.focus();
       }
