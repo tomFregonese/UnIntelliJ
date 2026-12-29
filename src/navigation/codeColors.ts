@@ -4,6 +4,7 @@ import { parse as parseJsonc } from 'jsonc-parser';
 import * as vscode from 'vscode';
 import { INITIAL, IGrammar, IRawTheme, parseRawGrammar, Registry, StateStack } from 'vscode-textmate';
 import { createOnigScanner, createOnigString, loadWASM } from 'vscode-oniguruma';
+import { THEME_LABELS } from '../appearance/themeLogic';
 import { modifierNames, overlay, Run, Segment, segments, SemanticRuleValue, semanticStyle, semanticTokensByLine, textMateRuns, activeThemeName, themeClass } from './codeColorsLogic';
 
 interface GrammarContribution {
@@ -222,10 +223,16 @@ export class CodeColors implements vscode.Disposable {
         preferredHighContrastLightColorTheme: workbench.get('preferredHighContrastLightColorTheme'),
       }) ?? '';
     let file: ThemeFile = {};
-    const contributed = vscode.extensions.all.map((extension) => ({ extension, themes: (extension.packageJSON?.contributes?.themes as { id?: string; label?: string; path: string }[] | undefined) ?? [] }));
+    const contributed = vscode.extensions.all.map((extension) => ({ extension, themes: (extension.packageJSON?.contributes?.themes as { id?: string; label?: string; uiTheme?: string; path: string }[] | undefined) ?? [] }));
     const shown = this.windowClasses && contributed.flatMap(({ extension, themes }) => themes.filter((t) => this.windowClasses!.has(themeClass(extension.id, t.path))))[0];
     if (shown) {
       id = shown.id ?? shown.label ?? id;
+    }
+    // The settings may name a light theme while the window is dark, or the reverse: unreadable.
+    const { kind } = vscode.window.activeColorTheme;
+    const uiTheme = contributed.flatMap(({ themes }) => themes).find((theme) => (theme.id ?? theme.label) === id)?.uiTheme;
+    if (!shown && !this.shownTheme && ((kind === vscode.ColorThemeKind.Dark && uiTheme === 'vs') || (kind === vscode.ColorThemeKind.Light && uiTheme === 'vs-dark'))) {
+      id = THEME_LABELS[uiTheme === 'vs' ? 'islandsDark' : 'islandsLight'];
     }
     this.usedTheme = id;
     for (const { extension, themes } of contributed) {

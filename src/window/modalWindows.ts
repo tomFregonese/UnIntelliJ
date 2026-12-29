@@ -13,8 +13,26 @@ const FIRST_VERSION = [1, 113] as const;
 const FRAME = { width: 2, height: 34 };
 /** How long to wait for the editor to be the active one again once a window is closed. */
 const REFOCUS_MS = 500;
-/** A page that has not started by then never will: VS Code opened something else, or nothing. */
-export const START_MS = 3000;
+/** How long a page has to start: past it, VS Code opened something else, or nothing, or the computer is busy. */
+const START_MS = 3000;
+const START_STEPS = 10;
+/** Version of VS Code where a page last started. */
+const WORKS_KEY = 'modalWindow.worksIn';
+
+/**
+ * Calls `late` when a page had its time to start. In steps: while the extension host is blocked, the time that passes
+ * counts for one step only, and the page's messages that arrived meanwhile are read before the next one.
+ */
+export function startTimer(late: () => void): vscode.Disposable {
+  let left = START_STEPS;
+  const timer = setInterval(() => {
+    if (--left === 0) {
+      clearInterval(timer);
+      late();
+    }
+  }, START_MS / START_STEPS);
+  return new vscode.Disposable(() => clearInterval(timer));
+}
 
 export interface Size {
   width: number;
@@ -37,8 +55,8 @@ export class ModalWindows implements vscode.Disposable {
   private opening: ((panel: vscode.WebviewPanel) => void) | undefined;
   private readonly files = new vscode.EventEmitter<vscode.FileChangeEvent[]>();
   private readonly disposables: vscode.Disposable[] = [];
-  /** A page could not be opened once: {@link ModalPage} does not try again. */
-  failed = false;
+  /** Pages that did not open, since the last one that did. */
+  private failures = 0;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -87,6 +105,18 @@ export class ModalWindows implements vscode.Disposable {
     return this.context.extensionUri;
   }
 
+  /** This VS Code cannot open pages: none ever started in its version, twice in a row. Otherwise it was only slow. */
+  get unavailable(): boolean {
+    return this.failures > 1 && this.context.globalState.get(WORKS_KEY) !== vscode.version;
+  }
+
+  started(): void {
+    this.failures = 0;
+    if (this.context.globalState.get(WORKS_KEY) !== vscode.version) {
+      void this.context.globalState.update(WORKS_KEY, vscode.version);
+    }
+  }
+
   async open(uri: vscode.Uri, sizeKey: string, defaultSize: Size, attach: (panel: vscode.WebviewPanel) => void): Promise<void> {
     this.opening = attach;
     const size = this.context.globalState.get(sizeKey, defaultSize);
@@ -97,7 +127,8 @@ export class ModalWindows implements vscode.Disposable {
   /** The window did not open as it should: what VS Code may have opened in its place is closed. */
   async giveUp(what: string, reason: string): Promise<void> {
     this.opening = undefined;
-    this.log.warn(`${what}: no window in this VS Code, Quick Pick used instead: ${reason}`);
+    this.failures++;
+    this.log.warn(`${what}: the window did not open, Quick Pick used ${this.unavailable ? 'from now on' : 'this time'}: ${reason}`);
     const tabs = vscode.window.tabGroups.all.flatMap((group) => group.tabs);
     await vscode.window.tabGroups.close(tabs.filter(({ input }) => (input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText) && input.uri.scheme === SCHEME));
   }
@@ -199,13 +230,13 @@ export class ModalPage<To, From extends { type: string }> {
 
   /** False where VS Code has no such window: an older version, or the user turned it off. */
   async open(title: string): Promise<boolean> {
-    if (!isSupported() || this.windows.failed) {
+    if (!isSupported() || this.windows.unavailable) {
       this.closed = true;
       return false;
     }
     let reason = 'the page did not start';
     const opened = new Promise<boolean>((resolve) => (this.started = resolve));
-    const timer = setTimeout(() => this.started(false), START_MS);
+    const timer = startTimer(() => this.started(false));
     this.windows
       .open(this.uri, this.sizeKey, this.defaultSize, (panel) => this.attach(panel, title))
       .catch((error: unknown) => {
@@ -213,10 +244,9 @@ export class ModalPage<To, From extends { type: string }> {
         this.started(false);
       });
     const result = await opened;
-    clearTimeout(timer);
+    timer.dispose();
     if (!result) {
       this.closed = true;
-      this.windows.failed = true;
       await this.windows.giveUp(title, reason).catch(() => undefined);
     }
     return result;
@@ -241,6 +271,7 @@ export class ModalPage<To, From extends { type: string }> {
       case 'ready':
         this.ready = true;
         this.theme = own.theme;
+        this.windows.started();
         this.started(true);
         this.waiting.splice(0).forEach((m) => this.post(m));
         break;
