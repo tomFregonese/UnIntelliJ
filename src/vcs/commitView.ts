@@ -384,7 +384,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     const deletes = changes.filter((c) => c.status === 'A' || c.status === 'U');
     const detail = deletes.length > 0 ? t('{0} new file(s) will be deleted.', deletes.length) : undefined;
     const question = paths.length === 1 ? t('Rollback changes in {0}?', path.basename(paths[0])) : t('Rollback changes in {0} files?', paths.length);
-    if (await confirm(this.windows, { title: t('Rollback'), question, detail, button: t('Rollback'), irreversible: true })) {
+    if (await confirm(this.windows, { title: t('Rollback'), question, detail, button: t('Rollback') })) {
       await this.vcs.rollback(paths);
     }
   }
