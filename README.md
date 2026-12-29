@@ -40,8 +40,8 @@ The Commit tool window replaces VS Code's Source Control view (its Changes and G
 until you check it. Right-click a file or changelist for Show Diff, Rollback, Move to Another Changelist, Set Active…
 Changelists can be turned off in Settings › Version Control › Git.
 
-The status bar counts the **unused imports** of your changed files and removes them on click, and the files are
-analyzed before the commit.
+**Optimize imports** removes the unused imports of the checked files (Java, TypeScript, JavaScript) just before the
+commit, and the files are analyzed first.
 
 ![Commit tool window: changelists, diff, unused imports, commit](docs/images/commit.gif)
 
