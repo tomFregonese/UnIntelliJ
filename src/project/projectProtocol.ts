@@ -42,8 +42,8 @@ export type ToProjectView =
   /** Children of folders just opened (and of the folders open inside them); `open`: folders that Expand All opened. */
   | { type: 'children'; children: Record<string, ProjectNode[]>; open?: string[] }
   | { type: 'git'; git: GitDecorations }
-  /** Select (and scroll to) these rows once the snapshot is shown; the first one gets the focus. */
-  | { type: 'select'; ids: string[] }
+  /** Select (and scroll to) these rows once the snapshot is shown; the first one gets the focus, in the middle with `center`. */
+  | { type: 'select'; ids: string[]; center?: boolean }
   /** The tree could not be read: shown in place of the list, so that the view is never silently empty. */
   | { type: 'failed'; message: string };
 
