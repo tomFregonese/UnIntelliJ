@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Project: Select Opened File (the target) puts the file in the middle of the list, not at its edge.
+
 ## 0.13.5
 
 - Search Everywhere: with a text typed, Recent Files puts the names that match best first (`UDC` finds `UserDetailController` before `audit-documents.component`), then the last opened. Recent files that only have the letters inside words come after the classes and files that match better.

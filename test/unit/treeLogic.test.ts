@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectNode } from '../../src/project/projectProtocol';
-import { click, flatten, folderStatuses, isIgnored, onKey, Row, scrollToShow, typeAhead, visibleRange } from '../../src/project/treeLogic';
+import { click, flatten, folderStatuses, isIgnored, onKey, Row, scrollToCenter, scrollToShow, typeAhead, visibleRange } from '../../src/project/treeLogic';
 
 const file = (id: string): ProjectNode => ({ id, name: id.split('/').pop()!, kind: 'file', dir: false });
 const folder = (id: string): ProjectNode => ({ id, name: id.split('/').pop()!, kind: 'folder', dir: true });
@@ -104,6 +104,11 @@ describe('window of rows', () => {
     expect(scrollToShow(0, 220, 22, 3)).toBe(0);
     expect(scrollToShow(0, 220, 22, 20)).toBe(242);
     expect(scrollToShow(440, 220, 22, 5)).toBe(110);
+  });
+
+  it('puts a row in the middle, the first ones where they are', () => {
+    expect(scrollToCenter(220, 22, 20)).toBe(341);
+    expect(scrollToCenter(220, 22, 2)).toBe(0);
   });
 });
 
