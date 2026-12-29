@@ -1,15 +1,20 @@
 import * as os from 'node:os';
 import * as vscode from 'vscode';
 import { choose } from '../dialog/confirm';
+import { chooseInMenu, MenuGroup, MenuItem } from '../menu/menu';
 import type { ModalWindows } from '../window/modalWindows';
 import { getSetting } from '../config/settings';
 import { t } from '../i18n/i18n';
+import { projectAvatar } from './avatar';
 import { otherWindows, registerWindow } from './openWindows';
-import { RecentEntry, recentProjects, RecentProject } from './recentProjects';
+import { RecentEntry, recentProjects, shortPath } from './recentProjects';
+
+/** The project widget: where its menu opens. */
+const PROJECT_ENTRY = 'unintellij.project';
 
 /**
  * IntelliJ's project widget: the project name next to the branch widget (title bar with Islands+,
- * status bar otherwise). Its popup lists VS Code's recent projects; choosing one opens it as set in
+ * status bar otherwise). Its menu lists VS Code's recent projects; choosing one opens it as set in
  * `unintellij.appearance.openProjectIn` (a new window by default; a project already open in a
  * window brings that window to the front instead of opening it twice).
  */
@@ -19,7 +24,7 @@ export class ProjectWidget implements vscode.Disposable {
 
   constructor(private readonly windows: ModalWindows) {
     // Same id as before 0.5 (Islands+ places it in the title bar); priority just left of the branch widget.
-    this.item = vscode.window.createStatusBarItem('unintellij.project', vscode.StatusBarAlignment.Left, 105);
+    this.item = vscode.window.createStatusBarItem(PROJECT_ENTRY, vscode.StatusBarAlignment.Left, 105);
     this.item.name = t('Project');
     this.item.command = 'unintellij.project.switch';
     this.disposables.push(
@@ -43,62 +48,58 @@ export class ProjectWidget implements vscode.Disposable {
   }
 
   private async show(): Promise<void> {
-    type Item = vscode.QuickPickItem & { project?: RecentProject<vscode.Uri>; window?: vscode.Uri; run?: () => Thenable<unknown> };
-    const remove: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('close'), tooltip: t('Remove from Recent Projects') };
+    const item = await chooseInMenu(this.windows, {
+      id: 'project',
+      title: t('Projects'),
+      placeholder: t('Type to search projects and actions'),
+      groups: await this.groups(),
+      entry: PROJECT_ENTRY,
+    });
+    await item?.run?.();
+  }
+
+  private async groups(): Promise<MenuGroup[]> {
     const current = currentUris();
-    const build = async (): Promise<Item[]> => {
-      const recent = await vscode.commands.executeCommand<{ workspaces: RecentEntry<vscode.Uri>[] }>('_workbench.getRecentlyOpened');
-      const windows = (await otherWindows().catch(() => [])).filter((w, i, all) => !current.has(w.uri) && all.findIndex((x) => x.uri === w.uri) === i);
-      const open = new Set(windows.map((w) => w.uri));
-      const projects = recentProjects(recent.workspaces.map(revive), os.homedir()).filter((p) => !open.has(p.uri.toString()));
-      const home = os.homedir();
-      return [
-        { label: `$(folder-opened) ${t('Open…')}`, run: () => this.openDialog() },
-        { label: `$(repo-clone) ${t('Clone Repository…')}`, run: () => vscode.commands.executeCommand('git.clone') },
-        ...(windows.length > 0 ? [{ label: t('Open Projects'), kind: vscode.QuickPickItemKind.Separator } as Item] : []),
-        ...windows.map((w): Item => {
+    const recent = await vscode.commands.executeCommand<{ workspaces: RecentEntry<vscode.Uri>[] }>('_workbench.getRecentlyOpened');
+    const windows = (await otherWindows().catch(() => [])).filter((w, i, all) => !current.has(w.uri) && all.findIndex((x) => x.uri === w.uri) === i);
+    const open = new Set(windows.map((w) => w.uri));
+    const projects = recentProjects(recent.workspaces.map(revive), os.homedir()).filter((p) => !open.has(p.uri.toString()));
+    return [
+      {
+        items: [
+          { label: t('Open…'), icon: 'symbol-folder', run: () => this.openDialog() },
+          { label: t('Clone Repository…'), icon: 'source-control', run: () => vscode.commands.executeCommand('git.clone') },
+        ],
+      },
+      {
+        label: t('Open Projects'),
+        items: windows.map((w): MenuItem => {
           const uri = vscode.Uri.parse(w.uri);
-          const where = uri.scheme === 'file' ? uri.fsPath : uri.path;
-          return { label: `$(window) ${w.label}`, description: where.startsWith(home) ? `~${where.slice(home.length)}` : where, window: uri };
-        }),
-        { label: t('Recent Projects'), kind: vscode.QuickPickItemKind.Separator },
-        ...projects.map((project): Item => {
-          const open = current.has(project.uri.toString());
           return {
-            label: `${open ? '$(check)' : project.workspace ? '$(layers)' : '$(folder)'} ${project.label}`,
-            description: project.path,
-            project,
-            buttons: open ? [] : [remove],
+            label: w.label,
+            icon: 'window',
+            avatar: projectAvatar(w.label, w.uri),
+            detail: shortPath(uri.scheme === 'file' ? uri.fsPath : uri.path, os.homedir()),
+            // Already open: VS Code brings its window to the front instead of opening it again.
+            run: () => vscode.commands.executeCommand('vscode.openFolder', uri, { forceNewWindow: true }),
           };
         }),
-      ];
-    };
-    const pick = vscode.window.createQuickPick<Item>();
-    pick.placeholder = t('Recent Projects');
-    pick.matchOnDescription = true;
-    pick.busy = true;
-    pick.show();
-    pick.items = await build();
-    pick.busy = false;
-    pick.onDidTriggerItemButton(async ({ item }) => {
-      if (item.project) {
-        await vscode.commands.executeCommand('_workbench.removeFromRecentlyOpened', item.project.uri);
-        pick.items = await build();
-      }
-    });
-    pick.onDidAccept(() => {
-      const [item] = pick.selectedItems;
-      pick.hide();
-      if (item?.run) {
-        void item.run();
-      } else if (item?.window) {
-        // Already open: VS Code brings its window to the front instead of opening it again.
-        void vscode.commands.executeCommand('vscode.openFolder', item.window, { forceNewWindow: true });
-      } else if (item?.project && !current.has(item.project.uri.toString())) {
-        void openProject(this.windows, item.project.uri);
-      }
-    });
-    pick.onDidHide(() => pick.dispose());
+      },
+      {
+        label: t('Recent Projects'),
+        items: projects.map(({ uri, label, path, workspace }): MenuItem => {
+          const row = { label, icon: workspace ? 'layers' : 'folder', avatar: projectAvatar(label, uri.toString()), detail: path };
+          if (current.has(uri.toString())) {
+            return { ...row, badges: [{ text: '✓', color: 'foreground' }] };
+          }
+          const remove = async () => {
+            await vscode.commands.executeCommand('_workbench.removeFromRecentlyOpened', uri);
+            return this.groups();
+          };
+          return { ...row, run: () => openProject(this.windows, uri), buttons: [{ icon: 'close', label: t('Remove from Recent Projects'), key: 'Delete', run: remove }] };
+        }),
+      },
+    ];
   }
 
   private async openDialog(): Promise<void> {

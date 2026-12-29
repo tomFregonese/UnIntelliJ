@@ -39,6 +39,8 @@ class List {
   fill(groups: readonly RowGroup[]): void {
     let index = 0;
     this.selected = undefined;
+    // Rows with fewer buttons than others leave their place empty: the details stay aligned.
+    const buttons = Math.max(0, ...groups.flatMap(({ rows }) => rows.map((row) => row.buttons?.length ?? 0)));
     this.groups = groups.map(({ label, folded = false, rows }) => {
       const group: Group = { element: h('div', { className: 'group', role: 'group' }), rows: [], folded };
       if (label) {
@@ -55,10 +57,14 @@ class List {
         const element = h(
           'div',
           { className: `line${row.inert ? ' inert' : ''}`, role: 'option', title: row.label },
-          h('span', { className: `icon${row.icon ? ` icon-${row.icon}` : ''}` }),
+          row.avatar
+            ? h('span', { className: `avatar avatar-${row.avatar.color}`, 'aria-hidden': 'true' }, row.avatar.text)
+            : h('span', { className: `icon${row.icon ? ` icon-${row.icon}` : ''}` }),
           text,
           ...badges,
           h('span', { className: 'detail' }, row.detail),
+          ...Array.from({ length: buttons - (row.buttons?.length ?? 0) }, () => h('span', { className: 'icon' })),
+          ...(row.buttons ?? []).map((button) => h('span', { className: `icon icon-${button.icon} button`, role: 'button', title: button.label, 'aria-label': button.label })),
           row.hasSubmenu && h('span', { className: 'icon icon-chevron-right arrow' }),
         );
         return { element, row, index: index++, label: text, group };
@@ -68,6 +74,15 @@ class List {
     });
     this.element.replaceChildren(...this.groups.map((group) => group.element));
     this.filter('');
+  }
+
+  /** New rows for the same search: the selection stays at its place in the list. */
+  update(groups: readonly RowGroup[], query: string): void {
+    const at = this.selected ? this.lines().indexOf(this.selected) : 0;
+    this.fill(groups);
+    this.filter(query);
+    const lines = this.lines();
+    this.select(lines[Math.min(at, lines.length - 1)]);
   }
 
   /** Shows the rows that have the words; folded groups open while there are some. */
@@ -182,14 +197,39 @@ function showSubmenu(groups: readonly RowGroup[]): void {
 function search(): void {
   closeSubmenu();
   main.filter(input.value);
+  showEmpty();
+}
+
+function showEmpty(): void {
   empty.hidden = main.lines().length > 0;
   main.element.hidden = !empty.hidden;
+}
+
+/** A button was pressed: until its answer, the rows may be gone. */
+let updating = false;
+
+function press(line: Line, button: number): void {
+  updating = true;
+  vscode.postMessage({ type: 'button', row: line.index, button });
+}
+
+/** The key presses a button of the selected row: only where it has no text to act on. */
+function pressWithKey(key: string, repeated: boolean): boolean {
+  const { selected } = main;
+  const button = selected?.row?.buttons?.findIndex((b) => b.key === key) ?? -1;
+  if (button < 0 || current() === sub || input.selectionStart !== input.value.length) {
+    return false;
+  }
+  if (!repeated && !updating) {
+    press(selected!, button);
+  }
+  return true;
 }
 
 const current = (): List => (sub.element.hidden ? main : sub);
 
 function activate(list: List, line: Line | undefined, x?: number, y?: number): void {
-  if (!line) {
+  if (!line || updating) {
     return;
   }
   if (!line.row) {
@@ -209,6 +249,11 @@ window.addEventListener('message', ({ data }: MessageEvent<ToMenuPage>) => {
     input.setAttribute('aria-label', data.placeholder);
     main.fill(data.groups);
     search(); // what was typed while the page waited for the menu
+  } else if (data.type === 'update') {
+    updating = false;
+    closeSubmenu();
+    main.update(data.groups, input.value);
+    showEmpty();
   } else if (data.row === parent?.line.index) {
     showSubmenu(data.groups);
   }
@@ -268,8 +313,9 @@ document.addEventListener('keydown', (event) => {
     Enter: () => activate(current(), current().selected),
     Escape: () => (current() === sub ? closeSubmenu() : vscode.postMessage({ type: 'close' })),
   };
+  const action = actions[event.key] ?? (() => pressWithKey(event.key, event.repeat));
   // `false`: the key keeps its meaning in the field.
-  if (actions[event.key] && actions[event.key]() !== false) {
+  if (action() !== false) {
     event.preventDefault();
     event.stopPropagation();
   }
@@ -288,7 +334,13 @@ document.addEventListener('click', (event) => {
   const line = main.lineOf(target);
   const wasOpen = parent?.line === line;
   closeSubmenu();
-  if (line && !wasOpen) {
+  const button = (target as Element).closest('.button');
+  if (line && button) {
+    main.select(line);
+    if (!updating) {
+      press(line, [...line.element.querySelectorAll('.button')].indexOf(button));
+    }
+  } else if (line && !wasOpen) {
     main.select(line);
     activate(main, line, line.row?.hasSubmenu ? clientX + 12 : undefined);
   }

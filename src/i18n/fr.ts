@@ -993,6 +993,8 @@ export const FR: Record<string, string> = {
   "Switch to Standard Mode": "Passer en mode standard",
   "Java is in Lightweight mode: Ctrl+click to another class and searching classes and methods do not work. Switch to Standard mode (imports the Maven / Gradle project)?": "Java est en mode léger : le Ctrl+clic vers une autre classe et la recherche de classes et de méthodes ne fonctionnent pas. Passer en mode standard (importe le projet Maven / Gradle) ?",
   "Open Projects": "Projets ouverts",
+  "Projects": "Projets",
+  "Type to search projects and actions": "Tapez pour chercher des projets et des actions",
   "Open project in": "Ouvrir le projet",
   "Open…": "Ouvrir…",
   "Recent Projects…": "Projets récents…",
