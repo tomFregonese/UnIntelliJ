@@ -23,8 +23,8 @@ function submit(button: number): void {
   if (rendered) {
     const values: DialogValues = Object.fromEntries([...readers].map(([name, read]) => [name, read()]));
     vscode.postMessage({ type: 'submit', button, values });
-  } else {
-    hurried = true;
+  } else if (early) {
+    hurried = true; // without a field, nobody has read what is asked
   }
 }
 
@@ -77,14 +77,14 @@ function fieldElement(field: FieldContent, first: FieldContent | undefined): HTM
 const STOPS = 'input:not([type="radio"]), input[type="radio"]:checked';
 const focusFirst = (): void => app.querySelector<HTMLElement>(`${STOPS}, .default`)?.focus();
 
-function render({ message, fields, buttons }: DialogContent): void {
+function render({ message, fields, buttons, cancelByDefault = false }: DialogContent): void {
   const body = app.querySelector('.body') ?? app.appendChild(h('div', { className: 'body' }));
   const kept = early?.parentElement ?? null;
   const first = fields.find((field) => field.type === 'text');
   let before = kept;
   if (message) {
     body.insertBefore(
-      h('div', { className: 'message' }, message.icon && h('span', { className: `icon icon-${message.icon}` }), h('div', {}, h('div', { className: 'text' }, message.text), message.detail && h('div', { className: 'detail' }, message.detail))),
+      h('div', { className: 'message' }, message.icon && h('span', { className: `sign ${message.icon}` }), h('div', {}, h('div', { className: 'text' }, message.text), message.detail && h('div', { className: 'detail' }, message.detail))),
       before,
     );
   }
@@ -100,8 +100,8 @@ function render({ message, fields, buttons }: DialogContent): void {
     h(
       'div',
       { className: 'buttons' },
-      h('button', { className: 'secondary', onClick: () => vscode.postMessage({ type: 'close' }) }, t('Cancel')),
-      ...buttons.map((label, index) => h('button', { className: index === 0 ? 'default' : 'secondary', onClick: () => submit(index) }, label)).reverse(),
+      h('button', { className: cancelByDefault ? 'default' : 'secondary', onClick: () => vscode.postMessage({ type: 'close' }) }, t('Cancel')),
+      ...buttons.map((label, index) => h('button', { className: index === 0 && !cancelByDefault ? 'default' : 'secondary', onClick: () => submit(index) }, label)).reverse(),
     ),
   );
   if (!early) {
@@ -139,8 +139,16 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   const actions: Record<string, () => boolean | void> = {
-    // A focused button takes Enter itself.
-    Enter: () => (document.activeElement instanceof HTMLButtonElement ? false : submit(0)),
+    Enter: () => {
+      if (event.repeat) {
+        return; // still held from what opened the dialog
+      }
+      if (document.activeElement instanceof HTMLButtonElement) {
+        return false; // it takes Enter itself
+      }
+      const button = app.querySelector<HTMLElement>('.default');
+      return button ? button.click() : submit(0);
+    },
     Escape: () => vscode.postMessage({ type: 'close' }),
     Tab: () => cycle(event),
   };

@@ -1,5 +1,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { confirm } from '../dialog/confirm';
+import type { ModalWindows } from '../window/modalWindows';
 import { t } from '../i18n/i18n';
 import type { SqlConfigData } from '../run/runConfigLogic';
 import { Connections, DataSourceStore, useSchema } from './connections';
@@ -14,6 +16,7 @@ export class SqlScripts {
     private readonly store: DataSourceStore,
     private readonly connections: Connections,
     private readonly results: ResultsView,
+    private readonly windows: ModalWindows,
   ) {}
 
   /** Data sources a configuration can target. */
@@ -57,13 +60,14 @@ export class SqlScripts {
     // One question for the whole script: a wipe has one such statement per table.
     const destructive = statements.filter((s) => isDestructive(s.text)).length;
     if (destructive > 0) {
-      const run = t('Execute');
-      const answer = await vscode.window.showWarningMessage(
-        t('Run \'{0}\' on {1}?', config.name, targetName(source)),
-        { modal: true, detail: t('{0} of its {1} statements empty or drop whole tables, or change all their rows.', destructive, statements.length) },
-        run,
-      );
-      if (answer !== run) {
+      const confirmed = await confirm(this.windows, {
+        title: t('Execute'),
+        question: t('Run \'{0}\' on {1}?', config.name, targetName(source)),
+        detail: t('{0} of its {1} statements empty or drop whole tables, or change all their rows.', destructive, statements.length),
+        button: t('Execute'),
+        irreversible: true,
+      });
+      if (!confirmed) {
         return;
       }
     }

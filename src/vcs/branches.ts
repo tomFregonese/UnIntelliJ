@@ -7,6 +7,7 @@ import { pushTarget } from './pushProtocol';
 import { PushWindow, pushState } from './pushWindow';
 import { VcsService } from './vcsService';
 import { ModalWindows } from '../window/modalWindows';
+import { confirm } from '../dialog/confirm';
 import { askText } from '../dialog/dialog';
 import { askNewBranch } from './newBranch';
 import { chooseInMenu, Menu, MenuGroup, MenuItem } from '../menu/menu';
@@ -237,16 +238,16 @@ export class Branches implements vscode.Disposable {
   private async deleteBranch(name: string): Promise<void> {
     const ok = await this.operation(t('Deleting {0}', name), () => this.vcs.git(['branch', '-d', name]));
     if (!ok) {
-      const force = await vscode.window.showWarningMessage(t('Branch \'{0}\' is not fully merged. Delete it anyway?', name), { modal: true }, t('Delete'));
-      if (force === t('Delete')) {
+      const question = { title: t('Delete'), question: t('Delete the branch \'{0}\' anyway?', name), detail: t('It is not fully merged: its commits that are nowhere else will be lost.'), button: t('Delete'), irreversible: true };
+      if (await confirm(this.windows, question)) {
         await this.operation(t('Deleting {0}', name), () => this.vcs.git(['branch', '-D', name]));
       }
     }
   }
 
   private async deleteRemoteBranch({ name, remoteName = '' }: BranchInfo): Promise<void> {
-    const answer = await vscode.window.showWarningMessage(t('Delete the branch \'{0}\' from \'{1}\'? It is removed for everyone.', localNameForRemote(name), remoteName), { modal: true }, t('Delete'));
-    if (answer === t('Delete')) {
+    const question = { title: t('Delete'), question: t('Delete the branch \'{0}\' from \'{1}\'?', localNameForRemote(name), remoteName), detail: t('It is removed for everyone.'), button: t('Delete'), irreversible: true };
+    if (await confirm(this.windows, question)) {
       // Pushing nothing to a branch deletes it; VS Code's push asks for the credentials it may need.
       await this.operation(t('Deleting {0}', name), () => this.vcs.repository!.push(remoteName, `:refs/heads/${localNameForRemote(name)}`));
     }
@@ -307,7 +308,8 @@ export class Branches implements vscode.Disposable {
       force
         ? this.operation(t('Force pushing {0}', branch), () => repository.push(remote, branch, state.setUpstream, FORCE_WITH_LEASE))
         : this.operation(t('Pushing {0}', branch), () => repository.push(remote, branch, state.setUpstream));
-    const confirmForce = async () => (await vscode.window.showWarningMessage(t('Force push \'{0}\' to \'{1}\'? Remote commits not in your branch will be lost.', branch, remote), { modal: true }, t('Force Push'))) === t('Force Push');
+    const confirmForce = () =>
+      confirm(this.windows, { title: t('Force Push'), question: t('Force push \'{0}\' to \'{1}\'?', branch, remote), detail: t('Remote commits not in your branch will be lost.'), button: t('Force Push'), irreversible: true });
     if (await new PushWindow(this.vcs, this.windows, state, push, confirmForce, (error) => void showGitError(error, this.log)).open()) {
       return;
     }

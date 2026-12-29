@@ -1,5 +1,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { choose, confirm } from '../dialog/confirm';
+import type { ModalWindows } from '../window/modalWindows';
 import { t } from '../i18n/i18n';
 import { Connections, DataSourceStore } from './connections';
 import { COLOR_VALUES, DataSource, describeSource, inDatabase, sessionKey, shownDatabases, visibleSchemas } from './dataSourceLogic';
@@ -43,6 +45,7 @@ export class SqlEditor implements vscode.Disposable {
     private readonly store: DataSourceStore,
     private readonly connections: Connections,
     private readonly results: ResultsView,
+    private readonly windows: ModalWindows,
   ) {
     this.transaction = vscode.window.createStatusBarItem('unintellij.database.transaction', vscode.StatusBarAlignment.Right, 999);
     this.transaction.name = t('Transaction Mode');
@@ -241,12 +244,11 @@ export class SqlEditor implements vscode.Disposable {
     // One question for all of them, before anything runs.
     const unsafe = statements.filter((s) => isUnsafeModification(s.text));
     if (unsafe.length > 0) {
-      const run = t('Execute');
       const question =
         unsafe.length === 1
           ? t('Unsafe query: {0} without WHERE modifies every row. Execute anyway?', unsafe[0].text.trim().split(/\s+/)[0].toUpperCase())
           : t('{0} unsafe queries: UPDATE or DELETE without WHERE modifies every row. Execute anyway?', unsafe.length);
-      if ((await vscode.window.showWarningMessage(question, { modal: true }, run)) !== run) {
+      if (!(await confirm(this.windows, { title: t('Execute'), question, button: t('Execute'), irreversible: true }))) {
         return false;
       }
     }
@@ -303,7 +305,7 @@ export class SqlEditor implements vscode.Disposable {
       if (this.inTransaction.has(sessionKey(attached.source))) {
         const commit = t('Commit');
         const rollback = t('Rollback');
-        const answer = await vscode.window.showWarningMessage(t('A transaction is open on {0}.', attached.source.name), { modal: true }, commit, rollback);
+        const answer = await choose(this.windows, { title: t('Transaction'), question: t('A transaction is open on {0}.', attached.source.name), buttons: [commit, rollback] });
         if (!answer) {
           return;
         }

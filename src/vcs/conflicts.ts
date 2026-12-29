@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import { confirm } from '../dialog/confirm';
+import type { ModalWindows } from '../window/modalWindows';
 import { ConflictsPanel } from './conflictsPanel';
 import { showGitError } from './gitErrors';
 import { canSkip, OperationAction, OperationKind, Side } from './operationLogic';
@@ -32,6 +34,7 @@ export class Conflicts implements vscode.Disposable {
     private readonly vcs: VcsService,
     private readonly log: vscode.LogOutputChannel,
     extensionUri: vscode.Uri,
+    private readonly windows: ModalWindows,
   ) {
     this.panel = new ConflictsPanel(extensionUri, vcs, {
       accept: (side, paths) => this.accept(side, paths),
@@ -128,8 +131,8 @@ export class Conflicts implements vscode.Disposable {
       return;
     }
     if (action === 'abort') {
-      const abort = t('Abort');
-      if ((await vscode.window.showWarningMessage(t('Abort the {0}? Its changes so far are discarded.', operationLabel(operation).toLowerCase()), { modal: true }, abort)) !== abort) {
+      const question = { title: t('Abort'), question: t('Abort the {0}?', operationLabel(operation).toLowerCase()), detail: t('Its changes so far are discarded.'), button: t('Abort'), irreversible: true };
+      if (!(await confirm(this.windows, question))) {
         return;
       }
     }

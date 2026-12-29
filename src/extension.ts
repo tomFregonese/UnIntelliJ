@@ -161,7 +161,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...database.disposables,
     new PdfEditorProvider(context.extensionUri),
     project,
-    new ProjectWidget(),
+    new ProjectWidget(windows),
     maven,
     new SpringProperties(log),
   );

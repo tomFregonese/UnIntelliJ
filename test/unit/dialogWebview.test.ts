@@ -117,4 +117,34 @@ describe('Dialog page', () => {
     button('Look').click();
     expect(sent.at(-1)).toEqual({ type: 'submit', button: 1, values: { mode: 'soft' } });
   });
+
+  describe('that only asks', () => {
+    const question = { message: { icon: 'warning' as const, text: 'Force push?', detail: 'Commits will be lost.' }, fields: [], buttons: ['Force Push'] };
+    beforeEach(() => open(false));
+
+    it('gives the focus to the action', () => {
+      deliver({ type: 'dialog', ...question });
+      expect(document.activeElement).toBe(button('Force Push'));
+      expect(document.querySelector('.sign.warning')).not.toBeNull();
+    });
+
+    it('cancels with Enter when the loss is for good, wherever the focus is', () => {
+      deliver({ type: 'dialog', ...question, cancelByDefault: true });
+      expect(document.activeElement).toBe(button('Cancel'));
+      (document.activeElement as HTMLElement).blur();
+      press('Enter');
+      expect(sent.at(-1)).toEqual({ type: 'close' });
+      button('Force Push').click();
+      expect(sent.at(-1)).toEqual({ type: 'submit', button: 0, values: {} });
+    });
+
+    it('ignores Enter pressed before the question shows, or still held', () => {
+      press('Enter');
+      deliver({ type: 'dialog', ...question });
+      const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+      button('Force Push').dispatchEvent(held);
+      expect(held.defaultPrevented).toBe(true);
+      expect(sent.some((m) => m.type === 'submit')).toBe(false);
+    });
+  });
 });

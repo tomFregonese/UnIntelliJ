@@ -105,28 +105,36 @@ export class PushWindow {
         listener.dispose();
         setTimeout(() => {
           if (tabs().filter((tab) => fileOf(tab) === opened).length <= others.filter((name) => name === opened).length) {
-            this.page = this.newPage();
-            void this.open().catch(this.onError);
+            void this.reopen().catch(this.onError);
           }
         }, 150);
       }
     });
   }
 
-  /** The lease only protects from what was not fetched: what a fetch brought since the window was shown is shown first. */
+  private reopen(): Promise<boolean> {
+    this.page = this.newPage();
+    return this.open();
+  }
+
+  /**
+   * The lease only protects from what was not fetched: what a fetch brought since the window was shown is shown first.
+   * VS Code has one window at a time: the question takes the place of this one, which comes back unless the push starts.
+   */
   private async force(): Promise<void> {
+    await this.page.close();
     if (!(await this.confirmForce())) {
+      await this.reopen();
       return;
     }
     const now = await pushState(this.vcs, this.state);
     const list = (s: PushState) => [...s.incoming, ...s.outgoing].map((c) => c.hash).join();
     if (list(now) !== list(this.state)) {
       this.state = { ...now, selected: this.state.selected };
-      this.page.post(this.state);
+      await this.reopen();
       void vscode.window.showWarningMessage(t('The branch has changed since this window was opened: check the commits again. Nothing was pushed.'));
       return;
     }
-    await this.page.close();
     await this.push(true);
   }
 

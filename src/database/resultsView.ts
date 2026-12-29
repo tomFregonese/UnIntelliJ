@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
+import { confirm } from '../dialog/confirm';
+import type { ModalWindows } from '../window/modalWindows';
 import { language, t } from '../i18n/i18n';
 import { Connections, QueryResult } from './connections';
 import { COLOR_VALUES, DataSource, targetName } from './dataSourceLogic';
@@ -82,6 +84,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly connections: Connections,
+    private readonly windows: ModalWindows,
   ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(ResultsView.viewId, this, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -438,8 +441,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     if (pending === 0) {
       return true;
     }
-    const discard = t('Discard');
-    return (await vscode.window.showWarningMessage(t('{0} pending changes have not been submitted. Discard them?', pending), { modal: true }, discard)) === discard;
+    return confirm(this.windows, { title: t('Discard'), question: t('Discard {0} pending changes?', pending), detail: t('They have not been submitted.'), button: t('Discard'), irreversible: true });
   }
 
   /** Writes the table editor's pending changes in one transaction, then reloads the page. */

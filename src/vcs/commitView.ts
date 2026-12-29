@@ -12,6 +12,7 @@ import { analyze, hasFindings, Problem } from './commitAnalysis';
 import { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from './commitProtocol';
 import { VcsService } from './vcsService';
 import { rememberSideView } from '../appearance/sideView';
+import { choose, confirm } from '../dialog/confirm';
 import { askText } from '../dialog/dialog';
 import type { ModalWindows } from '../window/modalWindows';
 
@@ -256,7 +257,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     ].filter(Boolean);
     const review = t('Review');
     const anyway = t('Commit Anyway');
-    const answer = await vscode.window.showWarningMessage(t('Code analysis found problems in {0} of the files to commit.', found.files), { modal: true, detail: details.join(', ') }, review, anyway);
+    const answer = await choose(this.windows, { title: t('Code Analysis'), question: t('Code analysis found problems in {0} of the files to commit.', found.files), detail: details.join(', '), buttons: [review, anyway] });
     if (answer === review) {
       await this.reviewProblems(files);
     }
@@ -296,9 +297,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     const pushed = (await this.vcs.git(['branch', '-r', '--contains', target], false)).trim() !== '';
     if (pushed) {
-      const amendButton = t('Amend');
-      const answer = await vscode.window.showWarningMessage(t('Amend {0}? It is already pushed: the branch will then need a force push.', short), { modal: true }, amendButton);
-      if (answer !== amendButton) {
+      if (!(await confirm(this.windows, { title: t('Amend'), question: t('Amend {0}?', short), detail: t('It is already pushed: the branch will then need a force push.'), button: t('Amend') }))) {
         return;
       }
     }
@@ -383,13 +382,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     const changes = this.vcs.changes().filter((c) => paths.includes(c.path));
     const deletes = changes.filter((c) => c.status === 'A' || c.status === 'U');
-    const detail = deletes.length > 0 ? `${deletes.length} new file(s) will be deleted.` : undefined;
-    const answer = await vscode.window.showWarningMessage(
-      t('Rollback changes in {0}?', paths.length === 1 ? path.basename(paths[0]) : `${paths.length} files`),
-      { modal: true, detail },
-      t('Rollback'),
-    );
-    if (answer === t('Rollback')) {
+    const detail = deletes.length > 0 ? t('{0} new file(s) will be deleted.', deletes.length) : undefined;
+    const question = paths.length === 1 ? t('Rollback changes in {0}?', path.basename(paths[0])) : t('Rollback changes in {0} files?', paths.length);
+    if (await confirm(this.windows, { title: t('Rollback'), question, detail, button: t('Rollback'), irreversible: true })) {
       await this.vcs.rollback(paths);
     }
   }

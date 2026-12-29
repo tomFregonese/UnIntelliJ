@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { confirm } from '../dialog/confirm';
 import { t } from '../i18n/i18n';
 import { ProjectIndex } from '../indexing/projectIndex';
 import { ChosenResults } from '../search/chosen';
@@ -54,7 +55,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.recentFiles', () => recent.showRecentFiles()),
       vscode.commands.registerCommand('unintellij.recentLocations', () => recent.showRecentLocations()),
       vscode.commands.registerCommand('unintellij.fileStructure', () => showFileStructure(context.extensionUri)),
-      vscode.commands.registerCommand('unintellij.invalidateCaches', () => invalidateCaches(projectIndex)),
+      vscode.commands.registerCommand('unintellij.invalidateCaches', () => invalidateCaches(windows, projectIndex)),
       ...new Usages(context.extensionUri, windows, bridge).register(),
       new AngularNavigation(),
     ],
@@ -62,14 +63,14 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
 }
 
 /** IntelliJ's File › Invalidate Caches…: the project index is deleted and built again. */
-async function invalidateCaches(projectIndex: ProjectIndex): Promise<void> {
-  const rebuild = t('Invalidate and Rebuild');
-  const answer = await vscode.window.showWarningMessage(
-    t('Invalidate Caches'),
-    { modal: true, detail: t('The project index (files, classes and symbols for Search Everywhere) is deleted and built again from the files on disk.') },
-    rebuild,
-  );
-  if (answer === rebuild) {
+async function invalidateCaches(windows: ModalWindows, projectIndex: ProjectIndex): Promise<void> {
+  const confirmed = await confirm(windows, {
+    title: t('Invalidate Caches'),
+    question: t('Invalidate the caches?'),
+    detail: t('The project index (files, classes and symbols for Search Everywhere) is deleted and built again from the files on disk.'),
+    button: t('Invalidate and Rebuild'),
+  });
+  if (confirmed) {
     await projectIndex.invalidate();
   }
 }
