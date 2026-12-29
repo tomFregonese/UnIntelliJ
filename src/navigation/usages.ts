@@ -167,7 +167,7 @@ export class Usages {
    * it, it is a window of ours in the middle of VS Code's. False when this VS Code has neither.
    */
   private async popup(spots: readonly Located[], imports: readonly Located[], header: { title: string; symbol: string; scope: string; total: number }, selected = 0): Promise<boolean> {
-    if (!this.bridge?.connected && (!isSupported() || this.windows.failed)) {
+    if (!this.bridge?.connected && (!isSupported() || this.windows.unavailable)) {
       return false;
     }
     const wanted: WantedLines = new Map();
