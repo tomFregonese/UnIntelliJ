@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { pushTarget, type FromPushPage, type PushCommit, type PushState, type ToPushPage } from '../../src/vcs/pushProtocol';
+import { firstPushTarget, pushTarget, type FromPushPage, type PushCommit, type PushState, type ToPushPage } from '../../src/vcs/pushProtocol';
 import type { PageMessage } from '../../src/window/pageMessage';
 
 const sent: (FromPushPage | PageMessage)[] = [];
@@ -55,6 +55,29 @@ describe('Push Commits page', () => {
     expect(sent).toEqual([{ type: 'push' }, { type: 'force' }, { type: 'close' }]);
   });
 
+  it('offers the remotes when there is a choice, and pushes nothing until the commits for the new one are shown', () => {
+    expect(document.querySelector('select')).toBeNull();
+    const choices = ['fork', 'origin'].map((remote) => ({ branch: 'feature', remote, isNew: true, setUpstream: true }));
+    deliver({ ...state, choices });
+    sent.length = 0;
+    const select = document.querySelector('select')!;
+    expect(select.value).toBe('origin');
+    select.focus();
+    press('ArrowDown');
+    press('Enter');
+    expect(sent).toEqual([]);
+    select.value = 'fork';
+    select.dispatchEvent(new Event('change'));
+    select.blur();
+    press('Enter');
+    button('force').click();
+    expect(sent).toEqual([{ type: 'remote', remote: 'fork' }]);
+    deliver({ ...state, remote: 'fork', choices });
+    expect(document.querySelector('select')!.value).toBe('fork');
+    press('Enter');
+    expect(sent.at(-1)).toEqual({ type: 'push' });
+  });
+
   it('has nothing to push, except a new branch', () => {
     deliver({ ...state, outgoing: [], incoming: [] });
     expect([button('push').disabled, button('force').disabled]).toEqual([true, true]);
@@ -70,5 +93,17 @@ describe('pushTarget', () => {
     expect(pushTarget('feature', 'origin', [branch('feature', 'origin/feature'), branch('origin/feature')])).toEqual({ branch: 'feature', remote: 'origin', isNew: false, setUpstream: false });
     expect(pushTarget('feature', 'origin', [branch('feature', 'origin/develop'), branch('origin/develop')])).toEqual({ branch: 'feature', remote: 'origin', isNew: true, setUpstream: false, follows: 'origin/develop' });
     expect(pushTarget('feature', 'origin', [branch('feature')])).toEqual({ branch: 'feature', remote: 'origin', isNew: true, setUpstream: true });
+  });
+
+  it('suggests origin when there are several remotes, and offers no choice for one', () => {
+    const branches = [branch('feature'), branch('origin/feature')];
+    const target = firstPushTarget('feature', ['fork', 'origin'], branches);
+    expect([target.remote, target.isNew]).toEqual(['origin', false]);
+    expect(target.choices?.map(({ remote, isNew }) => [remote, isNew])).toEqual([
+      ['fork', true],
+      ['origin', false],
+    ]);
+    expect(firstPushTarget('feature', ['fork', 'mirror'], branches).remote).toBe('fork');
+    expect(firstPushTarget('feature', ['fork'], branches)).toEqual(pushTarget('feature', 'fork', branches));
   });
 });

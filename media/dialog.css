@@ -106,11 +106,20 @@ input[type='text']:focus {
   overflow-wrap: anywhere;
 }
 
+.choices {
+  align-self: stretch;
+}
+
 .choice {
   padding: 3px 0;
 }
 
-.choice .detail {
+.choice label {
+  overflow-wrap: anywhere;
+}
+
+.choice .detail,
+.choice .field {
   padding-left: 22px;
 }
 

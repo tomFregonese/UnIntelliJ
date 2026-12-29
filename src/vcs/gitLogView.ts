@@ -5,7 +5,7 @@ import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
 import { confirm } from '../dialog/confirm';
-import { askText } from '../dialog/dialog';
+import { askText, showDialog } from '../dialog/dialog';
 import { askNewBranch } from './newBranch';
 import type { ModalWindows } from '../window/modalWindows';
 import { layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
@@ -354,17 +354,20 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       { label: t('Hard'), description: t('Files are reverted, local changes are lost'), mode: '--hard' },
       { label: t('Keep'), description: t('Files are reverted, local changes are kept'), mode: '--keep' },
     ];
-    const picked = await vscode.window.showQuickPick(modes, { title: t('Reset \'{0}\' to {1}', branch, short(hash)) });
-    if (!picked) {
-      return;
-    }
-    if (picked.mode === '--hard') {
-      const question = { title: t('Reset'), question: t('Hard reset \'{0}\' to {1}?', branch, short(hash)), detail: t('Local changes will be lost.'), button: t('Reset'), irreversible: true };
-      if (!(await confirm(this.windows, question))) {
-        return;
+    const title = t('Reset \'{0}\' to {1}', branch, short(hash));
+    const fields = [{ type: 'radio' as const, name: 'mode', value: '--mixed', choices: modes.map(({ mode, label, description }) => ({ value: mode, label, detail: description })) }];
+    // The dialog says what each mode loses: it is the confirmation.
+    const answer = await showDialog(this.windows, { title: t('Reset'), message: { text: title }, fields, buttons: [t('Reset')] }, async () => {
+      const picked = await vscode.window.showQuickPick(modes, { title });
+      if (!picked) {
+        return undefined;
       }
+      const question = { title: t('Reset'), question: t('Hard reset \'{0}\' to {1}?', branch, short(hash)), detail: t('Local changes will be lost.'), button: t('Reset'), irreversible: true };
+      return picked.mode !== '--hard' || (await confirm(this.windows, question)) ? { button: 0, values: { mode: picked.mode } } : undefined;
+    });
+    if (answer) {
+      await this.run(t('Resetting {0}', branch), ['reset', String(answer.values.mode), hash]);
     }
-    await this.run(t('Resetting {0}', branch), ['reset', picked.mode, hash]);
   }
 
   private html(webview: vscode.Webview): string {

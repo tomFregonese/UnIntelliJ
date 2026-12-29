@@ -205,6 +205,11 @@ export function setActiveChangelist(state: ChangelistState, id: string): Changel
   return state.lists.some((l) => l.id === id) ? { ...state, activeId: id } : state;
 }
 
+/** Where the files can be moved: every changelist but the one that has them all. */
+export function otherChangelists({ lists, assignments, activeId }: ChangelistState, paths: readonly string[]): Changelist[] {
+  return lists.filter(({ id }) => !paths.every((path) => (assignments[path] ?? activeId) === id));
+}
+
 export function moveToChangelist(state: ChangelistState, paths: readonly string[], id: string): ChangelistState {
   if (!state.lists.some((l) => l.id === id)) {
     return state;

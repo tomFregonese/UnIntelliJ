@@ -118,6 +118,35 @@ describe('Dialog page', () => {
     expect(sent.at(-1)).toEqual({ type: 'submit', button: 1, values: { mode: 'soft' } });
   });
 
+  describe('with a text field for one of the choices', () => {
+    const radio = (value: string) => document.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)!;
+    beforeEach(async () => {
+      await open(false);
+      const choices = [{ value: 'default', label: 'Changes' }, { value: '', label: 'New changelist', text: 'name' }];
+      deliver({ type: 'dialog', fields: [{ type: 'radio', name: 'id', value: 'default', choices }], buttons: ['Move'] });
+    });
+
+    it('chooses it once something is typed there, not when Tab goes through', () => {
+      expect(document.activeElement).toBe(radio('default'));
+      input().focus();
+      expect(radio('default').checked).toBe(true);
+      input().value = 'Feature';
+      input().dispatchEvent(new Event('input'));
+      expect(radio('').checked).toBe(true);
+      press('Enter');
+      expect(sent.at(-1)).toEqual({ type: 'submit', button: 0, values: { id: '', name: 'Feature' } });
+    });
+
+    it('forgets its error when another one is chosen', () => {
+      radio('').click();
+      deliver({ type: 'error', name: 'name', error: 'Name is required' });
+      expect(errorText()).toBe('Name is required');
+      radio('default').click();
+      expect(errorText()).toBe('');
+      expect(document.querySelector('.invalid')).toBeNull();
+    });
+  });
+
   describe('that only asks', () => {
     const question = { message: { icon: 'warning' as const, text: 'Force push?', detail: 'Commits will be lost.' }, fields: [], buttons: ['Force Push'] };
     beforeEach(() => open(false));

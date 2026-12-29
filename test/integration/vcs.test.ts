@@ -6,8 +6,10 @@ import * as vscode from 'vscode';
 import type { UnIntelliJApi } from '../../src/extension';
 import { chooseInMenu } from '../../src/menu/menu';
 import { Branches } from '../../src/vcs/branches';
+import { CommitView } from '../../src/vcs/commitView';
+import { GitLogView } from '../../src/vcs/gitLogView';
 import { PushWindow, pushState } from '../../src/vcs/pushWindow';
-import { isSupported, type ModalWindows } from '../../src/window/modalWindows';
+import { isSupported, ModalPage, type ModalWindows } from '../../src/window/modalWindows';
 
 const EXTENSION_ID = 'TomFregonese.UnIntelliJ';
 
@@ -336,6 +338,96 @@ suite('Version control', function () {
     });
   });
 
+  suite('choices', () => {
+    const { prototype } = ModalPage;
+    const receive = prototype['receive'];
+    let page: { receive(message: unknown): void } | undefined;
+    /** Answers the dialog as its page would. */
+    const answer = async (message: unknown) => {
+      await eventually('the page started', () => page !== undefined);
+      page!.receive(message);
+      page = undefined;
+    };
+    const service = () => api.vcs.service;
+    const windows = () => api.searchEverywhere['windows']!['windows'];
+    // The extension runs from its bundle, whose pages are out of reach: the same code, with pages of ours.
+    const made = <T extends object>(prototype: T): T => {
+      const view = Object.create(prototype) as T;
+      Object.assign(view, { vcs: service(), windows: windows() });
+      return view;
+    };
+    const gitLog = () => made(GitLogView.prototype);
+    const commitView = () => made(CommitView.prototype);
+    const submit = (values: Record<string, unknown>) => answer({ type: 'submit', button: 0, values });
+
+    setup(function () {
+      if (!isSupported()) {
+        this.skip(); // Quick Pick
+      }
+      page = undefined;
+      prototype['receive'] = function (message) {
+        receive.call(this, message);
+        if (message.type === 'ready') {
+          page = this as unknown as typeof page;
+        }
+      };
+    });
+    teardown(() => {
+      prototype['receive'] = receive;
+    });
+
+    test('Reset does the mode chosen, Hard without another question, and nothing when cancelled', async () => {
+      const before = git('rev-parse', 'HEAD').trim();
+      const content = readFileSync(file('a.txt'), 'utf8');
+      writeFileSync(file('a.txt'), 'reset me\n');
+      const reset = () => gitLog()['reset'](before);
+      const cancelled = reset();
+      await answer({ type: 'close' });
+      await cancelled;
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'reset me\n');
+      git('add', 'a.txt');
+      const mixed = reset();
+      await submit({ mode: '--mixed' });
+      await mixed;
+      assert.deepStrictEqual([git('diff', '--cached', '--name-only'), readFileSync(file('a.txt'), 'utf8')], ['', 'reset me\n']);
+      const hard = reset();
+      await submit({ mode: '--hard' });
+      await hard;
+      assert.strictEqual(git('status', '--porcelain', 'a.txt'), '');
+      assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), content);
+    });
+
+    test('changelists are created and chosen in one dialog', async () => {
+      const lists = () => service().changelistNames().map(({ name }) => name);
+      const before = service()['changelists'];
+      try {
+        const created = commitView()['newChangelist']();
+        await submit({ text: ' Feature ', checked: true });
+        await created;
+        assert.strictEqual(lists().at(-1), 'Feature');
+        const feature = service().changelistNames().at(-1)!.id;
+        assert.strictEqual(service()['changelists'].activeId, feature);
+
+        const moved = commitView()['moveToChangelist'](['x.txt']);
+        await submit({ id: before.lists[0].id, name: '' });
+        await moved;
+        assert.strictEqual(service()['changelists'].assignments['x.txt'], before.lists[0].id);
+
+        const toNew = commitView()['moveToChangelist'](['x.txt']);
+        await eventually('the page started', () => page !== undefined);
+        page!.receive({ type: 'submit', button: 0, values: { id: '', name: ' ' } });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        assert.strictEqual(lists().at(-1), 'Feature'); // a name is required
+        await submit({ id: '', name: 'Later' });
+        await toNew;
+        const later = service().changelistNames().at(-1)!;
+        assert.deepStrictEqual([later.name, service()['changelists'].assignments['x.txt'], service()['changelists'].activeId], ['Later', later.id, feature]);
+      } finally {
+        await service()['saveChangelists'](before);
+      }
+    });
+  });
+
   suite('push', () => {
     const service = () => api.vcs.service;
     const remote = file('.git/remote.git'); // deleted with the repository
@@ -384,6 +476,24 @@ suite('Version control', function () {
       assert.deepStrictEqual(pushed, []);
       await window['force']();
       assert.deepStrictEqual(pushed, [true]);
+    });
+
+    test('another remote shows its own commits, and takes the push', async () => {
+      git('remote', 'add', 'fork', remote);
+      try {
+        const to = (name: string, isNew: boolean) => ({ ...target, remote: name, isNew });
+        const choices = [to('origin', false), to('fork', true)];
+        const pushed: string[] = [];
+        const window = new PushWindow(service(), { forget: () => undefined, unavailable: true } as unknown as ModalWindows, await pushState(service(), { ...choices[0], choices }), async (_force, to) => pushed.push(to.remote), async () => true, (error) => assert.fail(String(error)));
+        await window['receive']({ type: 'remote', remote: 'elsewhere' });
+        assert.strictEqual(window['state'].remote, 'origin');
+        await Promise.all([window['receive']({ type: 'remote', remote: 'origin' }), window['receive']({ type: 'remote', remote: 'fork' })]);
+        assert.deepStrictEqual([window['state'].remote, window['state'].incoming, window['state'].choices], ['fork', [], choices]);
+        await window['receive']({ type: 'push' });
+        assert.deepStrictEqual(pushed, ['fork']);
+      } finally {
+        git('remote', 'remove', 'fork');
+      }
     });
 
     test('a force push that is not confirmed pushes nothing, and the window comes back', async function () {

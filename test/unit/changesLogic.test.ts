@@ -6,6 +6,7 @@ import {
   initialChangelists,
   mergeChanges,
   moveToChangelist,
+  otherChangelists,
   planCommit,
   renameChangelist,
   setActiveChangelist,
@@ -77,6 +78,15 @@ describe('changelists', () => {
     state = deleteChangelist(state, 'feature');
     expect(state.lists.map((l) => l.id)).toEqual(['default']);
     expect(state.assignments.y).toBe('default');
+  });
+
+  it('offers every changelist but the one that already has all the files', () => {
+    const state = moveToChangelist(createChangelist(initialChangelists(), 'Feature', 'feature'), ['x'], 'feature');
+    const ids = (paths: string[]) => otherChangelists(state, paths).map(({ id }) => id);
+    expect(ids(['x'])).toEqual(['default']);
+    expect(ids(['new'])).toEqual(['feature']); // in the active one
+    expect(ids(['x', 'new'])).toEqual(['default', 'feature']);
+    expect(otherChangelists(initialChangelists(), ['x'])).toEqual([]);
   });
 
   it('never deletes the last changelist and ignores unknown targets', () => {

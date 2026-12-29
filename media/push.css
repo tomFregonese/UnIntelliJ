@@ -107,6 +107,20 @@ body {
   color: var(--vscode-textLink-foreground);
 }
 
+.target select {
+  padding: 1px 4px;
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border));
+  border-radius: 4px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+
+.target select:focus {
+  border-color: var(--vscode-focusBorder);
+  outline: none;
+}
+
 .subject,
 .name,
 .dir {

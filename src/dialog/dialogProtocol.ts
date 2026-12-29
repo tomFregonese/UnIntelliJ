@@ -7,7 +7,7 @@ export type DialogValues = Record<string, DialogValue>;
 export interface TextFieldContent {
   type: 'text';
   name: string;
-  /** Above the field. */
+  /** Above the field; none when empty. */
   label: string;
   value: string;
   /** All of the value when absent. */
@@ -25,7 +25,7 @@ export interface RadioContent {
   type: 'radio';
   name: string;
   value: string;
-  choices: { value: string; label: string; /** Explains the choice, below it. */ detail?: string }[];
+  choices: { value: string; label: string; /** Explains the choice, below it. */ detail?: string; /** Name of a text field below the choice: typing in it chooses it. */ text?: string }[];
 }
 
 export type FieldContent = TextFieldContent | CheckboxContent | RadioContent;
@@ -64,7 +64,7 @@ function fieldHeight(field: FieldContent): number {
     case 'checkbox':
       return LINE;
     case 'radio':
-      return field.choices.reduce((height, { detail }) => height + 24 + linesOf(detail) * LINE, 0);
+      return field.choices.reduce((height, { detail, text }) => height + 24 + linesOf(detail) * LINE + (text ? 50 : 0), 0);
   }
 }
 
