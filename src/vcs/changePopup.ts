@@ -4,17 +4,17 @@ import { VcsService } from './vcsService';
 import { changedWords, Span } from './wordDiffLogic';
 import { t } from '../i18n/i18n';
 import { CodeColors } from '../navigation/codeColors';
-import type { Segment } from '../navigation/codeColorsLogic';
+import { anchors, CodeLine, expandTabs, Layer, maxRows, place, popupLayers, toolbarWidth } from './changePopupLogic';
 
 const COMMANDS = ['previous', 'next', 'rollback', 'showDiff', 'copyOriginal'] as const;
 type Action = (typeof COMMANDS)[number];
 
-const BUTTONS: Record<Action, [icon: string, title: string]> = {
-  previous: ['arrow-up', 'Previous Change'],
-  next: ['arrow-down', 'Next Change'],
-  rollback: ['discard', 'Rollback'],
-  showDiff: ['diff', 'Show Diff'],
-  copyOriginal: ['copy', 'Copy Original Content'],
+const ICONS: Record<Action, [name: string, code: string]> = {
+  previous: ['arrow-up', 'eaa1'],
+  next: ['arrow-down', 'ea9a'],
+  rollback: ['discard', 'eae2'],
+  showDiff: ['diff', 'eae1'],
+  copyOriginal: ['copy', 'ebcc'],
 };
 
 const CONTEXT = 'unintellij.changePopup';
@@ -25,8 +25,27 @@ const COLORS = {
 };
 /** IntelliJ's shade of the lines around the words: the same color, at 40%. */
 const LINE_OPACITY = '66';
-/** Lines shown at most. */
-const MAX_LINES = 300;
+/** How long the popup waits for the colors of the code: it opens without them past that, and takes them when they come. */
+const COLORS_MS = 60;
+/** Opening VS Code's own diff scrolls the text, just before or after we see it. */
+const SCROLL_MS = 100;
+/** Putting the text back in place scrolls it too: not the user. */
+const SETTLE_MS = 400;
+
+/** How long a click lasts. */
+const CLICK_MS = 250;
+
+interface Shown {
+  editor: vscode.TextEditor;
+  position: vscode.Position;
+  /** Line of the block, for the actions. */
+  line: number;
+  at: number;
+  parts: vscode.TextEditorDecorationType[];
+  widened: vscode.TextEditorDecorationType;
+  /** What carries each part that can be clicked; no action for the popup itself. */
+  targets: { position: vscode.Position; action?: Action }[];
+}
 
 /** A file under Git compared with the last commit. */
 interface Comparison {
@@ -38,9 +57,9 @@ interface Comparison {
 const lines = (document: vscode.TextDocument, start = 0, end = document.lineCount) => Array.from({ length: end - start }, (_, i) => document.lineAt(start + i).text);
 
 /**
- * IntelliJ's popup on a changed block,: Previous, Next, Rollback, Show Diff and Copy, then what the last
- * commit has there, over the current lines. The words that differ are marked on both sides. It is an editor hover, the only thing VS Code lets an
- * extension float over the text.
+ * IntelliJ's popup on a changed block: Previous, Next, Rollback, Show Diff and Copy, then what the last commit has
+ * there, under the current lines. The words that differ are marked on both sides. It is drawn with decorations of the
+ * editor: a hover waits for those of the other extensions, and looks like one.
  *
  * VS Code does not tell extensions about clicks on a change bar: it opens its own inline diff. That diff
  * shows up among the visible editors, where it is closed and replaced.
@@ -53,10 +72,9 @@ export class ChangePopup implements vscode.Disposable {
     modified: background('modified'),
     added: background('added'),
   };
-  /** Where the popup was opened: the current lines are marked in the editor until it closes. */
-  private shown: { editor: vscode.TextEditor; position: vscode.Position } | undefined;
-  /** The content of the hover being opened; the hovers of the mouse get nothing. */
-  private pending: { uri: string; position: vscode.Position; content: vscode.MarkdownString } | undefined;
+  private shown: Shown | undefined;
+  /** Lines on screen in each editor: since when, and before that. */
+  private readonly scrolls = new WeakMap<vscode.TextEditor, { at: number; range: vscode.Range; before: vscode.Range }>();
 
   constructor(
     private readonly vcs: VcsService,
@@ -66,24 +84,65 @@ export class ChangePopup implements vscode.Disposable {
     this.disposables = [
       this.colors,
       ...Object.values(this.marks),
-      vscode.window.onDidChangeTextEditorSelection((e) => this.shown && !e.selections[0].active.isEqual(this.shown.position) && this.clear()),
-      vscode.window.onDidChangeTextEditorVisibleRanges((e) => this.shown?.editor === e.textEditor && this.clear()),
+      vscode.window.onDidChangeTextEditorSelection((e) => this.onSelection(e)),
+      vscode.window.onDidChangeTextEditorVisibleRanges((e) => this.onScroll(e)),
       vscode.window.onDidChangeActiveTextEditor(() => this.clear()),
       vscode.workspace.onDidChangeTextDocument((e) => this.shown?.editor.document === e.document && e.contentChanges.length > 0 && this.clear()),
-      vscode.commands.registerCommand('unintellij.change.close', () => this.close()),
-      vscode.languages.registerHoverProvider({ scheme: 'file' }, { provideHover: (document, position) => this.hover(document, position) }),
-      vscode.window.onDidChangeVisibleTextEditors((editors) => void this.replaceNativeDiff(editors)),
+      vscode.commands.registerCommand('unintellij.change.close', () => this.clear()),
+      vscode.window.onDidChangeVisibleTextEditors((editors) => {
+        this.seen(editors);
+        void this.replaceNativeDiff(editors);
+      }),
       ...COMMANDS.map((action) => vscode.commands.registerCommand(`unintellij.change.${action}`, (line?: number) => this.run(action, line))),
     ];
+    this.seen(vscode.window.visibleTextEditors);
   }
 
-  private hover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
-    const pending = this.pending;
-    if (!pending || pending.uri !== document.uri.toString() || !pending.position.isEqual(position)) {
-      return undefined;
+  /** A click on a button puts the caret at the position that carries it; anywhere else, it closes the popup. */
+  private onSelection({ textEditor, selections, kind }: vscode.TextEditorSelectionChangeEvent): void {
+    const shown = this.shown;
+    const caret = selections[0];
+    if (!shown || (textEditor === shown.editor && caret.isEmpty && caret.active.isEqual(shown.position))) {
+      return;
     }
-    this.pending = undefined;
-    return new vscode.Hover(pending.content, new vscode.Range(position, position));
+    if (textEditor === shown.editor && Date.now() - shown.at < CLICK_MS) {
+      // The click that opened this popup goes on, or VS Code only tells now where we had put the caret before.
+      if (kind === vscode.TextEditorSelectionChangeKind.Mouse) {
+        textEditor.selection = new vscode.Selection(shown.position, shown.position);
+      }
+      return;
+    }
+    const target = textEditor === shown.editor && kind === vscode.TextEditorSelectionChangeKind.Mouse && caret.isEmpty && shown.targets.find((x) => x.position.isEqual(caret.active));
+    if (!target) {
+      this.clear();
+      return;
+    }
+    textEditor.selection = new vscode.Selection(shown.position, shown.position);
+    if (target.action) {
+      void this.run(target.action, shown.line);
+    }
+  }
+
+  /** Remembers what an editor shows before it scrolls for the first time. */
+  private seen(editors: readonly vscode.TextEditor[]): void {
+    for (const editor of editors) {
+      const [range] = editor.visibleRanges;
+      if (range && !this.scrolls.has(editor)) {
+        this.scrolls.set(editor, { at: 0, range, before: range });
+      }
+    }
+  }
+
+  private onScroll({ textEditor: editor, visibleRanges: [range] }: vscode.TextEditorVisibleRangesChangeEvent): void {
+    if (range) {
+      const last = this.scrolls.get(editor);
+      const now = Date.now();
+      // Several steps in a row are one scroll.
+      this.scrolls.set(editor, last && now - last.at < SCROLL_MS ? { ...last, range } : { at: now, range, before: last?.range ?? range });
+    }
+    if (this.shown?.editor === editor && Date.now() - this.shown.at > SETTLE_MS) {
+      this.clear();
+    }
   }
 
   /** VS Code's inline diff is an editor on the committed version, in no column, over an editor on the file. */
@@ -91,8 +150,14 @@ export class ChangePopup implements vscode.Disposable {
     const inline = editors.find((e) => e.viewColumn === undefined && e.document.uri.scheme === 'git');
     const editor = inline && editors.find((e) => e.viewColumn !== undefined && e.document.uri.scheme === 'file' && committedPath(inline.document.uri) === e.document.uri.path);
     if (editor) {
+      const scroll = this.scrolls.get(editor);
+      const range = scroll && Date.now() - scroll.at < SCROLL_MS ? scroll.before : editor.visibleRanges[0];
       await vscode.commands.executeCommand('closeQuickDiff');
-      await this.run('open', editor.selection.active.line);
+      if (range && !editor.visibleRanges[0]?.start.isEqual(range.start)) {
+        editor.revealRange(new vscode.Range(range.start, range.start), vscode.TextEditorRevealType.AtTop);
+      }
+      // VS Code puts the caret on the block, but tells it after it showed its diff: not known before this point.
+      await this.run('open', editor.selection.active.line, range);
     }
   }
 
@@ -111,7 +176,7 @@ export class ChangePopup implements vscode.Disposable {
   }
 
   /** Runs an action on the block at `line` (at the caret without one). */
-  private async run(action: Action | 'open', line?: number): Promise<void> {
+  private async run(action: Action | 'open', line?: number, onScreen?: vscode.Range): Promise<void> {
     const found = await this.compare();
     const from = line ?? found?.editor.selection.active.line ?? 0;
     const index = found && blockAt(found.blocks, from);
@@ -122,13 +187,13 @@ export class ChangePopup implements vscode.Disposable {
     const block = blocks[index];
     switch (action) {
       case 'open':
-        return this.show(found, index);
+        return this.show(found, index, onScreen);
       case 'next':
         return this.show(found, line === undefined ? blocks.findIndex((b) => anchorLine(b) > from) : index + 1);
       case 'previous':
         return this.show(found, line === undefined ? blocks.filter((b) => anchorLine(b) < from).length - 1 : index - 1);
       case 'rollback':
-        await this.close();
+        this.clear();
         await editor.edit((edit) => replaceBlock(edit, editor.document, block, lines(before, block.oldStart, block.oldEnd)));
         return;
       case 'copyOriginal':
@@ -136,6 +201,7 @@ export class ChangePopup implements vscode.Disposable {
         void vscode.window.setStatusBarMessage(t('Original content copied'), 2000);
         return;
       case 'showDiff': {
+        this.clear();
         const uri = editor.document.uri;
         const commit = this.vcs.gitApi?.getRepository(uri)?.state.HEAD?.commit;
         const at = new vscode.Position(anchorLine(block), 0);
@@ -146,45 +212,69 @@ export class ChangePopup implements vscode.Disposable {
     }
   }
 
-  private async show({ editor, before, blocks }: Comparison, index: number): Promise<void> {
+  /** `onScreen`: the lines that are, when VS Code does not know it yet. */
+  private async show({ editor, before, blocks }: Comparison, index: number, onScreen?: vscode.Range): Promise<void> {
     const block = blocks[index];
     if (!block) {
       return; // no change after the last one, nor before the first
     }
     const position = new vscode.Position(anchorLine(block), 0);
-    const content = new vscode.MarkdownString('', true);
-    content.isTrusted = { enabledCommands: COMMANDS.map((action) => `unintellij.change.${action}`) };
     const modified = block.oldEnd > block.oldStart && block.newEnd > block.newStart;
     // Like IntelliJ, no marks where everything was added or removed.
     const words = modified ? changedWords(lines(before, block.oldStart, block.oldEnd), lines(editor.document, block.newStart, block.newEnd)) : { removed: [], added: [] };
-    const disabled: Partial<Record<Action, boolean>> = { previous: index === 0, next: index === blocks.length - 1, copyOriginal: block.oldStart === block.oldEnd };
-    content.supportHtml = true;
-    content.appendMarkdown(
-      COMMANDS.map((action) => {
-        const [icon, title] = BUTTONS[action];
-        const image = `<span style="color:var(--vscode-${disabled[action] ? 'disabledForeground' : 'icon-foreground'});">$(${icon})</span>`;
-        return disabled[action] ? image : `[${image}](command:unintellij.change.${action}?${encodeURIComponent(JSON.stringify([position.line]))} "${t(title)}")`;
-      }).join('&nbsp;&nbsp;&nbsp;'),
-    );
-    if (block.oldEnd > block.oldStart) {
-      content.appendMarkdown(`\n\n---\n\n${await this.toHtml(before, block, words.removed, editor)}`);
+    // Where the block is once revealed: VS Code tells it later.
+    const [first, last] = [anchorLine(block), Math.max(anchorLine(block), block.newEnd - 1)];
+    let [from, to] = onScreen ? [onScreen.start.line, onScreen.end.line] : screen(editor, first);
+    if (last < from || first > to) {
+      const half = Math.floor((to - from) / 2);
+      [from, to] = [Math.max(0, first - half), first + half];
+      editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenter);
     }
-    editor.selection = new vscode.Selection(position, position);
-    editor.revealRange(new vscode.Range(position, position), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    const rows = Math.min(block.oldEnd - block.oldStart, maxRows(to - from));
+    const { document } = editor;
+    const under = place(first, last, rows, from, to, (line) => line >= 0 && line < document.lineCount && document.lineAt(line).text === '');
+    const enabled: Record<Action, boolean> = { previous: index > 0, next: index < blocks.length - 1, rollback: true, showDiff: true, copyOriginal: block.oldEnd > block.oldStart };
+    const actions = COMMANDS.filter((action) => enabled[action]);
+    const carriers = anchors(actions.length + 1, Math.max(under, from), position, (line) => (line >= from && line <= to && line < document.lineCount ? document.lineAt(line).text.length : undefined));
+    const buttons = COMMANDS.map((action) => ({ icon: ICONS[action], enabled: enabled[action] }));
+    const draw = (code: CodeLine[]) => (carriers.length > 0 ? popupLayers(under, buttons, code, carriers) : []).map((layer) => drawn(editor, layer));
+    const widened = vscode.window.createTextEditorDecorationType({ after: { contentText: ' ', textDecoration: `none;display:inline-block;width:${toolbarWidth(buttons.length)}px` } });
+    editor.setDecorations(widened, [under + 1, under + 2].filter((line) => line < document.lineCount).map((line) => document.lineAt(line).range));
+
+    const wanted = Array.from({ length: rows }, (_, i) => block.oldStart + i);
+    const more = block.oldEnd - block.oldStart - rows;
+    const code = (colored?: Colored) => this.code(before, wanted, more, words.removed, Number(editor.options.tabSize) || 4, colored);
+    const colors = rows > 0 ? this.colors.colorize(new Map([[before.uri.toString(), { uri: before.uri, lines: new Set(wanted) }]])) : undefined;
+    const quick = await Promise.race([colors, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), COLORS_MS))]);
+    if (vscode.window.activeTextEditor !== editor) {
+      widened.dispose();
+      return;
+    }
     this.clear();
-    await vscode.commands.executeCommand('setContext', CONTEXT, true);
-    this.shown = { editor, position };
+    const shown: Shown = {
+      editor,
+      position,
+      line: first,
+      at: Date.now(),
+      parts: draw(code(quick)),
+      widened,
+      targets: carriers.map((c, i) => ({ position: new vscode.Position(c.line, c.character), action: actions[i - 1] })),
+    };
+    this.shown = shown;
+    editor.selection = new vscode.Selection(position, position);
+    void vscode.commands.executeCommand('setContext', CONTEXT, true);
     const spans = words.added.flatMap((all, i) => all.map((s) => ({ replaced: s.replaced, range: new vscode.Range(block.newStart + i, s.start, block.newStart + i, s.end) })));
     editor.setDecorations(this.marks.line, modified ? [new vscode.Range(block.newStart, 0, block.newEnd - 1, 0)] : []);
     editor.setDecorations(this.marks.modified, spans.filter((s) => s.replaced).map((s) => s.range));
     editor.setDecorations(this.marks.added, spans.filter((s) => !s.replaced).map((s) => s.range));
-    this.pending = { uri: editor.document.uri.toString(), position, content };
-    await vscode.commands.executeCommand('editor.action.showHover', { focus: 'noAutoFocus' });
-  }
-
-  private async close(): Promise<void> {
-    this.clear();
-    await vscode.commands.executeCommand('editor.action.hideHover');
+    if (colors && !quick) {
+      const late = await colors;
+      if (this.shown === shown) {
+        const plain = shown.parts;
+        shown.parts = draw(code(late));
+        plain.forEach((part) => part.dispose());
+      }
+    }
   }
 
   private clear(): void {
@@ -192,23 +282,32 @@ export class ChangePopup implements vscode.Disposable {
       for (const mark of Object.values(this.marks)) {
         this.shown.editor.setDecorations(mark, []);
       }
+      this.shown.parts.forEach((part) => part.dispose());
+      this.shown.widened.dispose();
       this.shown = undefined;
       void vscode.commands.executeCommand('setContext', CONTEXT, false);
     }
   }
 
-  /** The original lines in the editor's colors, `removed` marked. */
-  private async toHtml(before: vscode.TextDocument, block: Block, removed: readonly Span[][], editor: vscode.TextEditor): Promise<string> {
-    const numbers = Array.from({ length: Math.min(block.oldEnd - block.oldStart, MAX_LINES) }, (_, i) => block.oldStart + i);
-    const uri = before.uri.toString();
-    const colored = await this.colors.colorize(new Map([[uri, { uri: before.uri, lines: new Set(numbers) }]]));
-    const tab = ' '.repeat(Number(editor.options.tabSize) || 4);
-    const html = numbers.map((line, i) => {
-      const { indent, segments } = colored.get(`${uri}#${line}`) ?? { indent: 0, segments: [{ text: before.lineAt(line).text }] };
-      // One space less: the popup's own margin is about as wide, and the code lines up with the editor's.
-      return `${before.lineAt(line).text.slice(0, indent).replace(/\t/g, tab).slice(1)}${segmentsHtml(segments, indent, removed[i] ?? [])}`;
+  /** Lines of the last commit in the editor's colors, `removed` marked, then how many `more` there are. */
+  private code(before: vscode.TextDocument, numbers: readonly number[], more: number, removed: readonly Span[][], tabSize: number, colored?: Colored): CodeLine[] {
+    const colors = isLight() ? COLORS.light : COLORS.dark;
+    const code = numbers.map((line, i): CodeLine => {
+      const { text } = before.lineAt(line);
+      const known = colored?.get(`${before.uri.toString()}#${line}`);
+      const { text: expanded, columns } = expandTabs(text, tabSize);
+      let at = known?.indent ?? 0;
+      const segments = (known?.segments ?? [{ text }]).map((segment) => {
+        const start = at;
+        at += segment.text.length;
+        return { ...segment, text: expanded.slice(columns[start], columns[at]) };
+      });
+      return {
+        segments: known ? [{ text: ' '.repeat(columns[known.indent]) }, ...segments] : segments,
+        marks: (removed[i] ?? []).map((m) => ({ ...m, start: columns[m.start], end: columns[m.end], color: m.replaced ? colors.modified : colors.removed })),
+      };
     });
-    return `<pre>${html.join('\n').replace(/\n$/, '\n ')}${numbers.length < block.oldEnd - block.oldStart ? '\n…' : ''}</pre>`;
+    return more > 0 ? [...code, { segments: [{ text: `… ${t('{0} more lines', more)}`, color: 'var(--vscode-descriptionForeground)' }], marks: [] }] : code;
   }
 
   dispose(): void {
@@ -219,24 +318,20 @@ export class ChangePopup implements vscode.Disposable {
 /** The path in the working tree of a `git:` document: its own may end with an extra `.git`. */
 const committedPath = (uri: vscode.Uri) => uri.path.replace(/\.git$/, '');
 
-/** A line of code from character `at`, the characters of `marks` highlighted. VS Code lets no other style than colors through. */
-function segmentsHtml(segments: readonly Segment[], at: number, marks: readonly Span[]): string {
-  const escape = (text: string) => text.replace(/[&<>$]/g, (c) => `&#${c.charCodeAt(0)};`); // $: not the start of an icon
-  const colors = isLight() ? COLORS.light : COLORS.dark;
-  let html = '';
-  for (const { text, color, bold, italic } of segments) {
-    const end = at + text.length;
-    const cuts = [at, ...marks.flatMap((m) => [m.start, m.end]).filter((cut) => cut > at && cut < end), end];
-    for (let i = 0; i + 1 < cuts.length; i++) {
-      const mark = marks.find((m) => m.start <= cuts[i] && cuts[i] < m.end);
-      let piece = escape(text.slice(cuts[i] - at, cuts[i + 1] - at));
-      piece = italic ? `<em>${piece}</em>` : piece;
-      piece = bold ? `<strong>${piece}</strong>` : piece;
-      html += `<span style="${color ? `color:${color};` : ''}${mark ? `background-color:${mark.replaced ? colors.modified : colors.removed};` : ''}">${piece}</span>`;
-    }
-    at = end;
-  }
-  return html;
+type Colored = Awaited<ReturnType<CodeColors['colorize']>>;
+
+/** First and last lines on screen around `line`: folded ones, and those beyond, are not. */
+function screen(editor: vscode.TextEditor, line: number): [number, number] {
+  const range = editor.visibleRanges.find((r) => r.start.line <= line && line <= r.end.line) ?? editor.visibleRanges[0];
+  return range ? [range.start.line, range.end.line] : [line, line];
+}
+
+function drawn(editor: vscode.TextEditor, { line, character, css }: Layer): vscode.TextEditorDecorationType {
+  // VS Code writes this property as it is, after the text: the only way to place it elsewhere than in the line.
+  const textDecoration = `none;position:absolute;box-sizing:border-box;white-space:pre;pointer-events:auto;font-style:normal;font-weight:normal;${css}`;
+  const part = vscode.window.createTextEditorDecorationType({ before: { contentText: ' ', textDecoration } });
+  editor.setDecorations(part, [new vscode.Range(line, character, line, character)]);
+  return part;
 }
 
 const isLight = () => [vscode.ColorThemeKind.Light, vscode.ColorThemeKind.HighContrastLight].includes(vscode.window.activeColorTheme.kind);
