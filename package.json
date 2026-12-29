@@ -3730,6 +3730,7 @@
       "debug.toolBarLocation": "docked",
       "workbench.tree.indent": 12,
       "workbench.tree.renderIndentGuides": "none",
+      "workbench.experimental.modernUIEditorTabStyle": "pill",
       "window.commandCenter": false,
       "scm.diffDecorationsGutterPattern": {
         "added": false,
@@ -3739,6 +3740,16 @@
       "git.enableStatusBarSync": false,
       "workbench.editorAssociations": {
         "*.pdf": "unintellij.pdfViewer"
+      },
+      "workbench.colorCustomizations": {
+        "[Islands Dark]": {
+          "tab.activeBackground": "#233558",
+          "tab.unfocusedActiveBackground": "#26282C"
+        },
+        "[Islands Light]": {
+          "tab.activeBackground": "#E3EBFE",
+          "tab.unfocusedActiveBackground": "#E9EAEE"
+        }
       }
     },
     "customEditors": [

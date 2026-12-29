@@ -95,6 +95,7 @@
     "tab.unfocusedActiveBorderTop": "#00000000",
     "tab.border": "#00000000",
     "tab.hoverBackground": "#00000012",
+    "modernEditorTab.activeHoverBackground": "#E3EBFE",
     "tab.unfocusedHoverBackground": "#00000012",
     "tab.lastPinnedBorder": "#E9EAEE",
     "breadcrumb.background": "#FFFFFF",

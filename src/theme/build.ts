@@ -141,6 +141,8 @@ export function buildWorkbenchColors(p: ThemePalette): Record<string, string> {
     'tab.unfocusedActiveBorderTop': TRANSPARENT,
     'tab.border': TRANSPARENT,
     'tab.hoverBackground': ui.hover,
+    // VS Code's Modern UI: the selected tab under the mouse, where it is right after a click.
+    'modernEditorTab.activeHoverBackground': ui.tabSelected,
     'tab.unfocusedHoverBackground': ui.hover,
     'tab.lastPinnedBorder': ui.border,
     'breadcrumb.background': ui.island,

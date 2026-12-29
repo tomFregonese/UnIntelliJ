@@ -6,6 +6,8 @@
  * This module must stay free of `vscode` imports so it can run in Node scripts and unit tests.
  */
 
+import { PALETTES } from '../theme/palettes';
+
 export const CONFIG_NAMESPACE = 'unintellij';
 
 export const THEMES = ['islandsDark', 'islandsLight'] as const;
@@ -318,6 +320,7 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   { key: 'debug.toolBarLocation', value: 'docked', reason: 'Debug toolbar in the Debug tool window' },
   { key: 'workbench.tree.indent', value: 12, reason: 'Project tree indentation' },
   { key: 'workbench.tree.renderIndentGuides', value: 'none', reason: 'No guides in the Project tree' },
+  { key: 'workbench.experimental.modernUIEditorTabStyle', value: 'pill', reason: 'The selected tab is a rounded shape, not a sheet joined to the editor' },
   { key: 'window.commandCenter', value: false, reason: 'IntelliJ has no command center: Search Everywhere is Double Shift' },
   // IntelliJ change markers are solid bars, VS Code's are hatched for added/modified lines.
   { key: 'scm.diffDecorationsGutterPattern', value: { added: false, modified: false }, reason: 'Solid change markers in the gutter' },
@@ -326,8 +329,24 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   { key: 'git.enableStatusBarSync', value: false, reason: 'Sync is in the branch widget' },
 ];
 
+/**
+ * The editor tabs of VS Code's Modern UI take these colors from the settings only, not from the theme: without them, the
+ * tab one works in has the color of the editor, in every group.
+ * No border colors: VS Code draws them above and below only, and on the rounded corners they fade out into the sides.
+ */
+const SELECTED_TAB_COLORS = Object.fromEntries(
+  PALETTES.map(({ label, ui }) => [
+    `[${label}]`,
+    {
+      'tab.activeBackground': ui.tabSelected,
+      'tab.unfocusedActiveBackground': ui.tabInactiveSelected,
+    },
+  ]),
+);
+
 export const CONFIGURATION_DEFAULTS: Record<string, unknown> = {
   ...Object.fromEntries(INTELLIJ_DEFAULTS.map((d) => [d.key, d.value])),
   // VS Code has its own PDF preview, also a default editor for .pdf: without this, VS Code asks which one to keep.
   'workbench.editorAssociations': { '*.pdf': 'unintellij.pdfViewer' },
+  'workbench.colorCustomizations': SELECTED_TAB_COLORS,
 };

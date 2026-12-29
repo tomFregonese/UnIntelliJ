@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildConfigurationContribution,
   CONFIG_NAMESPACE,
+  CONFIGURATION_DEFAULTS,
   sanitize,
   SECTIONS,
   SETTING_KEYS,
@@ -69,4 +70,14 @@ describe('sanitize', () => {
     expect(sanitize('appearance.theme', 'darcula')).toBe('islandsDark');
     expect(sanitize('keymap.layout', 'emacs')).toBe('auto');
   });
+});
+
+it('colors the selected tab of both themes in the settings, apart from that of the other groups', () => {
+  const colors = CONFIGURATION_DEFAULTS['workbench.colorCustomizations'] as Record<string, Record<string, string>>;
+  expect(Object.keys(colors)).toEqual(['[Islands Dark]', '[Islands Light]']);
+  for (const tab of Object.values(colors)) {
+    expect(tab['tab.activeBackground']).toMatch(/^#/);
+    expect(tab['tab.activeBackground']).not.toBe(tab['tab.unfocusedActiveBackground']);
+    expect(Object.keys(tab).filter((key) => key.includes('Border'))).toEqual([]);
+  }
 });
