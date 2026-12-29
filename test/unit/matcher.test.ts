@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchFile, matchName, parseQuery, rank } from '../../src/search/matcher';
+import { matchFile, matchName, matchTier, parseQuery, rank } from '../../src/search/matcher';
 
 describe('parseQuery', () => {
   it('extracts line and column', () => {
@@ -85,6 +85,24 @@ describe('matchFile with words naming directories', () => {
     const whole = matchFile(parseQuery('bridge application.properties'), props, 'bridge/src')!;
     const inside = matchFile(parseQuery('bridge application.properties'), props, 'old-bridge-copy/src')!;
     expect(whole.score).toBeGreaterThan(inside.score);
+  });
+});
+
+describe('matchTier', () => {
+  const tier = (typed: string, name: string, dir = 'src') => matchTier(matchFile(parseQuery(typed), name, dir)!, name);
+
+  it('tells initials and whole words from letters inside words', () => {
+    expect(tier('UDC', 'UserDetailController.java')).toBe(0);
+    expect(tier('userdet', 'UserDetailController.java')).toBe(0);
+    expect(tier('DC', 'UserDetailController.java')).toBe(1);
+    expect(tier('controller', 'UserDetailController.java')).toBe(1);
+    expect(tier('UDC', 'audit-documents.component.html')).toBe(2);
+    expect(tier('usrsvc', 'UserService.java')).toBe(2);
+  });
+
+  it('puts words found only in the directory last', () => {
+    expect(tier('user service', 'user.service.ts')).toBe(0);
+    expect(tier('user service', 'user.ts', 'src/service')).toBe(2);
   });
 });
 

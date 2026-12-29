@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Search Everywhere: with a text typed, Recent Files puts the names that match best first (`UDC` finds `UserDetailController` before `audit-documents.component`), then the last opened. Recent files that only have the letters inside words come after the classes and files that match better.
+
 ## 0.13.4
 
 - Push… opens IntelliJ's Push Commits window: the commits about to be sent, the files and message of each, and the diff of a file with a click. Cancel, Force Push (with lease) and Push are in the window.

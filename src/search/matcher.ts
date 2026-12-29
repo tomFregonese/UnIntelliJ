@@ -222,6 +222,20 @@ function bestOf(a: Match | undefined, b: Match | undefined): Match | undefined {
   return !a ? b : !b ? a : b.score > a.score ? b : a;
 }
 
+/**
+ * How closely a match follows the words of `name`, best first: 0 from its first letter (`UDC` in
+ * `UserDetailController`), 1 from another word, 2 with letters taken inside words (`UDC` in
+ * `audit-documents.component`) or typed words found only in the directory.
+ */
+export function matchTier(match: Match, name: string): 0 | 1 | 2 {
+  const { positions, score } = match;
+  const followsWords = positions.every((pos, i) => isWordStart(name, pos) || (i > 0 && positions[i - 1] === pos - 1));
+  if (!followsWords || score < -SPLIT_PENALTY / 2) {
+    return 2;
+  }
+  return positions.length === 0 || positions[0] === 0 ? 0 : 1;
+}
+
 /** Sorts by descending score, then shorter text, then alphabetically. Stable for equal keys. */
 export function rank<T>(items: readonly T[], score: (item: T) => number | undefined, text: (item: T) => string, limit = Infinity): T[] {
   const scored: { item: T; score: number }[] = [];

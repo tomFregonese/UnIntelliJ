@@ -9,7 +9,7 @@ import { excludedGlobs } from './excludes';
 import { fileIconPath } from './fileIcons';
 import { FileIndex, IndexedFile } from './fileIndex';
 import { NavigationHistory } from './history';
-import { matchFile, matchName, parseQuery, ParsedQuery, rank } from './matcher';
+import { Match, matchFile, matchName, matchTier, parseQuery, ParsedQuery, rank } from './matcher';
 import { searchText } from './ripgrep';
 import { symbolIconPath } from './symbolIcons';
 import { SearchPopup, SearchWindow, SearchWindows } from './searchWindow';
@@ -549,10 +549,16 @@ export class SearchEverywhere implements vscode.Disposable {
     ]);
     const recentUris = new Set(recent.map((r) => r.description + r.label));
     const shownClasses = classes.slice(0, limit);
+    const recentSection: [string, SearchItem[]] = [t('Recent Files'), recent];
+    // Recent files that only have the letters somewhere come after classes and files that have them as typed.
+    const fileTier = (f: SearchItem) => tierOf(matchFile(query, f.label, searchedDir(f.description ?? '')), f.label);
+    const classTier = (c: SearchItem) => tierOf(matchName(query.name, c.label), c.label);
+    const recentFirst = recent.some((r) => fileTier(r) < 2) || !(classes.some((c) => classTier(c) < 2) || files.some((f) => fileTier(f) < 2));
     const sections: [string, SearchItem[]][] = [
-      [t('Recent Files'), recent],
+      ...(recentFirst ? [recentSection] : []),
       [t('Classes'), this.paged(classes, limit)],
       [t('Files'), this.paged(files.filter((f) => !recentUris.has(f.description + f.label)), limit + 3)],
+      ...(recentFirst ? [] : [recentSection]),
       [t('Symbols'), this.paged(symbols.filter((s) => !shownClasses.some((c) => c.label === s.label && c.description === s.description)), limit)],
       [t('Actions'), this.actionItems(raw, LIMITS.all)],
     ];
@@ -607,7 +613,17 @@ export class SearchEverywhere implements vscode.Disposable {
         const slash = relative.lastIndexOf('/');
         return { uri, name: relative.slice(slash + 1), relativeDir: slash >= 0 ? relative.slice(0, slash) : '' };
       });
-    const matching = query.name === '' && !query.path ? recent : recent.filter((f) => matchFile(query, f.name, searchedDir(f.relativeDir)));
+    // The names that match best first; the last opened first among them (the sort is stable).
+    const matching =
+      query.name === '' && !query.path
+        ? recent
+        : recent
+            .flatMap((file) => {
+              const match = matchFile(query, file.name, searchedDir(file.relativeDir));
+              return match ? [{ file, tier: matchTier(match, file.name) }] : [];
+            })
+            .sort((a, b) => a.tier - b.tier)
+            .map((m) => m.file);
     return matching.slice(0, limit).map((f) => this.fileItem(f, query));
   }
 
@@ -854,6 +870,10 @@ export function withChosen(chosen: readonly SearchItem[], items: readonly Search
 function sameSymbols(a: readonly vscode.SymbolInformation[], b: readonly vscode.SymbolInformation[]): boolean {
   const key = (s: vscode.SymbolInformation) => `${s.name}|${s.location.uri.toString()}|${s.location.range.start.line}|${s.location.range.start.character}`;
   return a.length === b.length && a.every((s, i) => key(s) === key(b[i]));
+}
+
+function tierOf(match: Match | undefined, name: string): number {
+  return match ? matchTier(match, name) : 2;
 }
 
 /** Whether a local file is still there (other schemes are trusted). */
