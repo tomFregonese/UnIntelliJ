@@ -470,14 +470,15 @@ suite('Version control', function () {
       }
     });
 
-    test("takes the place of VS Code's inline diff", async () => {
-      const editor = await open('one\ntwo\nthree\nFOUR\nFIVE\nsix\nseven');
-      editor.selection = new vscode.Selection(0, 0, 0, 0);
+    test("takes the place of VS Code's inline diff, on the same block", async () => {
+      const editor = await open('one\nTWO\nthree\nfour\nfive\nSIX\nseven');
       // Until VS Code has computed the changes, its command does nothing.
-      await eventually('the popup on the changed block', async () => {
+      await eventually('the popup on the block of the inline diff, not on the closest to the caret', async () => {
+        editor.selection = new vscode.Selection(2, 0, 2, 0);
+        await new Promise((resolve) => setTimeout(resolve, 100));
         await vscode.commands.executeCommand('editor.action.dirtydiff.next');
         await new Promise((resolve) => setTimeout(resolve, 500));
-        return editor.selection.active.line === 3;
+        return api.vcs.changePopup['shown']?.line === 5;
       });
       await eventually('the inline diff closed', () => vscode.window.visibleTextEditors.every((e) => e.viewColumn !== undefined));
     });

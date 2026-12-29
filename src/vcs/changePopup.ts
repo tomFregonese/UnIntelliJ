@@ -150,14 +150,14 @@ export class ChangePopup implements vscode.Disposable {
     const inline = editors.find((e) => e.viewColumn === undefined && e.document.uri.scheme === 'git');
     const editor = inline && editors.find((e) => e.viewColumn !== undefined && e.document.uri.scheme === 'file' && committedPath(inline.document.uri) === e.document.uri.path);
     if (editor) {
-      const { line } = editor.selection.active;
       const scroll = this.scrolls.get(editor);
       const range = scroll && Date.now() - scroll.at < SCROLL_MS ? scroll.before : editor.visibleRanges[0];
       await vscode.commands.executeCommand('closeQuickDiff');
       if (range && !editor.visibleRanges[0]?.start.isEqual(range.start)) {
         editor.revealRange(new vscode.Range(range.start, range.start), vscode.TextEditorRevealType.AtTop);
       }
-      await this.run('open', line, range);
+      // VS Code puts the caret on the block, but tells it after it showed its diff: not known before this point.
+      await this.run('open', editor.selection.active.line, range);
     }
   }
 
