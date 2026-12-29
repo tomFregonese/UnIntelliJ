@@ -72,8 +72,6 @@ export function renderTabs(active: TabId, includeNonProject: boolean): string {
 /** IntelliJ's Search Everywhere popup (double Shift). */
 export class SearchEverywhere implements vscode.Disposable {
   private quickPick: SearchPopup | undefined;
-  /** The window could not be opened once: Quick Pick from then on. */
-  private windowFailed = false;
   /** File of the editor behind the popup: not among the recent ones. */
   private current: string | undefined;
   private tab: TabId = 'all';
@@ -137,7 +135,7 @@ export class SearchEverywhere implements vscode.Disposable {
   }
 
   /** Opens the popup on `tab`; when already open, switches tab or, for double Shift, toggles non-project items. */
-  show(tab: TabId, initialValue?: string): void {
+  show(tab: TabId, initialValue?: string, inWindow = true): void {
     if (this.quickPick) {
       if (tab === this.tab && tab === 'all') {
         this.includeNonProject = !this.includeNonProject;
@@ -153,7 +151,7 @@ export class SearchEverywhere implements vscode.Disposable {
     this.origin = initialValue === undefined && tab === 'all' ? this.selectedInDiff() : undefined;
 
     this.current = vscode.window.activeTextEditor?.document.uri.toString();
-    const quickPick = this.createPopup();
+    const quickPick = this.createPopup(inWindow);
     this.quickPick = quickPick;
     quickPick.placeholder = t('Type to search · Tab switches tabs · Shift Shift includes non-project items');
     if (initialValue !== undefined) {
@@ -201,12 +199,11 @@ export class SearchEverywhere implements vscode.Disposable {
   }
 
   /** The window that looks like IntelliJ's popup, or VS Code's Quick Pick where there is none. */
-  private createPopup(): SearchPopup {
-    const window = this.windowFailed
+  private createPopup(inWindow: boolean): SearchPopup {
+    const window = !inWindow
       ? undefined
       : this.windows?.create({ switchTab: (tab) => this.switchTab(tab as TabId), cycleTab: (delta) => this.cycleTab(delta), setNonProject: (include) => this.setNonProject(include), find: () => this.findInFiles() }, (value) => {
-          this.windowFailed = true;
-          void this.close().then(() => this.show(this.tab, value));
+          void this.close().then(() => this.show(this.tab, value, false));
         });
     if (window) {
       return window;

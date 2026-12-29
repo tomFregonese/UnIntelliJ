@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
-import { closePanel, isSupported, ModalWindows, pageHtml, pageOptions, Size, START_MS, windowUri } from '../window/modalWindows';
+import { closePanel, isSupported, ModalWindows, pageHtml, pageOptions, Size, startTimer, windowUri } from '../window/modalWindows';
 import { TypedText } from './typedText';
 import type { SearchItem } from './searchEverywhere';
 import type { FromSearchPage, SearchChrome, SearchRow, ToSearchPage } from './searchProtocol';
@@ -45,11 +45,15 @@ export class SearchWindows {
 
   /** The window, or undefined where VS Code has none: an older version, or the user turned it off. */
   create(actions: SearchWindowActions, onFailure: (value: string) => void): SearchWindow | undefined {
-    return isSupported() ? new SearchWindow(this, this.windows.extensionUri, actions, onFailure) : undefined;
+    return isSupported() && !this.windows.unavailable ? new SearchWindow(this, this.windows.extensionUri, actions, onFailure) : undefined;
   }
 
   open(window: SearchWindow): Promise<void> {
     return this.windows.open(this.uri, SIZE_KEY, DEFAULT_SIZE, (panel) => window.attach(panel));
+  }
+
+  started(): void {
+    this.windows.started();
   }
 
   giveUp(reason: string): Promise<void> {
@@ -71,7 +75,7 @@ export class SearchWindow implements SearchPopup {
   private panel: vscode.WebviewPanel | undefined;
   private ready = false;
   private closed = false;
-  private starting: ReturnType<typeof setTimeout> | undefined;
+  private starting: vscode.Disposable | undefined;
   private version = 0;
   private readonly fields: vscode.QuickInput[] = [];
   private typed = new TypedText('');
@@ -148,7 +152,7 @@ export class SearchWindow implements SearchPopup {
     this.typed = new TypedText(this.value);
     void vscode.commands.executeCommand('setContext', OPENING_CONTEXT_KEY, true);
     this.showField();
-    this.starting = setTimeout(() => void this.fail('the page did not start'), START_MS);
+    this.starting = startTimer(() => void this.fail('the page did not start'));
     this.windows.open(this).catch((error: unknown) => this.fail(String(error)));
   }
 
@@ -194,7 +198,7 @@ export class SearchWindow implements SearchPopup {
 
   private async fail(reason: string): Promise<void> {
     if (!this.closed && !this.ready) {
-      clearTimeout(this.starting);
+      this.starting?.dispose();
       this.closeFields();
       await this.windows.giveUp(reason).catch(() => undefined);
       this.onFailure(this.value);
@@ -236,7 +240,7 @@ export class SearchWindow implements SearchPopup {
       return;
     }
     this.closed = true;
-    clearTimeout(this.starting);
+    this.starting?.dispose();
     this.closeFields();
     if (this.size) {
       this.windows.saveSize(this.size);
@@ -250,7 +254,8 @@ export class SearchWindow implements SearchPopup {
     switch (message.type) {
       case 'ready':
         this.ready = true;
-        clearTimeout(this.starting);
+        this.windows.started();
+        this.starting?.dispose();
         this.closeFields();
         this.post({ type: 'open', value: this.value, typed: this.typed.any, chrome: this.chromeShown! });
         this.post({ type: 'busy', busy: this.isBusy });
