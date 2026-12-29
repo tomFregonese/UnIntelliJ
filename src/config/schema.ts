@@ -320,7 +320,7 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   { key: 'debug.toolBarLocation', value: 'docked', reason: 'Debug toolbar in the Debug tool window' },
   { key: 'workbench.tree.indent', value: 12, reason: 'Project tree indentation' },
   { key: 'workbench.tree.renderIndentGuides', value: 'none', reason: 'No guides in the Project tree' },
-  { key: 'workbench.experimental.modernUIEditorTabStyle', value: 'pill', reason: 'The selected tab is a rounded frame, not a sheet joined to the editor' },
+  { key: 'workbench.experimental.modernUIEditorTabStyle', value: 'pill', reason: 'The selected tab is a rounded shape, not a sheet joined to the editor' },
   { key: 'window.commandCenter', value: false, reason: 'IntelliJ has no command center: Search Everywhere is Double Shift' },
   // IntelliJ change markers are solid bars, VS Code's are hatched for added/modified lines.
   { key: 'scm.diffDecorationsGutterPattern', value: { added: false, modified: false }, reason: 'Solid change markers in the gutter' },
@@ -332,17 +332,14 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
 /**
  * The editor tabs of VS Code's Modern UI take these colors from the settings only, not from the theme: without them, the
  * tab one works in has the color of the editor, in every group.
+ * No border colors: VS Code draws them above and below only, and on the rounded corners they fade out into the sides.
  */
 const SELECTED_TAB_COLORS = Object.fromEntries(
   PALETTES.map(({ label, ui }) => [
     `[${label}]`,
     {
       'tab.activeBackground': ui.tabSelected,
-      'tab.activeBorder': ui.tabSelectedBorder,
-      'tab.activeBorderTop': ui.tabSelectedBorder,
       'tab.unfocusedActiveBackground': ui.tabInactiveSelected,
-      'tab.unfocusedActiveBorder': ui.tabInactiveSelectedBorder,
-      'tab.unfocusedActiveBorderTop': ui.tabInactiveSelectedBorder,
     },
   ]),
 );

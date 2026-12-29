@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Editor tabs: the tab you work in is blue again and framed, like IntelliJ's, and the selected tab of the other groups is gray. The new interface of VS Code ignored these colors of the theme.
+- Editor tabs: the tab you work in is blue again, like IntelliJ's, and the selected tab of the other groups is gray. The new interface of VS Code ignored these colors of the theme.
 
 ## 0.13.5
 

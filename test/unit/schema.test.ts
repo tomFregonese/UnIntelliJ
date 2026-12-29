@@ -78,5 +78,6 @@ it('colors the selected tab of both themes in the settings, apart from that of t
   for (const tab of Object.values(colors)) {
     expect(tab['tab.activeBackground']).toMatch(/^#/);
     expect(tab['tab.activeBackground']).not.toBe(tab['tab.unfocusedActiveBackground']);
+    expect(Object.keys(tab).filter((key) => key.includes('Border'))).toEqual([]);
   }
 });
