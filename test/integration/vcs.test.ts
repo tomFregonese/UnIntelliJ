@@ -7,6 +7,8 @@ import type { UnIntelliJApi } from '../../src/extension';
 import { chooseInMenu } from '../../src/menu/menu';
 import { Branches } from '../../src/vcs/branches';
 import { CommitView } from '../../src/vcs/commitView';
+import { CompareTab } from '../../src/vcs/compareTab';
+import type { ToComparePage } from '../../src/vcs/compareProtocol';
 import { GitLogView } from '../../src/vcs/gitLogView';
 import { PushWindow, pushState } from '../../src/vcs/pushWindow';
 import { isSupported, ModalPage, type ModalWindows } from '../../src/window/modalWindows';
@@ -541,6 +543,79 @@ suite('Version control', function () {
       assert.deepStrictEqual(tabs().map((tab) => tab.label), ['Push Commits to origin/mine']);
       await vscode.window.tabGroups.close(tabs());
       await eventually('the window is closed', () => tabs().length === 0);
+    });
+  });
+
+  suite('Compare Branches', () => {
+    const service = () => api.vcs.service;
+    const MANY = 205;
+    const diffs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => tab.input instanceof vscode.TabInputTextDiff && tab.label === 'a.txt (narrow ↔ wide)');
+    let tab: CompareTab;
+    let posted: ToComparePage[];
+    const lists = () => tab['state']!.sides.map(({ branch, commits, total }) => [branch, commits.length, total, commits[0]?.subject]);
+
+    suiteSetup(async () => {
+      git('checkout', '-f', '-b', 'wide', 'main');
+      for (let i = 1; i < MANY; i++) {
+        git('commit', '--allow-empty', '-m', `Wide ${i}`);
+      }
+      writeFileSync(file('wide.txt'), '1\n');
+      writeFileSync(file('a.txt'), 'wide\n');
+      git('add', 'wide.txt', 'a.txt');
+      git('commit', '-m', 'Wide files');
+      git('checkout', '-b', 'narrow', 'main');
+      writeFileSync(file('narrow.txt'), 'something else\n');
+      git('add', 'narrow.txt');
+      git('commit', '-m', 'Narrow');
+      await service().repository!.status();
+      const branches = [{ name: 'wide', ref: 'wide' }, { name: 'narrow', ref: 'refs/heads/narrow' }] as const;
+      const { extensionUri } = vscode.extensions.getExtension(EXTENSION_ID)!;
+      tab = new CompareTab(service(), extensionUri, service().repository!.rootUri, branches, (error) => assert.fail(String(error)));
+      posted = [];
+      const post = tab['post'].bind(tab);
+      tab['post'] = (message) => {
+        posted.push(message);
+        post(message);
+      };
+      await eventually('the page is shown', () => tab['state'] !== undefined);
+    });
+
+    suiteTeardown(async () => {
+      tab.dispose();
+      git('checkout', '-f', 'main');
+      git('branch', '-D', 'wide', 'narrow');
+      await service().repository!.status();
+    });
+
+    test('shows both directions, tells how many commits there are, and loads the rest', async () => {
+      assert.deepStrictEqual(lists(), [['wide', 200, MANY, 'Wide files'], ['narrow', 1, 1, 'Narrow']]);
+      await tab['receive']({ type: 'more', side: 0 });
+      assert.deepStrictEqual(lists()[0], ['wide', MANY, MANY, 'Wide files']);
+      assert.strictEqual(new Set(tab['state']!.sides[0].commits.map((c) => c.hash)).size, MANY);
+    });
+
+    test('shows the files of a commit, and those of the total difference, from the current branch to the other', async () => {
+      const files = async (hash?: string) => {
+        posted.length = 0;
+        await tab['receive']({ type: 'select', hash });
+        const details = posted.find((m) => m.type === 'details' && m.hash === hash);
+        return details?.type === 'details' ? details.files.map((f) => `${f.status} ${f.path}`) : undefined;
+      };
+      assert.deepStrictEqual(await files(tab['state']!.sides[0].commits[0].hash), ['M a.txt', 'A wide.txt']);
+      assert.deepStrictEqual(await files(), ['M a.txt', 'D narrow.txt', 'A wide.txt']);
+    });
+
+    test('a diff names the branches, and leaves the comparison open', async () => {
+      await tab['receive']({ type: 'openDiff', file: { status: 'M', path: 'a.txt' } });
+      await eventually('the diff is open', () => diffs().length === 1);
+      assert.ok(vscode.window.tabGroups.all.some((g) => g.tabs.some(({ label }) => label === "Compare 'wide' with 'narrow'")));
+      await vscode.window.tabGroups.close(diffs());
+    });
+
+    test('follows a branch that moves', async () => {
+      git('commit', '--allow-empty', '-m', 'Narrow again');
+      await service().repository!.status();
+      await eventually('the new commit is listed', () => lists()[1][3] === 'Narrow again');
     });
   });
 

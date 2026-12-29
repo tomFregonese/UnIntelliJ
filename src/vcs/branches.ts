@@ -2,9 +2,10 @@ import * as vscode from 'vscode';
 import { showGitError } from './gitErrors';
 import { getSetting } from '../config/settings';
 import { shortcutFor } from '../search/actions';
-import { BranchInfo, COMMIT_FORMAT, listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, REF_FORMAT, validateBranchName } from './branchesLogic';
+import { BranchInfo, listRefsSkippingBroken, localNameForRemote, parseRefs, REF_FORMAT, validateBranchName } from './branchesLogic';
 import { firstPushTarget, pushTarget, type PushTarget } from './pushProtocol';
 import { PushWindow, pushState } from './pushWindow';
+import { CompareTab } from './compareTab';
 import { VcsService } from './vcsService';
 import { ModalWindows } from '../window/modalWindows';
 import { confirm } from '../dialog/confirm';
@@ -31,6 +32,8 @@ const withShortcut = (label: string, command: string): string => {
 export class Branches implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private lastHead: string | undefined;
+  /** The tabs of Compare, by repository and branches. */
+  private readonly comparisons = new Map<string, CompareTab>();
 
   constructor(
     private readonly vcs: VcsService,
@@ -259,23 +262,18 @@ export class Branches implements vscode.Disposable {
     await this.operation(t('Updating {0}', branch.name), () => repository.fetch({ remote, ref: `${rest.join('/')}:${branch.name}` }));
   }
 
-  private async compare(branch: string, current: string): Promise<void> {
-    const [incoming, outgoing] = await Promise.all([
-      this.vcs.git(['log', `--format=${COMMIT_FORMAT}`, '-n', '200', `${current}..${branch}`], false),
-      this.vcs.git(['log', `--format=${COMMIT_FORMAT}`, '-n', '200', `${branch}..${current}`], false),
-    ]);
-    const items = (output: string): MenuItem[] => {
-      const commits = parseCommits(output).map((c) => ({ label: c.subject, icon: 'git-commit', detail: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` }));
-      return commits.length > 0 ? commits : [{ label: t('No commits') }];
-    };
-    await this.choose({
-      title: t('Compare \'{0}\' with \'{1}\'', branch, current),
-      placeholder: t('Type to filter'),
-      groups: [
-        { label: t('In \'{0}\' but not in \'{1}\'', branch, current), items: items(incoming) },
-        { label: t('In \'{0}\' but not in \'{1}\'', current, branch), items: items(outgoing) },
-      ],
-    });
+  private compare(branch: string, current: string): void {
+    const root = this.vcs.repository!.rootUri;
+    const key = [root.fsPath, branch, current].join('\n');
+    const open = this.comparisons.get(key);
+    if (open) {
+      open.reveal();
+      return;
+    }
+    const sides = [{ name: branch, ref: branch }, { name: current, ref: `refs/heads/${current}` }] as const;
+    const tab = new CompareTab(this.vcs, this.windows.extensionUri, root, sides, (error) => void showGitError(error, this.log));
+    this.comparisons.set(key, tab);
+    tab.onDidClose(() => this.comparisons.delete(key));
   }
 
   // --- Push dialog --------------------------------------------------------------------------------
@@ -388,5 +386,6 @@ export class Branches implements vscode.Disposable {
 
   dispose(): void {
     this.disposables.forEach((d) => d.dispose());
+    this.comparisons.forEach((tab) => tab.dispose());
   }
 }
