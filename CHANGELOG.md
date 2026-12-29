@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Search Everywhere, Usages and Push Commits: when the computer was too busy to open the window in time, VS Code's former list replaced it until the next restart. It now does so for that time only, and extensions blocked for a moment no longer count as a failure.
+
 ## 0.13.5
 
 - Search Everywhere: with a text typed, Recent Files puts the names that match best first (`UDC` finds `UserDetailController` before `audit-documents.component`), then the last opened. Recent files that only have the letters inside words come after the classes and files that match better.
