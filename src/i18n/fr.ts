@@ -70,6 +70,7 @@ export const FR: Record<string, string> = {
   "Output": "Sortie",
   "{0} contains no SQL statement.": "{0} ne contient aucune instruction SQL.",
   "{0} is read-only: this script modifies data.": "{0} est en lecture seule : ce script modifie des données.",
+  "{0} more lines": "{0} lignes de plus",
   "{0} of its {1} statements empty or drop whole tables, or change all their rows.": "Instructions qui vident ou suppriment des tables entières, ou changent toutes leurs lignes : {0} sur {1}.",
   "{0} of {1} statements executed.": "Instructions exécutées : {0} sur {1}.",
   "{0} statements": "{0} instructions",

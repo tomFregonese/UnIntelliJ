@@ -451,6 +451,25 @@ suite('Version control', function () {
       assert.strictEqual(editor.document.getText().replace(/\r/g, ''), 'ONE\ntwo\nthree\nfour\nfive\nsix\nSEVEN');
     });
 
+    test('opens at once although another extension is slow to answer, and closes with Escape', async () => {
+      const slow = vscode.languages.registerHoverProvider({ scheme: 'file' }, { provideHover: () => new Promise((resolve) => setTimeout(() => resolve(undefined), 5000)) });
+      const popup = api.vcs.changePopup;
+      try {
+        const editor = await open('one\nTWO\nthree\nFOUR\nfive\nsix\nseven');
+        const start = Date.now();
+        await run('next', 1);
+        assert.ok(Date.now() - start < 2000);
+        assert.strictEqual(popup['shown']?.line, 3);
+        assert.strictEqual(editor.selection.active.line, 3);
+        assert.ok(popup['shown'].parts.length > 5);
+        assert.deepStrictEqual(popup['shown'].targets.map((x) => x.action).filter(Boolean), ['previous', 'rollback', 'showDiff', 'copyOriginal']);
+        await run('close');
+        assert.strictEqual(popup['shown'], undefined);
+      } finally {
+        slow.dispose();
+      }
+    });
+
     test("takes the place of VS Code's inline diff", async () => {
       const editor = await open('one\ntwo\nthree\nFOUR\nFIVE\nsix\nseven');
       editor.selection = new vscode.Selection(0, 0, 0, 0);

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Change bars: the popup now looks and opens like IntelliJ's: under the changed lines, a short bar of buttons, then the former code in its frame. It opens at once, without waiting for the other extensions, and the text no longer jumps when a bar is clicked.
+
 ## 0.13.5
 
 - Search Everywhere: with a text typed, Recent Files puts the names that match best first (`UDC` finds `UserDetailController` before `audit-documents.component`), then the last opened. Recent files that only have the letters inside words come after the classes and files that match better.
