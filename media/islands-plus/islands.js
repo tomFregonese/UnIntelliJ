@@ -2,7 +2,8 @@
  * UnIntelliJ Islands+ — loaded by VS Code's workbench.html when Islands+ is enabled.
  * Moves UnIntelliJ's project, branch and run status bar items into the title bar, where IntelliJ's
  * New UI shows them. VS Code keeps updating the moved elements; if it re-inserts one in the status
- * bar, the observer moves it back. It also gives notifications their bold title. No HTML strings are
+ * bar, the observer moves it back. Each one leaves a marker in the status bar, so that VS Code can still
+ * add other entries next to it. It also gives notifications their bold title. No HTML strings are
  * used (VS Code enforces Trusted Types).
  *
  * Islands+ only applies while UnIntelliJ runs: the extension shows a hidden "unintellij.alive" status
@@ -46,6 +47,40 @@
     return element;
   }
 
+  /** The entries in the title bar, each with the (invisible) marker of its place in the status bar. */
+  var markers = new Map();
+
+  /**
+   * VS Code adds an entry to the status bar with `insertBefore(entry, neighbour)`, which throws, and loses the
+   * entry, when the neighbour is in the title bar: the entry then goes before the marker of that neighbour.
+   */
+  function acceptMovedNeighbours(items) {
+    if (Object.prototype.hasOwnProperty.call(items, 'insertBefore')) {
+      return;
+    }
+    items.insertBefore = function (entry, neighbour) {
+      var marker = neighbour && neighbour.parentNode !== items && markers.get(neighbour);
+      return window.Node.prototype.insertBefore.call(items, entry, marker || neighbour);
+    };
+  }
+
+  function leaveMarker(item) {
+    var marker = document.createComment('');
+    acceptMovedNeighbours(item.parentNode);
+    item.parentNode.insertBefore(marker, item);
+    markers.set(item, marker);
+  }
+
+  /** Forgets the entries VS Code removed, or put back in the status bar itself. */
+  function cleanMarkers() {
+    markers.forEach(function (marker, item) {
+      if (!item.closest('.unintellij-titlebar-widgets')) {
+        marker.remove();
+        markers.delete(item);
+      }
+    });
+  }
+
   function place(ids, side) {
     var target = container(side);
     if (!target) {
@@ -59,6 +94,9 @@
       if (item) {
         var there = target.children[index++];
         if (there !== item) {
+          if (!item.closest('.unintellij-titlebar-widgets')) {
+            leaveMarker(item);
+          }
           target.insertBefore(item, there || null);
         }
       }
@@ -561,7 +599,8 @@
     var alive = !!findItem(ALIVE);
     seen = seen || alive;
     var active = alive || (!seen && Date.now() - started < GRACE_MS);
-    var sheet = document.querySelector('link[href$="unintellij-islands.css"]');
+    // Its address ends with a version ("?v=…").
+    var sheet = document.querySelector('link[href*="unintellij-islands.css"]');
     if (sheet && sheet.disabled === active) {
       sheet.disabled = !active;
     }
@@ -574,6 +613,7 @@
   var scheduled = false;
   function sync() {
     scheduled = false;
+    cleanMarkers();
     if (!checkAlive()) {
       return;
     }

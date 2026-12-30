@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Islands+: no button of the title bar and no entry of the status bar is missing after a start or a reload any more, and the buttons of the title bar can be clicked up to their edges.
+- Islands+: the window looks like the standard VS Code again as soon as UnIntelliJ is disabled.
 - Project view: Collapse All closes every folder at once, whatever is selected. It closed only the selected folder. Like in IntelliJ, the project itself stays open when it is the only one. Expand All still acts on the selected folder.
 
 ## 0.14.2

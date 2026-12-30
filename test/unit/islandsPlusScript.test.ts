@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import script from '../../media/islands-plus/islands.js?raw';
 
 const PREFIX = 'TomFregonese.UnIntelliJ.';
@@ -92,5 +92,103 @@ describe('Islands+ script', () => {
     await frames();
     observer.disconnect();
     expect(removed).toBe(0);
+  });
+
+  it('switches the stylesheet and the widgets off while UnIntelliJ does not run', async () => {
+    const sheet = Object.assign(document.createElement('link'), { href: './unintellij-islands.css?v=0123456789ab', disabled: false });
+    document.body.append(sheet);
+    const hidden = () => [...document.querySelectorAll<HTMLElement>('.unintellij-titlebar-widgets')].map((x) => x.style.display === 'none');
+    const alive = document.querySelector('[id$="unintellij.alive"]')!;
+    alive.remove();
+    await frames(2);
+    expect([sheet.disabled, ...hidden()]).toEqual([true, true, true]);
+    statusBar().append(alive);
+    await frames(2);
+    expect([sheet.disabled, ...hidden()]).toEqual([false, false, false]);
+    sheet.remove();
+  });
+
+  describe('next to the entries VS Code adds', () => {
+    /** The entries of one side, in VS Code's order, and its status bar code (statusbarPart.ts). */
+    let model: HTMLElement[];
+    let items: HTMLElement;
+    const refresh = () => {
+      items.replaceChildren();
+      model.forEach((item) => items.appendChild(item));
+    };
+    const add = (item: HTMLElement, at: number) => {
+      model.splice(at, 0, item);
+      if (at + 1 === model.length) {
+        items.appendChild(item);
+      } else {
+        items.insertBefore(item, model[at + 1]);
+      }
+    };
+    const remove = (item: HTMLElement) => {
+      model = model.filter((other) => other !== item);
+      item.remove();
+    };
+    const isWidget = (item: Element) => /unintellij\.(project|branch|run)/.test(item.id);
+    /** The status bar shows every other entry, in the order of VS Code, and the title bar every widget. */
+    const expectAll = () => {
+      expect([...items.children].filter((x) => !isWidget(x)).map((x) => x.id)).toEqual(model.filter((x) => !isWidget(x)).map((x) => x.id));
+      expect([...widgets('left'), ...widgets('right')].sort()).toEqual(model.filter(isWidget).map((x) => x.id.slice(PREFIX.length)).sort());
+    };
+
+    beforeEach(async () => {
+      document.querySelectorAll('.statusbar-item').forEach((item) => item.remove());
+      document.querySelector('.items-container')?.remove();
+      items = Object.assign(document.createElement('div'), { className: 'items-container' });
+      statusBar().append(items);
+      model = [];
+      add(entry('unintellij.alive'), 0);
+      await frames(2);
+    });
+
+    const ORDER = ['host', 'unintellij.project', 'other.a', 'unintellij.branch.name', 'unintellij.run.selector', 'other.b', 'unintellij.run.run', 'problems'];
+    const ARRIVALS = {
+      'first to last': [0, 1, 2, 3, 4, 5, 6, 7],
+      'last to first': [7, 6, 5, 4, 3, 2, 1, 0],
+      'the widgets first': [1, 3, 4, 6, 0, 2, 5, 7],
+      'the widgets first, the others from the end': [6, 4, 3, 1, 7, 5, 2, 0],
+      mixed: [3, 7, 0, 6, 2, 1, 5, 4],
+    };
+    for (const [name, arrivals] of Object.entries(ARRIVALS)) {
+      it(`loses none, whatever the order of arrival: ${name}`, async () => {
+        const rank = (item: HTMLElement) => ORDER.indexOf(item.id.slice(PREFIX.length));
+        for (const index of arrivals) {
+          const at = model.filter((item) => rank(item) < index && rank(item) >= 0).length;
+          add(entry(ORDER[index]!), at);
+          await frames(2);
+          expectAll();
+        }
+        expect(await changes()).toBe(0);
+      });
+    }
+
+    it('still loses none after VS Code removed a widget, or put everything back in the status bar', async () => {
+      const [project, run, other] = [entry('unintellij.project'), entry('unintellij.run.run'), entry('other.a')];
+      add(project, 0);
+      add(run, 1);
+      add(other, 2);
+      await frames(2);
+      remove(project);
+      add(entry('other.b'), 0);
+      await frames(2);
+      expectAll();
+      refresh();
+      // Before the script had time to move the widgets again, then after.
+      add(entry('other.c'), 1);
+      await frames(2);
+      add(entry('other.d'), model.indexOf(run));
+      await frames(2);
+      expectAll();
+      remove(run);
+      await frames(2);
+      expectAll();
+      // No marker stays behind.
+      expect(items.childNodes).toHaveLength(items.children.length);
+      expect(await changes()).toBe(0);
+    });
   });
 });
