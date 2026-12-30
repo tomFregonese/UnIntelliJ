@@ -59,6 +59,8 @@ export class EditConfigurationsPanel implements vscode.Disposable {
     }
     this.panel = vscode.window.createWebviewPanel('unintellij.runConfigurations', 'Run/Debug Configurations', vscode.ViewColumn.Active, {
       enableScripts: true,
+      // Changes not saved yet are only in the page.
+      retainContextWhenHidden: true,
       localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'dist'), vscode.Uri.joinPath(this.extensionUri, 'media'), vscode.Uri.joinPath(this.extensionUri, 'icons')],
     });
     this.panel.webview.html = this.html(this.panel.webview);
