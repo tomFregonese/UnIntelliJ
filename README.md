@@ -30,7 +30,7 @@ their own row.
 The **Project** tool window shows modules, source and excluded folders, Git colors and test files on green. *Select
 Opened File* finds the current file, and the menu of the title shows Packages, Project Files, Open Files or Changed Files.
 
-![The Project tool window: folders, keyboard, Select Opened File, Packages](docs/images/project-view.gif)
+![The Project tool window: folders, keyboard, Select Opened File, Changed Files](docs/images/project-view.gif)
 
 IntelliJ's **Windows and macOS keymaps** (~110 actions) are chosen by OS; each shortcut can be disabled or reassigned.
 
@@ -164,7 +164,7 @@ Optional, **off by default** (offered once). It changes what VS Code's extension
 **Widgets in the title bar**: project, branch (with colored incoming / outgoing counts) and Run widgets, and a leaner
 left stripe.
 
-![Without and with Islands+: the widgets](docs/images/islands-plus-window.gif)
+![Without and with Islands+: the widgets, and the run menu under its widget](docs/images/islands-plus-window.gif)
 
 **Menus where you click**: the project, branch and run menus open under their widget.
 
