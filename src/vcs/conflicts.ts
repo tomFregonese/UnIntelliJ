@@ -26,7 +26,6 @@ export class Conflicts implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly panel: ConflictsPanel;
   private lastCount = 0;
-  private lastOperation: OperationKind | undefined;
 
   constructor(
     private readonly vcs: VcsService,
@@ -52,12 +51,12 @@ export class Conflicts implements vscode.Disposable {
     const operation = this.vcs.operation;
     void vscode.commands.executeCommand('setContext', 'unintellij.hasConflicts', count > 0);
     void vscode.commands.executeCommand('setContext', 'unintellij.gitOperation', operation ?? '');
-    // The operation is known a moment after the conflicts: the warning waits for it.
-    if (count > 0 && (this.lastCount === 0 || (operation && !this.lastOperation))) {
-      this.warn(count, operation);
-    }
+    const appeared = count > 0 && this.lastCount === 0;
     this.lastCount = count;
-    this.lastOperation = operation;
+    if (appeared) {
+      // Git reports the conflicts before UnIntelliJ has read which operation stopped on them.
+      void this.vcs.refreshOperation().then((current) => this.warn(count, current));
+    }
   }
 
   private warn(count: number, operation: OperationKind | undefined): void {
