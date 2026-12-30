@@ -121,6 +121,12 @@
     "gradle_light": {
       "iconPath": "./files/gradle_light.svg"
     },
+    "maven": {
+      "iconPath": "./files/maven.svg"
+    },
+    "maven_light": {
+      "iconPath": "./files/maven_light.svg"
+    },
     "groovy": {
       "iconPath": "./files/groovy.svg"
     },
@@ -377,6 +383,7 @@
     "properties": "properties",
     "gradle": "gradle",
     "gradle.kts": "gradle",
+    "pom": "maven",
     "groovy": "groovy",
     "sql": "sql",
     "ddl": "sql",
@@ -440,6 +447,7 @@
     "cfg": "config"
   },
   "fileNames": {
+    "pom.xml": "maven",
     ".env": "config",
     ".npmrc": "config",
     ".nvmrc": "config",
@@ -589,6 +597,7 @@
       "properties": "properties_light",
       "gradle": "gradle_light",
       "gradle.kts": "gradle_light",
+      "pom": "maven_light",
       "groovy": "groovy_light",
       "sql": "sql_light",
       "ddl": "sql_light",
@@ -652,6 +661,7 @@
       "cfg": "config_light"
     },
     "fileNames": {
+      "pom.xml": "maven_light",
       ".env": "config_light",
       ".npmrc": "config_light",
       ".nvmrc": "config_light",

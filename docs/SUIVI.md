@@ -22,7 +22,7 @@ Cocher et dater quand c'est réglé.
 - [ ] **Rendu non vérifié dans VS Code** (même raison que le lot 2) : vérifier les icônes de fichiers dans l'explorateur et surtout l'**alignement vertical** des icônes d'interface (police générée).
 - [ ] **Dossiers reconnus par leur nom seulement** (limite de VS Code) : un dossier `java` est toujours « source root » bleu, même sous `src/test/` (vert dans IntelliJ). Pas de marquage par chemin possible avec un thème d'icônes.
 - [ ] **Tous les `.java` ont l'icône de classe** « C » : VS Code ne sait pas si le fichier contient une interface, un enum ou un record.
-- [ ] **Icônes absentes du pack New UI de la plateforme** : Maven (`pom.xml`), Angular (component/service/module), Spring, Terminal, npm. Elles sont dans les plugins JetBrains, à chercher dans `intellij-community/plugins/*` (licence à vérifier pour chacune).
+- [x] **Icônes absentes du pack New UI de la plateforme** : Maven repris du plugin Maven d'intellij-community (Apache 2.0) pour `pom.xml` et la tool window. Angular : IntelliJ garde l'icône TypeScript sur les components / services / modules, comme nous. npm, Spring : icônes non publiées en open source, laissées de côté.
 - [ ] **Icônes d'interface monochromes** (contrainte des polices d'icônes) : Run vert, Debug, etc. perdent leur couleur ; `pinned` ressemble à `pin`.
 
 ## Lot 4 — Keymap

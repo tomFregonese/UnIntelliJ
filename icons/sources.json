@@ -1,5 +1,5 @@
 {
-  "$comment": "Mapping from VS Code icons to IntelliJ New UI icons (platform/icons/src/expui in intellij-community, Apache 2.0). Regenerate with scripts/build-icons.py.",
+  "$comment": "Mapping from VS Code icons to IntelliJ New UI icons (platform/icons/src/expui in intellij-community, Apache 2.0; \"plugins/…\" paths are from its root). Regenerate with scripts/build-icons.py.",
   "fileIcons": {
     "defaults": {
       "file": "fileTypes/text",
@@ -181,6 +181,15 @@
         "extensions": [
           "gradle",
           "gradle.kts"
+        ]
+      },
+      "maven": {
+        "source": "plugins/maven/src/main/resources/images/expui/build/mavenProject",
+        "extensions": [
+          "pom"
+        ],
+        "fileNames": [
+          "pom.xml"
         ]
       },
       "groovy": {
