@@ -7,6 +7,8 @@ import type { UnIntelliJApi } from '../../src/extension';
 import { chooseInMenu } from '../../src/menu/menu';
 import { Branches } from '../../src/vcs/branches';
 import { CommitView } from '../../src/vcs/commitView';
+import { CompareTab } from '../../src/vcs/compareTab';
+import type { ToComparePage } from '../../src/vcs/compareProtocol';
 import { GitLogView } from '../../src/vcs/gitLogView';
 import { PushWindow, pushState } from '../../src/vcs/pushWindow';
 import { isSupported, ModalPage, type ModalWindows } from '../../src/window/modalWindows';
@@ -428,6 +430,87 @@ suite('Version control', function () {
     });
   });
 
+  suite('Optimize imports', () => {
+    const { showWarningMessage } = vscode.window;
+    let warnings: string[];
+    const commit = (names: string[], message: string) => {
+      const view = Object.create(CommitView.prototype) as CommitView;
+      Object.assign(view, { vcs: api.vcs.service, log: vscode.window.createOutputChannel('Optimize imports test', { log: true }) });
+      return view['commit']({ type: 'commit', paths: names.map(file), message, amend: false, optimizeImports: true, push: false });
+    };
+    const committed = (name: string) => git('show', `HEAD:${name}`);
+    const refresh = () => api.vcs.service.repository!.status();
+    const source = (name: string) => `import { used, unused } from './lib';\nimport * as all from './lib';\n\nexport const ${name} = used;\n`;
+    const cleaned = (name: string) => `import { used } from './lib';\n\nexport const ${name} = used;\n`;
+
+    suiteSetup(() => {
+      git('checkout', '-q', '-f', '-b', 'imports', 'main');
+      writeFileSync(file('lib.ts'), 'export const used = 1;\nexport const unused = 2;\n');
+      for (const name of ['closed', 'staged', 'other', 'gone']) {
+        writeFileSync(file(`${name}.ts`), `export const ${name} = 0;\n`);
+      }
+      writeFileSync(file('before.ts'), source('after'));
+      git('add', '.');
+      git('commit', '-q', '-m', 'Sources');
+    });
+    suiteTeardown(async () => {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      git('checkout', '-q', '-f', 'main');
+      git('branch', '-D', 'imports');
+      await refresh();
+    });
+    setup(() => {
+      warnings = [];
+      vscode.window.showWarningMessage = ((message: string) => {
+        warnings.push(message);
+        return Promise.resolve(undefined);
+      }) as typeof showWarningMessage;
+    });
+    teardown(() => {
+      vscode.window.showWarningMessage = showWarningMessage;
+    });
+
+    test('the commit has the checked files without their unused imports, and nothing else changes', async () => {
+      writeFileSync(file('closed.ts'), source('closed'));
+      writeFileSync(file('fresh.ts'), source('fresh'));
+      writeFileSync(file('staged.ts'), source('staged'));
+      writeFileSync(file('clean.ts'), cleaned('clean'));
+      writeFileSync(file('other.ts'), source('other'));
+      git('mv', 'before.ts', 'after.ts');
+      git('add', 'staged.ts', 'other.ts', 'after.ts');
+      rmSync(file('gone.ts'));
+      await refresh();
+      await commit(['clean.ts', 'closed.ts', 'fresh.ts', 'staged.ts', 'after.ts', 'gone.ts'], 'Without unused imports');
+      assert.deepStrictEqual(warnings, []);
+      assert.deepStrictEqual(git('show', '--name-status', '--no-renames', '--format=', 'HEAD').trim().split('\n').sort(), ['A\tafter.ts', 'A\tclean.ts', 'A\tfresh.ts', 'D\tbefore.ts', 'D\tgone.ts', 'M\tclosed.ts', 'M\tstaged.ts']);
+      for (const name of ['clean', 'closed', 'fresh', 'staged', 'after']) {
+        assert.strictEqual(committed(`${name}.ts`), cleaned(name));
+      }
+      assert.strictEqual(git('status', '--porcelain', '--', '*.ts'), ' M other.ts\n');
+      assert.strictEqual(readFileSync(file('other.ts'), 'utf8'), source('other'));
+    });
+
+    test('a file with unsaved changes and one without its server are committed as they are, and named', async () => {
+      await vscode.workspace.getConfiguration().update('files.autoSave', 'off', vscode.ConfigurationTarget.Global);
+      try {
+        writeFileSync(file('closed.ts'), source('saved'));
+        writeFileSync(file('Order.java'), 'import java.util.List;\n\nclass Order {}\n');
+        const editor = await vscode.window.showTextDocument(vscode.Uri.file(file('closed.ts')));
+        await eventually('the saved text is shown', () => editor.document.getText() === source('saved'));
+        await editor.edit((edit) => edit.insert(new vscode.Position(4, 0), '// not saved\n'));
+        await refresh();
+        await commit(['closed.ts', 'Order.java'], 'As they are');
+        assert.strictEqual(committed('closed.ts'), source('saved'));
+        assert.strictEqual(committed('Order.java'), readFileSync(file('Order.java'), 'utf8'));
+        assert.ok(editor.document.isDirty);
+        assert.deepStrictEqual(warnings.sort(), ['Imports not optimized, the Java server is not ready: Order.java', 'Imports not optimized, unsaved changes: closed.ts']);
+        await vscode.commands.executeCommand('workbench.action.files.revert');
+      } finally {
+        await vscode.workspace.getConfiguration().update('files.autoSave', undefined, vscode.ConfigurationTarget.Global);
+      }
+    });
+  });
+
   suite('push', () => {
     const service = () => api.vcs.service;
     const remote = file('.git/remote.git'); // deleted with the repository
@@ -541,6 +624,83 @@ suite('Version control', function () {
       assert.deepStrictEqual(tabs().map((tab) => tab.label), ['Push Commits to origin/mine']);
       await vscode.window.tabGroups.close(tabs());
       await eventually('the window is closed', () => tabs().length === 0);
+    });
+  });
+
+  suite('Compare Branches', () => {
+    const service = () => api.vcs.service;
+    const MANY = 205;
+    const diffs = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => tab.input instanceof vscode.TabInputTextDiff && tab.label === 'a.txt (narrow ↔ wide)');
+    let tab: CompareTab;
+    let posted: ToComparePage[];
+    const lists = () => tab['state']!.sides.map(({ branch, commits, total }) => [branch, commits.length, total, commits[0]?.subject]);
+
+    suiteSetup(async () => {
+      git('checkout', '-f', '-b', 'wide', 'main');
+      for (let i = 1; i < MANY; i++) {
+        git('commit', '--allow-empty', '-m', `Wide ${i}`);
+      }
+      writeFileSync(file('wide.txt'), '1\n');
+      writeFileSync(file('a.txt'), 'wide\n');
+      git('add', 'wide.txt', 'a.txt');
+      git('commit', '-m', 'Wide files');
+      git('checkout', '-b', 'narrow', 'main');
+      writeFileSync(file('narrow.txt'), 'something else\n');
+      git('add', 'narrow.txt');
+      git('commit', '-m', 'Narrow');
+      await service().repository!.status();
+      const branches = [{ name: 'wide', ref: 'wide' }, { name: 'narrow', ref: 'refs/heads/narrow' }] as const;
+      const { extensionUri } = vscode.extensions.getExtension(EXTENSION_ID)!;
+      tab = new CompareTab(service(), extensionUri, service().repository!.rootUri, branches, (error) => assert.fail(String(error)));
+      posted = [];
+      const post = tab['post'].bind(tab);
+      tab['post'] = (message) => {
+        posted.push(message);
+        post(message);
+      };
+      await eventually('the page is shown', () => tab['state'] !== undefined);
+    });
+
+    suiteTeardown(async () => {
+      tab.dispose();
+      git('checkout', '-f', 'main');
+      git('branch', '-D', 'wide', 'narrow');
+      await service().repository!.status();
+    });
+
+    test('shows both directions, tells how many commits there are, and loads the rest', async () => {
+      assert.deepStrictEqual(lists(), [['wide', 200, MANY, 'Wide files'], ['narrow', 1, 1, 'Narrow']]);
+      await tab['receive']({ type: 'more', side: 0 });
+      assert.deepStrictEqual(lists()[0], ['wide', MANY, MANY, 'Wide files']);
+      assert.strictEqual(new Set(tab['state']!.sides[0].commits.map((c) => c.hash)).size, MANY);
+    });
+
+    test('shows the files of a commit, and those of the total difference, from the current branch to the other', async () => {
+      const files = async (hash?: string) => {
+        posted.length = 0;
+        await tab['receive']({ type: 'select', hash });
+        const details = posted.find((m) => m.type === 'details' && m.hash === hash);
+        return details?.type === 'details' ? details.files.map((f) => `${f.status} ${f.path}`) : undefined;
+      };
+      assert.deepStrictEqual(await files(tab['state']!.sides[0].commits[0].hash), ['M a.txt', 'A wide.txt']);
+      assert.deepStrictEqual(await files(), ['M a.txt', 'D narrow.txt', 'A wide.txt']);
+    });
+
+    test('a diff names the branches, and leaves the comparison open', async () => {
+      tab.reveal();
+      await eventually('the comparison is in front', () => tab['panel'].active);
+      await tab['receive']({ type: 'openDiff', file: { status: 'M', path: 'a.txt' } });
+      await eventually('the diff is open', () => diffs().length === 1);
+      const comparison = vscode.window.tabGroups.all.find((g) => g.tabs.some(({ label }) => label === "Compare 'wide' with 'narrow'"));
+      assert.strictEqual(diffs()[0].group.viewColumn, comparison?.viewColumn, 'a tab next to the comparison');
+      await vscode.window.tabGroups.close(diffs());
+      await eventually('the comparison is in front again', () => tab['panel'].active);
+    });
+
+    test('follows a branch that moves', async () => {
+      git('commit', '--allow-empty', '-m', 'Narrow again');
+      await service().repository!.status();
+      await eventually('the new commit is listed', () => lists()[1][3] === 'Narrow again');
     });
   });
 

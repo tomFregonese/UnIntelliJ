@@ -7,7 +7,7 @@ import type { SqlConfigData } from '../run/runConfigLogic';
 import { Connections, DataSourceStore, useSchema } from './connections';
 import { DataSource, inDatabase, targetName } from './dataSourceLogic';
 import type { ResultsView } from './resultsView';
-import { pickSource } from './sourcePick';
+import { pickTarget } from './sourcePick';
 import { isDestructive, isModification, splitStatements } from './sqlLogic';
 
 /** Runs the "Database Script" run configurations: a whole .sql file on a data source. */
@@ -49,7 +49,7 @@ export class SqlScripts {
       void vscode.window.showInformationMessage(t('{0} contains no SQL statement.', path.basename(config.file)));
       return;
     }
-    const source = this.target(config) ?? (await pickSource(this.store.all, t('Run \'{0}\' on', config.name)));
+    const source = this.target(config) ?? (await pickTarget(this.windows, this.store.all, { title: t('Run \'{0}\' on', config.name) }))?.source;
     if (!source) {
       return;
     }

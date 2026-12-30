@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { EarlyTyping } from '../window/earlyTyping';
 import { ModalPage, ModalWindows } from '../window/modalWindows';
-import { contentHeight, typeOver, type DialogContent, type DialogValues, type FromDialogPage, type ToDialogPage } from './dialogProtocol';
+import { contentHeight, typeOver, valuesOf, type DialogContent, type DialogValues, type FromDialogPage, type ToDialogPage } from './dialogProtocol';
 
 /** As high as its content, up to this. */
 const SIZE = { width: 480, height: 700 };
@@ -14,7 +14,7 @@ export type Validate = (value: string, values: DialogValues) => string | undefin
 
 export interface Dialog extends DialogContent {
   title: string;
-  /** By name of the text field. */
+  /** By name of the text field or checklist: the latter is only checked with a button, and its texts are to be read in the values. */
   validate?: Record<string, Validate>;
 }
 
@@ -29,9 +29,7 @@ export interface DialogAnswer {
  * `fallback` asks the same where VS Code cannot open our pages, starting from the values so far.
  */
 export async function showDialog(windows: ModalWindows, { title, validate, ...content }: Dialog, fallback: (values: DialogValues) => Promise<DialogAnswer | undefined>): Promise<DialogAnswer | undefined> {
-  const values: DialogValues = Object.fromEntries(
-    content.fields.flatMap((field) => [[field.name, field.value], ...(field.type === 'radio' ? field.choices.flatMap(({ text }) => (text ? [[text, '']] : [])) : [])]),
-  );
+  const values = valuesOf(content.fields);
   let answer: DialogAnswer | undefined;
   /** Enter came before the page: its errors are still to be shown. */
   let hurried = false;

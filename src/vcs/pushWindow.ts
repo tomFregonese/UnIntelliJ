@@ -1,12 +1,12 @@
-import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
-import { fileIcons } from '../search/fileIconTheme';
 import { ModalPage, ModalWindows } from '../window/modalWindows';
 import { COMMIT_FORMAT, parseCommits } from './branchesLogic';
 import { openCommitDiff } from './commitDiff';
-import { ChangedFile, parseNameStatus } from './logLogic';
-import { FromPushPage, PushCommit, PushDetails, PushState, PushTarget, ToPushPage } from './pushProtocol';
+import { changedFiles, commitDetails } from './commitFiles';
+import type { PaneDetails } from './commitPaneProtocol';
+import type { ChangedFile } from './logLogic';
+import { FromPushPage, PushCommit, PushState, PushTarget, ToPushPage } from './pushProtocol';
 import { VcsService } from './vcsService';
 
 const WINDOW_SIZE = { width: 940, height: 560 };
@@ -122,7 +122,7 @@ export class PushWindow {
     const fileOf = ({ input }: vscode.Tab) => (input instanceof vscode.TabInputTextDiff ? input.modified.toString() : input instanceof vscode.TabInputText ? input.uri.toString() : undefined);
     const tabs = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs);
     const others = tabs().map(fileOf);
-    await openCommitDiff(this.vcs, before, after, file, true);
+    await openCommitDiff(this.vcs, before, after, file, { modal: true });
     const shown = vscode.window.tabGroups.activeTabGroup.activeTab;
     const opened = shown && fileOf(shown);
     if (!opened) {
@@ -177,11 +177,11 @@ export class PushWindow {
     return oldest ? this.vcs.git(['rev-parse', '--verify', '--quiet', `${oldest.hash}^`], false).then((hash) => hash.trim(), () => EMPTY_TREE) : this.head;
   }
 
-  private async details(hash: string | undefined): Promise<PushDetails> {
-    const changed = async (args: string[]): Promise<ChangedFile[]> => parseNameStatus(await this.vcs.git(['-c', 'core.quotePath=false', ...args], false));
-    const [files, message] = hash
-      ? await Promise.all([changed(['show', '--name-status', '--format=', '-M', '--first-parent', hash]), this.vcs.git(['show', '--no-patch', '--format=%B', hash], false)])
-      : [this.state.outgoing.length > 0 ? await changed(['diff', '--name-status', '-M', await this.base(), this.head]) : [], undefined];
-    return { type: 'details', hash, message: message?.trim(), files: files.map((file) => ({ ...file, icon: fileIcons(path.posix.basename(file.path)) })) };
+  private async details(hash: string | undefined): Promise<PaneDetails> {
+    const git = (args: readonly string[]) => this.vcs.git(args, false);
+    if (hash) {
+      return commitDetails(git, hash);
+    }
+    return { type: 'details', files: this.state.outgoing.length > 0 ? await changedFiles(git, ['diff', await this.base(), this.head]) : [] };
   }
 }

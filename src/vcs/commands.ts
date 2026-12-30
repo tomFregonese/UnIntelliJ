@@ -7,7 +7,6 @@ import { Conflicts } from './conflicts';
 import { GitLogView } from './gitLogView';
 import { NativeScmViews } from './scmViews';
 import { IgnoredFiles } from './ignoredFiles';
-import { UnusedImports } from './unusedImports';
 import { VcsService } from './vcsService';
 import { ModalWindows } from '../window/modalWindows';
 
@@ -43,7 +42,6 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
       commitView,
       branches,
       new BranchWidget(service, branches, log),
-      new UnusedImports(service, log),
       new IgnoredFiles(service, log),
       changePopup,
       vscode.commands.registerCommand('unintellij.fetch', () => branches.fetch()),

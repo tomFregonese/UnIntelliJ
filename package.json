@@ -3702,6 +3702,7 @@
       "debug.console.fontFamily": "'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace",
       "breadcrumbs.enabled": false,
       "diffEditor.renderSideBySide": true,
+      "diffEditor.useInlineViewWhenSpaceIsLimited": false,
       "diffEditor.renderMarginRevertIcon": true,
       "diffEditor.ignoreTrimWhitespace": false,
       "diffEditor.hideUnchangedRegions.enabled": false,
@@ -3773,7 +3774,23 @@
         ],
         "priority": "option"
       }
-    ]
+    ],
+    "icons": {
+      "unintellij-continue": {
+        "description": "Continue a merge, rebase, cherry-pick or revert",
+        "default": {
+          "fontPath": "./icons/product-icons.woff",
+          "fontCharacter": "\\E000"
+        }
+      },
+      "unintellij-abort": {
+        "description": "Abort a merge, rebase, cherry-pick or revert",
+        "default": {
+          "fontPath": "./icons/product-icons.woff",
+          "fontCharacter": "\\E05A"
+        }
+      }
+    }
   },
   "scripts": {
     "build": "node esbuild.mjs",

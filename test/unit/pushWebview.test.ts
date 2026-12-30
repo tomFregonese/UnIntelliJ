@@ -48,6 +48,15 @@ describe('Push Commits page', () => {
     expect(sent[1]).toEqual({ type: 'openDiff', hash: 'c', file: { status: 'A', path: 'src/new.ts', oldPath: undefined } });
   });
 
+  it('opens the diff with Enter in the files, and does not push', () => {
+    const icon = { dark: 'd.svg', light: 'l.svg' };
+    deliver({ type: 'details', files: ['a.ts', 'b.ts'].map((path) => ({ status: 'M', path, icon })) });
+    press('ArrowRight');
+    press('ArrowDown');
+    press('Enter');
+    expect(sent).toEqual([{ type: 'openDiff', hash: undefined, file: { status: 'M', path: 'b.ts', oldPath: undefined } }]);
+  });
+
   it('pushes with Enter, forces only with its button, cancels with Escape', () => {
     press('Enter');
     button('force').click();

@@ -49,6 +49,22 @@ async function open(withField: boolean): Promise<void> {
 }
 
 describe('Dialog page', () => {
+  it('has a list of check boxes, with an error of its own that goes with the next change', async () => {
+    await open(true);
+    const items = [{ name: 'a', label: 'local', detail: '<i>dev</i>', value: false }, { name: 'b', label: 'server', value: true }];
+    deliver({ type: 'dialog', fields: [{ type: 'text', name: 'name', label: 'Name', value: '' }, { type: 'checklist', name: 'sources', label: 'Data sources', items }], buttons: ['Create'] });
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('.checklist input')];
+    const error = document.querySelector('.checklist + .error')!;
+    expect(document.querySelector('.checklist .detail')!.textContent).toBe('<i>dev</i>');
+    boxes[1].click();
+    button('Create').click();
+    expect(sent.at(-1)).toEqual({ type: 'submit', button: 0, values: { name: '', a: false, b: false } });
+    deliver({ type: 'error', name: 'sources', error: 'Check one' });
+    expect(error.textContent).toBe('Check one');
+    boxes[0].click();
+    expect(error.textContent).toBe('');
+  });
+
   describe('with a text field', () => {
     beforeEach(() => open(true));
 

@@ -7,7 +7,7 @@ import { Connections, DataSourceStore } from './connections';
 import { COLOR_VALUES, DataSource, describeSource, inDatabase, sessionKey, shownDatabases, visibleSchemas } from './dataSourceLogic';
 import { dialectOf } from './dialect';
 import { ResultsView } from './resultsView';
-import { pickSource } from './sourcePick';
+import { pickTarget } from './sourcePick';
 import { isModification, isUnsafeModification, splitStatements, Statement, statementAt } from './sqlLogic';
 
 const ATTACH_KEY = 'database.attachedFiles';
@@ -115,29 +115,21 @@ export class SqlEditor implements vscode.Disposable {
     if (!isSql(document)) {
       return;
     }
-    const current = this.attachment(document.uri);
-    const source = await pickSource(this.store.all, t('Data Source for {0}', vscode.workspace.asRelativePath(document.uri)), current?.source);
-    if (!source) {
-      return;
+    const target = await pickTarget(this.windows, this.store.all, {
+      title: t('Data Source for {0}', vscode.workspace.asRelativePath(document.uri)),
+      current: this.attachment(document.uri),
+      schemas: (source) => this.schemas(source),
+    });
+    if (target) {
+      await this.attach(document.uri, target.source, target.schema);
     }
-    let schemas: string[] = [];
-    try {
-      schemas = (await this.connections.query(source, dialectOf(source).schemasSql)).rows.map((r) => String(r[0])).sort();
-    } catch (error) {
-      void vscode.window.showErrorMessage(t('Cannot connect to {0}: {1}', source.name, error instanceof Error ? error.message : String(error)));
-    }
+  }
+
+  /** The schemas shown in the Database tool window. */
+  private async schemas(source: DataSource): Promise<string[]> {
+    const { rows } = await this.connections.query(source, dialectOf(source).schemasSql);
     const shown = visibleSchemas(source);
-    if (shown) {
-      schemas = schemas.filter((s) => shown.includes(s));
-    }
-    const schema =
-      schemas.length > 0
-        ? await vscode.window.showQuickPick(
-            schemas.map((s) => ({ label: s, picked: s === (current?.schema ?? dialectOf(source).defaultSchema) })),
-            { title: t('Schema'), placeHolder: t('Choose the default schema (search_path)') },
-          )
-        : undefined;
-    await this.attach(document.uri, source, schema?.label);
+    return rows.map((r) => String(r[0])).filter((name) => !shown || shown.includes(name)).sort();
   }
 
   // --- UI state --------------------------------------------------------------------------------

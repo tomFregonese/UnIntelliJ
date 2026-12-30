@@ -17,7 +17,8 @@ import { fileIconPath } from '../search/fileIcons';
 export const GIT_LOG_VIEW = 'unintellij.gitLog';
 const PAGE = 500;
 
-function formatDate(seconds: number): string {
+/** `Today 14:05`, `Yesterday 09:30`, or the date and time. */
+export function formatDate(seconds: number): string {
   const date = new Date(seconds * 1000);
   const now = new Date();
   const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });

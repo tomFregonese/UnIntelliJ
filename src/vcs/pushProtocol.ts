@@ -1,6 +1,6 @@
 /** Messages between the Push Commits window and its page, and what they are made from. Pure: no `vscode` import. */
 import type { BranchInfo } from './branchesLogic';
-import type { ChangedFile } from './logLogic';
+import type { FromCommitPane, PaneDetails } from './commitPaneProtocol';
 
 export interface PushCommit {
   hash: string;
@@ -49,18 +49,5 @@ export interface PushState extends PushTarget {
   selected?: string;
 }
 
-export interface PushFile extends ChangedFile {
-  /** Its icon, relative to the extension's `icons` folder. */
-  icon: { dark: string; light: string };
-}
-
-/** A commit, or all the outgoing ones when `hash` is undefined. */
-export interface PushDetails {
-  type: 'details';
-  hash?: string;
-  files: PushFile[];
-  message?: string;
-}
-
-export type ToPushPage = PushState | PushDetails;
-export type FromPushPage = { type: 'select'; hash?: string } | { type: 'openDiff'; hash?: string; file: ChangedFile } | { type: 'remote'; remote: string } | { type: 'push' } | { type: 'force' };
+export type ToPushPage = PushState | PaneDetails;
+export type FromPushPage = FromCommitPane | { type: 'remote'; remote: string } | { type: 'push' } | { type: 'force' };

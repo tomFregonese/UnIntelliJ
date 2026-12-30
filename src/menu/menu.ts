@@ -21,10 +21,14 @@ interface Action {
 
 export interface MenuButton extends RowButton, Action {}
 
-export interface MenuItem extends Omit<MenuRow, 'hasSubmenu' | 'hasMore' | 'keys' | 'inert' | 'buttons'>, Action {
+export interface MenuItem extends Omit<MenuRow, 'hasSubmenu' | 'hasMore' | 'keys' | 'hasChildren' | 'checked' | 'inert' | 'buttons'>, Action {
   /** Not in a submenu. */
   buttons?: MenuButton[];
   submenu?: () => MenuGroup[];
+  /** Rows below it, as in a tree. An error shows in their place. */
+  children?: () => MenuItem[] | Promise<MenuItem[]>;
+  /** A check box, in place of `run`. `toggle` may change other boxes too. */
+  box?: { checked: () => boolean; toggle: () => void };
   /** In a submenu: the key that chooses it from the row (`KeyboardEvent.key`). */
   key?: string;
 }
@@ -43,6 +47,8 @@ export interface Menu {
   groups: MenuGroup[];
   /** The status bar entry it opens at; the middle of the window when absent. */
   entry?: string;
+  /** Takes the place of the Quick Pick, which has no check boxes. */
+  fallback?: () => Promise<MenuItem | undefined>;
 }
 
 const itemsOf = (groups: readonly MenuGroup[]): MenuItem[] => groups.flatMap((group) => group.items);
@@ -50,7 +56,7 @@ const itemsOf = (groups: readonly MenuGroup[]): MenuItem[] => groups.flatMap((gr
 /** `toggled`: the titles of the groups that the user folded, or unfolded when they are folded at first. */
 const isFolded = ({ label, foldedAtFirst = false }: MenuGroup, toggled: readonly string[]): boolean => label !== undefined && toggled.includes(label) !== foldedAtFirst;
 
-function rowOf({ run, update, submenu, key: _, buttons, ...row }: MenuItem): MenuRow {
+function rowOf({ run, update, submenu, key: _, children, box, buttons, ...row }: MenuItem): MenuRow {
   const acts = run !== undefined || update !== undefined;
   const hasMore = acts && submenu !== undefined;
   return {
@@ -59,9 +65,13 @@ function rowOf({ run, update, submenu, key: _, buttons, ...row }: MenuItem): Men
     hasSubmenu: submenu !== undefined && !acts,
     hasMore,
     keys: hasMore ? itemsOf(submenu()).flatMap(({ key }) => key ?? []) : undefined,
-    inert: !acts && !submenu,
+    hasChildren: children !== undefined,
+    checked: box?.checked(),
+    inert: !acts && !submenu && !box,
   };
 }
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 const rowsOf = (groups: readonly MenuGroup[], toggled: readonly string[] = []): RowGroup[] =>
   groups
@@ -89,6 +99,17 @@ export async function chooseInMenu(windows: ModalWindows, menu: Menu): Promise<M
   let submenu: { row: number; items: MenuItem[] } | undefined;
   let chosen: MenuItem | undefined;
 
+  const sendChildren = async (row: number): Promise<void> => {
+    let children: MenuItem[] = [];
+    let error: string | undefined;
+    try {
+      children = (await items[row]?.children?.()) ?? [];
+    } catch (e) {
+      error = messageOf(e);
+    }
+    page.post({ type: 'children', row, first: items.length, rows: children.map(rowOf), error });
+    items.push(...children);
+  };
   const receive = (message: FromMenuPage): void => {
     switch (message.type) {
       case 'submenu': {
@@ -99,6 +120,13 @@ export async function chooseInMenu(windows: ModalWindows, menu: Menu): Promise<M
         }
         break;
       }
+      case 'children':
+        void sendChildren(message.row);
+        break;
+      case 'check':
+        items[message.row]?.box?.toggle();
+        page.post({ type: 'checked', rows: items.flatMap(({ box }, row) => (box?.checked() ? [row] : [])) });
+        break;
       case 'run':
         choose(message.sub === undefined ? items[message.row] : submenu?.row === message.row ? submenu.items[message.sub] : undefined);
         break;
@@ -133,11 +161,13 @@ export async function chooseInMenu(windows: ModalWindows, menu: Menu): Promise<M
       page.post({ type: 'update', groups: rowsOf(groups, toggled()) });
     }
   };
-  const place = menu.entry ? { ...(await windows.placeOf(menu.entry)), height: contentHeight(groups, toggled()) } : undefined;
+  // How high a tree will be is not known: it opens in the size of the last one.
+  const isTree = items.some((item) => item.children);
+  const place = { ...(menu.entry && (await windows.placeOf(menu.entry))), height: isTree ? Infinity : contentHeight(groups, toggled()) };
   const page = new ModalPage<ToMenuPage, FromMenuPage>(windows, 'menu', SIZE, receive, place);
   page.post({ type: 'menu', placeholder: menu.placeholder, groups: rowsOf(groups, toggled()) });
   if (!(await page.open(menu.title))) {
-    return chooseInQuickPick(groups, menu.title, menu.placeholder);
+    return menu.fallback ? menu.fallback() : chooseInQuickPick(groups, menu.title, menu.placeholder);
   }
   await page.whenClosed;
   await page.close(); // the editor behind is the active one again
@@ -202,5 +232,19 @@ async function chooseInQuickPick(groups: readonly MenuGroup[], title: string, pl
   if (submenu) {
     return chooseInQuickPick(submenu.submenu!(), submenu.label);
   }
+  if (item && 'children' in item && item.children) {
+    return chooseBelow(item, item.children);
+  }
   return item?.update ? chooseInQuickPick(await item.update(), title, placeholder) : item && { label: item.label, run: item.run };
+}
+
+/** One of the rows below the item; the item itself, if it can be chosen, when there are none or none is chosen. */
+async function chooseBelow(item: MenuItem, load: NonNullable<MenuItem['children']>): Promise<MenuItem | undefined> {
+  let children: MenuItem[] = [];
+  try {
+    children = await load();
+  } catch (error) {
+    void vscode.window.showErrorMessage(`${item.label}: ${messageOf(error)}`);
+  }
+  return (children.length > 0 ? await chooseInQuickPick([{ items: children }], item.label) : undefined) ?? (item.run && item);
 }

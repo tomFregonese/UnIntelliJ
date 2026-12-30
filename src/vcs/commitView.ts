@@ -10,6 +10,7 @@ import { isTestPath } from '../navigation/usagesLogic';
 import { FileChange } from './changesLogic';
 import { analyze, hasFindings, Problem } from './commitAnalysis';
 import { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from './commitProtocol';
+import { isUnusedImportIn, removeUnusedImports } from './unusedImports';
 import { VcsService } from './vcsService';
 import { rememberSideView } from '../appearance/sideView';
 import { choose, confirm } from '../dialog/confirm';
@@ -184,7 +185,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           await vscode.commands.executeCommand('unintellij.git.resolveConflicts', message.path);
           break;
         case 'commit':
-          await this.commit(message.paths, message.message, message.amend, message.push, message.amendTarget);
+          await this.commit(message);
           break;
       }
     } catch (error) {
@@ -198,10 +199,10 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
   }
 
-  private async commit(paths: string[], message: string, amend: boolean, push: boolean, amendTarget?: string): Promise<void> {
+  private async commit({ paths, message, amend, amendTarget, optimizeImports, push }: Extract<FromCommitView, { type: 'commit' }>): Promise<void> {
     const head = this.vcs.repository?.state.HEAD?.commit;
     if (amend && amendTarget && amendTarget !== head) {
-      await this.amendOlder(amendTarget, paths, message, push);
+      await this.amendOlder(amendTarget, paths, message, push, optimizeImports);
       return;
     }
     if (paths.length === 0 && !amend) {
@@ -212,11 +213,14 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       void vscode.window.showWarningMessage(t('Commit message is empty.'));
       return;
     }
-    if (!(await this.analysisAccepted(paths))) {
+    if (!(await this.analysisAccepted(paths, optimizeImports))) {
       return;
     }
     this.post({ type: 'busy', busy: true });
     try {
+      if (optimizeImports) {
+        await this.optimizeImports(paths);
+      }
       await this.vcs.commit(paths, message, amend);
       this.post({ type: 'committed' });
       void vscode.window.setStatusBarMessage(t('$(check) {0} file{1} committed: {2}', paths.length, paths.length === 1 ? '' : 's', message.split('\n')[0]), 5000);
@@ -228,22 +232,33 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
   }
 
+  /** Removes the unused imports of the files to commit, just before they are committed. */
+  private async optimizeImports(paths: string[]): Promise<void> {
+    const files = this.existing(paths);
+    await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t('Optimizing imports…') }, () => removeUnusedImports(files, this.log));
+  }
+
+  private existing(paths: string[]): string[] {
+    const deleted = new Set(this.vcs.changes().filter((c) => c.status === 'D').map((c) => c.path));
+    return paths.filter((p) => !deleted.has(p));
+  }
+
   /**
    * IntelliJ's "Analyze code" before commit: errors, warnings and unused code (imports…) in the files to
    * commit, as the language servers already reported them (nothing is analyzed here). Whether the commit goes on.
    * A language server only reports the files it has open (TypeScript, Angular): those are the ones checked.
+   * The unused imports are left out when they are about to be removed.
    */
-  private async analysisAccepted(paths: string[]): Promise<boolean> {
+  private async analysisAccepted(paths: string[], optimizeImports: boolean): Promise<boolean> {
     if (!getSetting('vcs.commit.analyzeCode')) {
       return true;
     }
-    const deleted = new Set(this.vcs.changes().filter((c) => c.status === 'D').map((c) => c.path));
-    const files = paths
-      .filter((p) => !deleted.has(p))
-      .map((p) => {
-        const uri = vscode.Uri.file(p);
-        return { uri, diagnostics: vscode.languages.getDiagnostics(uri) };
-      });
+    const files = this.existing(paths).map((p) => {
+      const uri = vscode.Uri.file(p);
+      const diagnostics = vscode.languages.getDiagnostics(uri);
+      const removed = isUnusedImportIn(uri);
+      return { uri, diagnostics: optimizeImports ? diagnostics.filter((d) => !removed(d)) : diagnostics };
+    });
     const toProblem = (d: vscode.Diagnostic): Problem => ({
       severity: d.severity === vscode.DiagnosticSeverity.Error ? 'error' : d.severity === vscode.DiagnosticSeverity.Warning ? 'warning' : 'other',
       unused: d.tags?.includes(vscode.DiagnosticTag.Unnecessary) ?? false,
@@ -283,12 +298,12 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
   }
 
   /** Amend of an older commit: confirmed when it is pushed, undone if a later commit conflicts. */
-  private async amendOlder(target: string, paths: string[], message: string, push: boolean): Promise<void> {
+  private async amendOlder(target: string, paths: string[], message: string, push: boolean, optimizeImports: boolean): Promise<void> {
     if (message.trim() === '') {
       void vscode.window.showWarningMessage(t('Commit message is empty.'));
       return;
     }
-    if (!(await this.analysisAccepted(paths))) {
+    if (!(await this.analysisAccepted(paths, optimizeImports))) {
       return;
     }
     const short = target.slice(0, 8);
@@ -305,6 +320,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     this.post({ type: 'busy', busy: true });
     try {
+      if (optimizeImports) {
+        await this.optimizeImports(paths);
+      }
       const conflict = await this.vcs.amendOlder(target, paths, message);
       if (conflict !== undefined) {
         this.log.warn(`Amend of ${target} undone:\n${conflict}`);
