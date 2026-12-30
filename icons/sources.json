@@ -482,6 +482,8 @@
     }
   },
   "productIcons": {
+    "unintellij-abort": "vcs/abort_stroke",
+    "unintellij-continue": "../../../dvcs-impl/shared/resources/icons/new/resolveContinue_stroke",
     "explorer-view-icon": "toolwindows/project",
     "search-view-icon": "toolwindows/find",
     "source-control-view-icon": "toolwindows/commit",

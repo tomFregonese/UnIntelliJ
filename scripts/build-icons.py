@@ -276,7 +276,8 @@ def build_product_icons(expui: Path, spec: dict) -> None:
     fb.setupGlyphOrder(order)
     fb.setupCharacterMap({codepoints[s]: glyph_names[s] for s in sources})
     fb.setupGlyf(glyphs)
-    fb.setupHorizontalMetrics({name: (UNITS_PER_EM, 0) for name in order})
+    # The left side of each drawing: with 0, it would be moved to the left edge of its square.
+    fb.setupHorizontalMetrics({name: (UNITS_PER_EM, fb.font["glyf"][name].xMin) for name in order})
     fb.setupHorizontalHeader(ascent=UNITS_PER_EM, descent=0)
     fb.setupNameTable({"familyName": "UnIntelliJ Product Icons", "styleName": "Regular"})
     fb.setupOS2(sTypoAscender=UNITS_PER_EM, sTypoDescender=0, usWinAscent=UNITS_PER_EM, usWinDescent=0)
