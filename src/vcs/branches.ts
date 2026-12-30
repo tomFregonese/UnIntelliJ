@@ -2,9 +2,10 @@ import * as vscode from 'vscode';
 import { showGitError } from './gitErrors';
 import { getSetting } from '../config/settings';
 import { shortcutFor } from '../search/actions';
-import { BranchInfo, COMMIT_FORMAT, listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, REF_FORMAT, validateBranchName } from './branchesLogic';
+import { BranchInfo, listRefsSkippingBroken, localNameForRemote, parseRefs, REF_FORMAT, validateBranchName } from './branchesLogic';
 import { firstPushTarget, pushTarget, type PushTarget } from './pushProtocol';
-import { PushWindow, pushState } from './pushWindow';
+import { PushWindow, pushContent } from './pushWindow';
+import { CompareTab } from './compareTab';
 import { VcsService } from './vcsService';
 import { ModalWindows } from '../window/modalWindows';
 import { confirm } from '../dialog/confirm';
@@ -31,6 +32,8 @@ const withShortcut = (label: string, command: string): string => {
 export class Branches implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private lastHead: string | undefined;
+  /** The tabs of Compare, by repository and branches. */
+  private readonly comparisons = new Map<string, CompareTab>();
 
   constructor(
     private readonly vcs: VcsService,
@@ -259,23 +262,18 @@ export class Branches implements vscode.Disposable {
     await this.operation(t('Updating {0}', branch.name), () => repository.fetch({ remote, ref: `${rest.join('/')}:${branch.name}` }));
   }
 
-  private async compare(branch: string, current: string): Promise<void> {
-    const [incoming, outgoing] = await Promise.all([
-      this.vcs.git(['log', `--format=${COMMIT_FORMAT}`, '-n', '200', `${current}..${branch}`], false),
-      this.vcs.git(['log', `--format=${COMMIT_FORMAT}`, '-n', '200', `${branch}..${current}`], false),
-    ]);
-    const items = (output: string): MenuItem[] => {
-      const commits = parseCommits(output).map((c) => ({ label: c.subject, icon: 'git-commit', detail: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` }));
-      return commits.length > 0 ? commits : [{ label: t('No commits') }];
-    };
-    await this.choose({
-      title: t('Compare \'{0}\' with \'{1}\'', branch, current),
-      placeholder: t('Type to filter'),
-      groups: [
-        { label: t('In \'{0}\' but not in \'{1}\'', branch, current), items: items(incoming) },
-        { label: t('In \'{0}\' but not in \'{1}\'', current, branch), items: items(outgoing) },
-      ],
-    });
+  private compare(branch: string, current: string): void {
+    const root = this.vcs.repository!.rootUri;
+    const key = [root.fsPath, branch, current].join('\n');
+    const open = this.comparisons.get(key);
+    if (open) {
+      open.reveal();
+      return;
+    }
+    const sides = [{ name: branch, ref: branch }, { name: current, ref: `refs/heads/${current}` }] as const;
+    const tab = new CompareTab(this.vcs, this.windows.extensionUri, root, sides, (error) => void showGitError(error, this.log));
+    this.comparisons.set(key, tab);
+    tab.onDidClose(() => this.comparisons.delete(key));
   }
 
   // --- Push dialog --------------------------------------------------------------------------------
@@ -297,30 +295,32 @@ export class Branches implements vscode.Disposable {
       void vscode.window.showWarningMessage(t('No remote configured for this repository.'));
       return;
     }
-    let state = await pushState(this.vcs, firstPushTarget(branch, remotes, branches));
+    let content = await pushContent(this.vcs, firstPushTarget(branch, remotes, branches));
     const push = (force: boolean, { remote, setUpstream }: PushTarget) =>
       force
         ? this.operation(t('Force pushing {0}', branch), () => repository.push(remote, branch, setUpstream, FORCE_WITH_LEASE))
         : this.operation(t('Pushing {0}', branch), () => repository.push(remote, branch, setUpstream));
     const confirmForce = ({ remote }: PushTarget) =>
       confirm(this.windows, { title: t('Force Push'), question: t('Force push \'{0}\' to \'{1}\'?', branch, remote), detail: t('Remote commits not in your branch will be lost.'), button: t('Force Push'), irreversible: true });
-    if (await new PushWindow(this.vcs, this.windows, state, push, confirmForce, (error) => void showGitError(error, this.log)).open()) {
+    if (await new PushWindow(this.vcs, this.windows, content, push, confirmForce, (error) => void showGitError(error, this.log)).open()) {
       return;
     }
-    if (state.choices) {
+    if (content.state.choices) {
       const chosen = await chooseInMenu(this.windows, { title: t('Push to remote'), placeholder: t('Type to filter'), groups: [{ items: remotes.map((label) => ({ label, run: () => undefined })) }], entry: BRANCH_ENTRY });
       if (!chosen) {
         return;
       }
-      state = await pushState(this.vcs, pushTarget(branch, chosen.label, branches));
+      content = await pushContent(this.vcs, pushTarget(branch, chosen.label, branches));
     }
+    const { state } = content;
     const target = `${state.remote}/${branch}`;
-    const { outgoing } = state;
+    const { commits, total } = state.sides[0];
     const items: Action[] = [
       { label: t('$(repo-push) Push'), description: `${branch} → ${target}${state.isNew ? ' (new)' : ''}`, run: () => push(false, state) },
       { label: t('$(warning) Force Push'), description: t('with lease'), run: async () => (await confirmForce(state)) && push(true, state) },
-      separator(outgoing.length === 0 ? t('Nothing to push') : outgoing.length === 1 ? t('1 commit to push') : t('{0} commits to push', outgoing.length)),
-      ...outgoing.map((c) => ({ label: `$(git-commit) ${c.subject}`, description: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` })),
+      separator(total === 0 ? t('Nothing to push') : total === 1 ? t('1 commit to push') : t('{0} commits to push', total)),
+      ...commits.map((c) => ({ label: `$(git-commit) ${c.subject}`, description: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` })),
+      ...(commits.length < total ? [separator(t('Only the first {0} are listed', commits.length))] : []),
     ];
     const picked = await vscode.window.showQuickPick(items, { title: t('Push Commits to {0}', target), placeHolder: t('Select Push to confirm') });
     await picked?.run?.();
@@ -388,5 +388,6 @@ export class Branches implements vscode.Disposable {
 
   dispose(): void {
     this.disposables.forEach((d) => d.dispose());
+    this.comparisons.forEach((tab) => tab.dispose());
   }
 }

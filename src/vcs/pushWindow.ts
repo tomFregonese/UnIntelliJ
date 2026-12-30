@@ -1,42 +1,52 @@
-import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
-import { fileIcons } from '../search/fileIconTheme';
 import { ModalPage, ModalWindows } from '../window/modalWindows';
 import { COMMIT_FORMAT, parseCommits } from './branchesLogic';
 import { openCommitDiff } from './commitDiff';
-import { ChangedFile, parseNameStatus } from './logLogic';
-import { FromPushPage, PushCommit, PushDetails, PushState, PushTarget, ToPushPage } from './pushProtocol';
+import { changedFiles, commitDetails } from './commitFiles';
+import { PAGE, type PaneDetails, type PaneSide } from './commitPaneProtocol';
+import type { ChangedFile } from './logLogic';
+import { FromPushPage, PushCommit, PushSide, PushState, PushTarget, ToPushPage } from './pushProtocol';
 import { VcsService } from './vcsService';
 
 const WINDOW_SIZE = { width: 940, height: 560 };
-const MAX_COMMITS = 300;
 /** Git's tree without files: what the first commit of a repository is compared with. */
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
+/** What the page shows of a push, and what that is taken from. */
+export interface PushContent {
+  state: PushState;
+  /** The hashes of all the commits of each side, newest first. */
+  all: [string[], string[]];
+  /** Those of both sides that are not `known`. */
+  unknown: ReadonlySet<string>;
+}
+
 /** What a push of the branch sends, and what the remote branch has that it does not. */
-export async function pushState(vcs: VcsService, target: PushTarget): Promise<PushState> {
+export async function pushContent(vcs: VcsService, target: PushTarget): Promise<PushContent> {
   const { branch, remote, isNew } = target;
   const local = `refs/heads/${branch}`;
   const there = `refs/remotes/${remote}/${branch}`;
-  const log = async (args: string[]) => parseCommits(await vcs.git(['log', `--format=${COMMIT_FORMAT}`, '-n', String(MAX_COMMITS + 1), ...args], false));
-  const hashes = async (args: string[]) => new Set((await vcs.git(['rev-list', ...args], false)).split('\n').filter(Boolean));
+  const hashes = async (args: string[]) => (await vcs.git(['rev-list', ...args], false)).split('\n').filter(Boolean);
   const notOnRemote = ['--not', `--remotes=${remote}`];
-  const [sent, fresh, received] = await Promise.all([
-    log(isNew ? [local, ...notOnRemote] : [`${there}..${local}`]),
+  const [outgoing, fresh, incoming] = await Promise.all([
+    hashes(isNew ? [local, ...notOnRemote] : [`${there}..${local}`]),
     hashes([local, ...notOnRemote]),
-    isNew ? [] : log([`${local}..${there}`]),
+    isNew ? [] : hashes([`${local}..${there}`]),
   ]);
-  const withoutTwin = received.length > 0 ? await hashes(['--right-only', '--cherry-pick', '--no-merges', `${local}...${there}`]) : new Set<string>();
-  const merges = received.length > 0 ? await hashes(['--merges', `${local}..${there}`]) : new Set<string>();
-  const listed = (commits: Omit<PushCommit, 'known'>[], known: (hash: string) => boolean): PushCommit[] => commits.slice(0, MAX_COMMITS).map((c) => ({ ...c, known: known(c.hash) }));
-  return {
-    type: 'state',
-    ...target,
-    outgoing: listed(sent, (hash) => !fresh.has(hash)),
-    incoming: listed(received, (hash) => !withoutTwin.has(hash) && !merges.has(hash)),
-    more: sent.length > MAX_COMMITS,
-  };
+  const [withoutTwin, merges] =
+    incoming.length > 0 ? await Promise.all([hashes(['--right-only', '--cherry-pick', '--no-merges', `${local}...${there}`]), hashes(['--merges', `${local}..${there}`])]) : [[], []];
+  const all: PushContent['all'] = [outgoing, incoming];
+  const unknown = new Set([...fresh, ...withoutTwin, ...merges]);
+  const side = async (of: PaneSide): Promise<PushSide> => ({ commits: await listCommits(vcs, { all, unknown }, of, 0), total: all[of].length, known: all[of].filter((hash) => !unknown.has(hash)).length });
+  return { state: { type: 'state', ...target, sides: await Promise.all([side(0), side(1)]) }, all, unknown };
+}
+
+/** A page of the commits of a side. */
+async function listCommits(vcs: VcsService, { all, unknown }: Omit<PushContent, 'state'>, side: PaneSide, from: number): Promise<PushCommit[]> {
+  const page = all[side].slice(from, from + PAGE);
+  const commits = page.length > 0 ? parseCommits(await vcs.git(['log', '--no-walk=unsorted', `--format=${COMMIT_FORMAT}`, ...page], false)) : [];
+  return commits.map((c) => ({ ...c, known: !unknown.has(c.hash) }));
 }
 
 /** IntelliJ's Push Commits dialog. */
@@ -49,15 +59,19 @@ export class PushWindow {
   constructor(
     private readonly vcs: VcsService,
     private readonly windows: ModalWindows,
-    private state: PushState,
+    private content: PushContent,
     /** Runs the push, once the window is closed. */
     private readonly push: (force: boolean, target: PushTarget) => Promise<unknown>,
     /** Asks before a force push. */
     private readonly confirmForce: (target: PushTarget) => Promise<boolean>,
     private readonly onError: (error: unknown) => void,
   ) {
-    this.head = `refs/heads/${state.branch}`;
+    this.head = `refs/heads/${content.state.branch}`;
     this.page = this.newPage();
+  }
+
+  private get state(): PushState {
+    return this.content.state;
   }
 
   private newPage(): ModalPage<ToPushPage, FromPushPage> {
@@ -77,8 +91,11 @@ export class PushWindow {
   private async receive(message: FromPushPage): Promise<void> {
     switch (message.type) {
       case 'select':
-        this.state = { ...this.state, selected: message.hash };
+        this.state.selected = message.hash;
         this.page.post(await this.details(message.hash));
+        break;
+      case 'more':
+        await this.more(message.side);
         break;
       case 'openDiff':
         await this.openDiff(message.hash, message.file);
@@ -96,6 +113,16 @@ export class PushWindow {
     }
   }
 
+  private async more(side: PaneSide): Promise<void> {
+    const { content } = this;
+    const { commits } = content.state.sides[side];
+    const next = await listCommits(this.vcs, content, side, commits.length);
+    if (this.content === content) {
+      commits.push(...next);
+      this.page.post({ type: 'commits', side, commits: next });
+    }
+  }
+
   /** The page does not push until it is given a state: the former one when the new one cannot be read. */
   private async changeRemote(remote: string): Promise<void> {
     const { choices, selected } = this.state;
@@ -104,13 +131,14 @@ export class PushWindow {
       return;
     }
     const chosen = ++this.chosen;
-    let next = this.state;
+    let next = this.content;
     try {
-      next = { ...(await pushState(this.vcs, { ...target, choices })), selected };
+      next = await pushContent(this.vcs, { ...target, choices });
+      next.state.selected = selected;
     } finally {
       if (chosen === this.chosen) {
-        this.state = next;
-        this.page.post(next);
+        this.content = next;
+        this.page.post(next.state);
         this.page.rename(this.title);
       }
     }
@@ -122,7 +150,7 @@ export class PushWindow {
     const fileOf = ({ input }: vscode.Tab) => (input instanceof vscode.TabInputTextDiff ? input.modified.toString() : input instanceof vscode.TabInputText ? input.uri.toString() : undefined);
     const tabs = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs);
     const others = tabs().map(fileOf);
-    await openCommitDiff(this.vcs, before, after, file, true);
+    await openCommitDiff(this.vcs, before, after, file, { modal: true });
     const shown = vscode.window.tabGroups.activeTabGroup.activeTab;
     const opened = shown && fileOf(shown);
     if (!opened) {
@@ -156,10 +184,10 @@ export class PushWindow {
       await this.reopen();
       return;
     }
-    const now = await pushState(this.vcs, this.state);
-    const list = (s: PushState) => [...s.incoming, ...s.outgoing].map((c) => c.hash).join();
-    if (list(now) !== list(this.state)) {
-      this.state = { ...now, selected: this.state.selected };
+    const now = await pushContent(this.vcs, this.state);
+    if (now.all.join('|') !== this.content.all.join('|')) {
+      now.state.selected = this.state.selected;
+      this.content = now;
       await this.reopen();
       void vscode.window.showWarningMessage(t('The branch has changed since this window was opened: check the commits again. Nothing was pushed.'));
       return;
@@ -169,19 +197,19 @@ export class PushWindow {
 
   /** The commit that the outgoing ones start from. */
   private async base(): Promise<string> {
-    const { outgoing, isNew, remote, branch } = this.state;
+    const { isNew, remote, branch } = this.state;
     if (!isNew) {
       return (await this.vcs.git(['merge-base', this.head, `refs/remotes/${remote}/${branch}`], false)).trim();
     }
-    const oldest = outgoing.at(-1);
-    return oldest ? this.vcs.git(['rev-parse', '--verify', '--quiet', `${oldest.hash}^`], false).then((hash) => hash.trim(), () => EMPTY_TREE) : this.head;
+    const oldest = this.content.all[0].at(-1);
+    return oldest ? this.vcs.git(['rev-parse', '--verify', '--quiet', `${oldest}^`], false).then((hash) => hash.trim(), () => EMPTY_TREE) : this.head;
   }
 
-  private async details(hash: string | undefined): Promise<PushDetails> {
-    const changed = async (args: string[]): Promise<ChangedFile[]> => parseNameStatus(await this.vcs.git(['-c', 'core.quotePath=false', ...args], false));
-    const [files, message] = hash
-      ? await Promise.all([changed(['show', '--name-status', '--format=', '-M', '--first-parent', hash]), this.vcs.git(['show', '--no-patch', '--format=%B', hash], false)])
-      : [this.state.outgoing.length > 0 ? await changed(['diff', '--name-status', '-M', await this.base(), this.head]) : [], undefined];
-    return { type: 'details', hash, message: message?.trim(), files: files.map((file) => ({ ...file, icon: fileIcons(path.posix.basename(file.path)) })) };
+  private async details(hash: string | undefined): Promise<PaneDetails> {
+    const git = (args: readonly string[]) => this.vcs.git(args, false);
+    if (hash) {
+      return commitDetails(git, hash);
+    }
+    return { type: 'details', files: this.state.sides[0].total > 0 ? await changedFiles(git, ['diff', await this.base(), this.head]) : [] };
   }
 }

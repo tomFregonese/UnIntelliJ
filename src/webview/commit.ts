@@ -12,6 +12,7 @@ interface Persisted {
   amend: boolean;
   /** The older commit picked in the Amend list; absent: the last commit. */
   amendTarget?: string;
+  optimizeImports?: boolean;
   checked: string[];
   collapsed: string[];
 }
@@ -25,6 +26,7 @@ let message = saved?.message ?? '';
 let amend = saved?.amend ?? false;
 let amendTarget = saved?.amendTarget;
 let amendTargets: AmendTarget[] = [];
+let optimizeImports = saved?.optimizeImports ?? false;
 let busy = false;
 const checked = new Set(saved?.checked ?? []);
 /** Paths already seen, so that the default check state only applies to new changes. */
@@ -42,7 +44,7 @@ const CONFLICTS = '__conflicts__';
 const STATUS_TITLES: Record<string, string> = { M: t('Modified'), A: t('Added'), D: t('Deleted'), R: t('Renamed'), U: t('Unversioned'), C: t('Merge conflict') };
 
 function persist(): void {
-  vscode.setState({ message, amend, amendTarget, checked: [...checked], collapsed: [...collapsed] });
+  vscode.setState({ message, amend, amendTarget, optimizeImports, checked: [...checked], collapsed: [...collapsed] });
 }
 
 type Child = Node | string | false | null | undefined;
@@ -284,7 +286,7 @@ function commit(push: boolean): void {
     .flatMap((g) => g.files)
     .map((f) => f.path)
     .filter((p) => checked.has(p));
-  vscode.postMessage({ type: 'commit', paths, message, amend, ...(amend && amendTarget ? { amendTarget } : {}), push });
+  vscode.postMessage({ type: 'commit', paths, message, amend, ...(amend && amendTarget ? { amendTarget } : {}), optimizeImports, push });
 }
 
 /** Picks the commit to amend; its message replaces the one of the previous pick unless it was edited. */
@@ -354,19 +356,36 @@ function render(): void {
     'div',
     { className: 'commit' },
     h(
-      'label',
-      { className: 'amend' },
-      h('input', {
-        type: 'checkbox',
-        checked: amend,
-        onChange: (e: Event) => {
-          amend = (e.target as HTMLInputElement).checked;
-          persist();
-          vscode.postMessage({ type: 'amend', enabled: amend, message });
-          render();
-        },
-      }),
-      t(' Amend'),
+      'div',
+      { className: 'options' },
+      h(
+        'label',
+        { className: 'amend' },
+        h('input', {
+          type: 'checkbox',
+          checked: amend,
+          onChange: (e: Event) => {
+            amend = (e.target as HTMLInputElement).checked;
+            persist();
+            vscode.postMessage({ type: 'amend', enabled: amend, message });
+            render();
+          },
+        }),
+        t(' Amend'),
+      ),
+      h(
+        'label',
+        { className: 'optimize-imports', title: t('Removes the unused imports of the checked files before the commit') },
+        h('input', {
+          type: 'checkbox',
+          checked: optimizeImports,
+          onChange: (e: Event) => {
+            optimizeImports = (e.target as HTMLInputElement).checked;
+            persist();
+          },
+        }),
+        t('Optimize imports'),
+      ),
     ),
     amend &&
       amendTargets.length > 1 &&

@@ -126,9 +126,9 @@ export class BranchWidget implements vscode.Disposable {
     }[kind];
     this.branch.text = `$(warning) ${label}`;
     const operation = operationLabel(kind).toLowerCase();
-    this.continue.text = '»';
+    this.continue.text = '$(unintellij-continue)';
     this.continue.tooltip = t('Continue the {0}', operation);
-    this.abort.text = '$(close)';
+    this.abort.text = '$(unintellij-abort)';
     this.abort.tooltip = t('Abort the {0}', operation);
     this.continue.show();
     this.abort.show();

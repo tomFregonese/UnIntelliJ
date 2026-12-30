@@ -1,6 +1,6 @@
 /** Messages between the Push Commits window and its page, and what they are made from. Pure: no `vscode` import. */
 import type { BranchInfo } from './branchesLogic';
-import type { ChangedFile } from './logLogic';
+import type { FromCommitPane, MoreCommits, PaneDetails } from './commitPaneProtocol';
 
 export interface PushCommit {
   hash: string;
@@ -37,30 +37,21 @@ export function firstPushTarget(branch: string, remotes: readonly string[], bran
   return choices.length > 1 ? { ...target, choices } : target;
 }
 
+export interface PushSide {
+  /** Newest first: the first ones, until more are asked for. */
+  commits: PushCommit[];
+  /** How many there are in all, and how many of them are `known`. */
+  total: number;
+  known: number;
+}
+
 export interface PushState extends PushTarget {
   type: 'state';
-  /** Newest first. */
-  outgoing: PushCommit[];
-  /** On the remote branch only: a push is refused, a force push removes them. */
-  incoming: PushCommit[];
-  /** More commits than those listed. */
-  more: boolean;
+  /** The outgoing commits, then those on the remote branch only: a push is refused, a force push removes them. */
+  sides: [PushSide, PushSide];
   /** The commit whose files are shown (all of them when undefined). */
   selected?: string;
 }
 
-export interface PushFile extends ChangedFile {
-  /** Its icon, relative to the extension's `icons` folder. */
-  icon: { dark: string; light: string };
-}
-
-/** A commit, or all the outgoing ones when `hash` is undefined. */
-export interface PushDetails {
-  type: 'details';
-  hash?: string;
-  files: PushFile[];
-  message?: string;
-}
-
-export type ToPushPage = PushState | PushDetails;
-export type FromPushPage = { type: 'select'; hash?: string } | { type: 'openDiff'; hash?: string; file: ChangedFile } | { type: 'remote'; remote: string } | { type: 'push' } | { type: 'force' };
+export type ToPushPage = PushState | MoreCommits<PushCommit> | PaneDetails;
+export type FromPushPage = FromCommitPane | { type: 'remote'; remote: string } | { type: 'push' } | { type: 'force' };

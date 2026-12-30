@@ -2,7 +2,8 @@
  * UnIntelliJ Islands+ — loaded by VS Code's workbench.html when Islands+ is enabled.
  * Moves UnIntelliJ's project, branch and run status bar items into the title bar, where IntelliJ's
  * New UI shows them. VS Code keeps updating the moved elements; if it re-inserts one in the status
- * bar, the observer moves it back. No HTML strings are used (VS Code enforces Trusted Types).
+ * bar, the observer moves it back. It also gives notifications their bold title. No HTML strings are
+ * used (VS Code enforces Trusted Types).
  *
  * Islands+ only applies while UnIntelliJ runs: the extension shows a hidden "unintellij.alive" status
  * bar entry. When it is missing (UnIntelliJ disabled, or not started after a grace period), the
@@ -122,6 +123,25 @@
         }
       });
       textNode.parentNode.replaceChild(fragment, textNode);
+    });
+  }
+
+  /** A first sentence followed by another one (not an abbreviation or a number: "e.g. X", "1. X"). */
+  var TITLE = /^.{0,80}?[^.\s]{2}\s?[.!?…](?=\s+[^\s\p{Ll}])/u;
+
+  /** VS Code's notifications are one text: when it has several sentences, the first one is IntelliJ's bold title. */
+  function titleNotifications() {
+    document.querySelectorAll('.notification-list-item-message > span').forEach(function (message) {
+      // The title itself, once made, starts with an element.
+      var text = message.firstChild;
+      var found = text && text.nodeType === window.Node.TEXT_NODE && TITLE.exec(text.nodeValue);
+      if (!found) {
+        return;
+      }
+      text.splitText(found[0].length);
+      var title = el('span', 'unintellij-notification-title');
+      message.insertBefore(title, text);
+      title.appendChild(text);
     });
   }
 
@@ -561,6 +581,7 @@
     place(LEFT, 'left');
     place(RIGHT, 'right');
     colorCounts();
+    titleNotifications();
     projectFirst();
     watchQuickInput();
     connectBridge();
