@@ -37,9 +37,26 @@ body {
   gap: 12px;
 }
 
-.message .icon {
+.message .sign {
   flex: none;
-  color: var(--vscode-icon-foreground);
+  width: 32px;
+  height: 32px;
+}
+
+.sign.warning {
+  background: url('warning.svg');
+}
+
+.sign.question {
+  background: url('question.svg');
+}
+
+.message .text {
+  font-weight: 600;
+}
+
+.message .detail {
+  margin-top: 6px;
 }
 
 .message .text,

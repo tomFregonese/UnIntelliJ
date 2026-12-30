@@ -4,6 +4,8 @@ import { mkdir, rename, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { confirm } from '../dialog/confirm';
+import type { ModalWindows } from '../window/modalWindows';
 import { t } from '../i18n/i18n';
 import { JdbcBridge } from './jdbcBridge';
 import { compareVersions, H2_DOWNLOAD_VERSION, h2JarVersion } from './h2DriverLogic';
@@ -85,14 +87,15 @@ export function findJava(): string {
 }
 
 /** Downloads the H2 driver from Maven Central after asking, checking its SHA-1. */
-async function downloadH2(): Promise<string | undefined> {
-  const download = t('Download');
-  const answer = await vscode.window.showInformationMessage(
-    t('The H2 driver is not on this computer (it is looked for in Maven and Gradle caches). Download H2 {0} from Maven Central?', H2_DOWNLOAD_VERSION),
-    { modal: true },
-    download,
-  );
-  if (answer !== download) {
+async function downloadH2(windows: ModalWindows): Promise<string | undefined> {
+  const confirmed = await confirm(windows, {
+    title: t('Download'),
+    question: t('Download H2 {0} from Maven Central?', H2_DOWNLOAD_VERSION),
+    detail: t('The H2 driver is not on this computer (it is looked for in Maven and Gradle caches).'),
+    icon: 'question',
+    button: t('Download'),
+  });
+  if (!confirmed) {
     return undefined;
   }
   const base = `https://repo1.maven.org/maven2/com/h2database/h2/${H2_DOWNLOAD_VERSION}/h2-${H2_DOWNLOAD_VERSION}.jar`;
@@ -118,12 +121,15 @@ async function downloadH2(): Promise<string | undefined> {
 export class H2Drivers implements vscode.Disposable {
   private bridge: Promise<JdbcBridge> | undefined;
 
-  constructor(private readonly extensionUri: vscode.Uri) {}
+  constructor(
+    private readonly extensionUri: vscode.Uri,
+    private readonly windows: ModalWindows,
+  ) {}
 
   get(): Promise<JdbcBridge> {
     if (!this.bridge) {
       this.bridge = (async () => {
-        const jar = installedH2Jars()[0] ?? (await downloadH2());
+        const jar = installedH2Jars()[0] ?? (await downloadH2(this.windows));
         if (!jar) {
           throw new Error(t('No H2 driver: connecting needs h2-*.jar (Maven or Gradle cache, or downloaded).'));
         }

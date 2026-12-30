@@ -4,6 +4,7 @@ import * as vscode from 'vscode';
 import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
+import { confirm } from '../dialog/confirm';
 import { askText } from '../dialog/dialog';
 import { askNewBranch } from './newBranch';
 import type { ModalWindows } from '../window/modalWindows';
@@ -256,9 +257,8 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     const message = (await this.vcs.git(['show', '--no-patch', '--format=%B', hash], false)).trim();
     if (await this.vcs.isPushed(hash)) {
-      const undo = t('Undo Commit');
-      const answer = await vscode.window.showWarningMessage(t('Undo commit {0} "{1}"?', short(hash), message.split('\n')[0]), { modal: true, detail: t('It is already pushed: the branch will then need a force push.') }, undo);
-      if (answer !== undo) {
+      const question = { title: t('Undo Commit'), question: t('Undo commit {0} "{1}"?', short(hash), message.split('\n')[0]), detail: t('It is already pushed: the branch will then need a force push.'), button: t('Undo Commit') };
+      if (!(await confirm(this.windows, question))) {
         return;
       }
     }
@@ -323,16 +323,14 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     const subject = (await git(['log', '-1', '--format=%s', hash])).trim();
     const pushed = await this.vcs.isPushed(hash);
-    const drop = t('Drop');
-    const answer = await vscode.window.showWarningMessage(
-      t('Drop commit {0} "{1}"?', short(hash), subject),
-      {
-        modal: true,
-        detail: [t('Warning: its changes will be lost. To take the commit back but keep its changes, use Undo Commit instead.'), pushed && t('It is already pushed: the branch will then need a force push.')].filter(Boolean).join('\n\n'),
-      },
-      drop,
-    );
-    if (answer === drop) {
+    const dropped = await confirm(this.windows, {
+      title: t('Drop Commit'),
+      question: t('Drop commit {0} "{1}"?', short(hash), subject),
+      detail: [t('Warning: its changes will be lost. To take the commit back but keep its changes, use Undo Commit instead.'), pushed && t('It is already pushed: the branch will then need a force push.')].filter(Boolean).join('\n\n'),
+      button: t('Drop'),
+      irreversible: true,
+    });
+    if (dropped) {
       try {
         const conflict = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Dropping {0}', short(hash)) }, () => this.vcs.dropCommit(hash));
         if (conflict === undefined) {
@@ -361,8 +359,8 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       return;
     }
     if (picked.mode === '--hard') {
-      const confirm = await vscode.window.showWarningMessage(t('Hard reset \'{0}\' to {1}? Local changes will be lost.', branch, short(hash)), { modal: true }, t('Reset'));
-      if (confirm !== t('Reset')) {
+      const question = { title: t('Reset'), question: t('Hard reset \'{0}\' to {1}?', branch, short(hash)), detail: t('Local changes will be lost.'), button: t('Reset'), irreversible: true };
+      if (!(await confirm(this.windows, question))) {
         return;
       }
     }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Confirmations (delete, rollback, force push, hard reset, drop or undo a commit, unsafe SQL and others) are asked in a dialog like IntelliJ's, with buttons named after the action. When what is lost cannot be taken back, Enter cancels and the action has to be chosen, except for Rollback, which Enter confirms as in IntelliJ. Versions of VS Code without such windows keep its own dialog.
 - Names (new file or directory, rename, copy, branch, tag, revision, changelist, Maven goal, data source folder) are asked in a dialog like IntelliJ's, in the middle of the window, with the error under the field. New Branch has the Checkout branch box: unchecked, the branch is created and you stay on yours. Versions of VS Code without such windows keep the input box.
 - Branches: the menu of the branch name is now IntelliJ's, in one window above the status bar (under the name with Islands+): search, foldable Recent, Local and Remote groups, incoming and outgoing commits, and the actions of a branch in a submenu (click, right-click, Enter or →). Deleting a remote branch deletes the one chosen, after a confirmation. Versions of VS Code without such windows keep the previous lists.
 

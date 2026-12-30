@@ -1,5 +1,7 @@
 import * as os from 'node:os';
 import * as vscode from 'vscode';
+import { choose } from '../dialog/confirm';
+import type { ModalWindows } from '../window/modalWindows';
 import { getSetting } from '../config/settings';
 import { t } from '../i18n/i18n';
 import { otherWindows, registerWindow } from './openWindows';
@@ -15,7 +17,7 @@ export class ProjectWidget implements vscode.Disposable {
   private readonly item: vscode.StatusBarItem;
   private readonly disposables: vscode.Disposable[] = [];
 
-  constructor() {
+  constructor(private readonly windows: ModalWindows) {
     // Same id as before 0.5 (Islands+ places it in the title bar); priority just left of the branch widget.
     this.item = vscode.window.createStatusBarItem('unintellij.project', vscode.StatusBarAlignment.Left, 105);
     this.item.name = t('Project');
@@ -93,7 +95,7 @@ export class ProjectWidget implements vscode.Disposable {
         // Already open: VS Code brings its window to the front instead of opening it again.
         void vscode.commands.executeCommand('vscode.openFolder', item.window, { forceNewWindow: true });
       } else if (item?.project && !current.has(item.project.uri.toString())) {
-        void openProject(item.project.uri);
+        void openProject(this.windows, item.project.uri);
       }
     });
     pick.onDidHide(() => pick.dispose());
@@ -102,7 +104,7 @@ export class ProjectWidget implements vscode.Disposable {
   private async openDialog(): Promise<void> {
     const [uri] = (await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, canSelectMany: false, openLabel: t('Open') })) ?? [];
     if (uri) {
-      await openProject(uri);
+      await openProject(this.windows, uri);
     }
   }
 
@@ -134,12 +136,12 @@ function currentUris(): Set<string> {
 }
 
 /** Opens a folder or .code-workspace as set in Settings (IntelliJ: Open project in New window / This window / Ask). */
-export async function openProject(uri: vscode.Uri): Promise<void> {
+export async function openProject(windows: ModalWindows, uri: vscode.Uri): Promise<void> {
   let where = getSetting('appearance.openProjectIn');
   if (where === 'ask') {
     const newWindow = t('New Window');
     const thisWindow = t('This Window');
-    const answer = await vscode.window.showInformationMessage(t('Where do you want to open the project?'), { modal: true }, newWindow, thisWindow);
+    const answer = await choose(windows, { title: t('Open Project'), question: t('Where do you want to open the project?'), icon: 'question', buttons: [newWindow, thisWindow] });
     if (!answer) {
       return;
     }

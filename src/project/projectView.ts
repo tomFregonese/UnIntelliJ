@@ -8,6 +8,7 @@ import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, M
 import { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode, ProjectSnapshot, ToProjectView } from './projectProtocol';
 import { fileIcons, folderIcons, IconPair } from '../search/fileIconTheme';
 import { isTestPath } from '../navigation/usagesLogic';
+import { confirm } from '../dialog/confirm';
 import { askText } from '../dialog/dialog';
 import { t } from '../i18n/i18n';
 import type { ModalWindows } from '../window/modalWindows';
@@ -715,8 +716,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     if (targets.length === 0) {
       return;
     }
-    const answer = await vscode.window.showWarningMessage(deleteQuestion(targets), { modal: true, detail: t('Items are moved to the trash.') }, t('Delete'));
-    if (answer !== t('Delete')) {
+    if (!(await confirm(this.windows, { title: t('Delete'), question: deleteQuestion(targets), detail: t('Items are moved to the trash.'), button: t('Delete') }))) {
       return;
     }
     const edit = new vscode.WorkspaceEdit();
@@ -844,8 +844,8 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       return;
     }
     const names = moves.map((m) => path.posix.basename(m.uri.path)).join(', ');
-    const answer = await vscode.window.showInformationMessage(t('Move {0} to \'{1}\'?', names, vscode.workspace.asRelativePath(dest, false)), { modal: true, detail: t('References are updated when the language supports it.') }, 'Refactor');
-    if (answer !== t('Refactor')) {
+    const question = t('Move {0} to \'{1}\'?', names, vscode.workspace.asRelativePath(dest, false));
+    if (!(await confirm(this.windows, { title: t('Move'), question, detail: t('References are updated when the language supports it.'), icon: 'question', button: t('Refactor') }))) {
       return;
     }
     const edit = new vscode.WorkspaceEdit();

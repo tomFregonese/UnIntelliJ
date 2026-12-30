@@ -377,7 +377,7 @@ suite('Version control', function () {
 
     test('a force push stops when the branch has changed since the window was shown', async () => {
       const pushed: boolean[] = [];
-      const window = new PushWindow(service(), { forget: () => undefined } as unknown as ModalWindows, await pushState(service(), target), async (force) => pushed.push(force), async () => true, (error) => assert.fail(String(error)));
+      const window = new PushWindow(service(), { forget: () => undefined, unavailable: true } as unknown as ModalWindows, await pushState(service(), target), async (force) => pushed.push(force), async () => true, (error) => assert.fail(String(error)));
       assert.deepStrictEqual((await window['details'](undefined)).files.map((f) => `${f.status} ${f.path}`), ['A mine.txt', 'A other.txt']);
       commitFile('late.txt', '1\n', 'Late');
       await window['force']();
@@ -386,9 +386,27 @@ suite('Version control', function () {
       assert.deepStrictEqual(pushed, [true]);
     });
 
+    test('a force push that is not confirmed pushes nothing, and the window comes back', async function () {
+      if (Number(vscode.version.split('.')[1]) < 113) {
+        this.skip(); // Quick Pick
+      }
+      const labels = () => vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((tab) => tab.input instanceof vscode.TabInputCustom).map((tab) => tab.label);
+      const pushed: boolean[] = [];
+      const refuse = async () => {
+        await eventually('the window leaves its place to the question', () => labels().length === 0);
+        return false;
+      };
+      const window = new PushWindow(service(), api.searchEverywhere['windows']!['windows'], await pushState(service(), target), async (force) => pushed.push(force), refuse, (error) => assert.fail(String(error)));
+      assert.ok(await window.open());
+      await window['force']();
+      assert.deepStrictEqual([pushed, labels()], [[], ['Push Commits to origin/mine']]);
+      await window['page'].close();
+      await eventually('the window is closed', () => labels().length === 0);
+    });
+
     test('a remote branch is deleted only once confirmed, and only that one', async () => {
       const remoteBranches = () => execFileSync('git', ['branch', '--format=%(refname:short)'], { cwd: remote, encoding: 'utf8' }).split('\n').filter(Boolean);
-      const branches = new Branches(service(), { get: (_: string, value: unknown) => value, update: async () => undefined, keys: () => [] } as unknown as vscode.Memento, { error: assert.fail } as unknown as vscode.LogOutputChannel, {} as ModalWindows);
+      const branches = new Branches(service(), { get: (_: string, value: unknown) => value, update: async () => undefined, keys: () => [] } as unknown as vscode.Memento, { error: assert.fail } as unknown as vscode.LogOutputChannel, { unavailable: true } as ModalWindows);
       const { showWarningMessage } = vscode.window;
       const answers: unknown[] = [undefined, 'Delete'];
       (vscode.window as { showWarningMessage: unknown }).showWarningMessage = async () => answers.shift();

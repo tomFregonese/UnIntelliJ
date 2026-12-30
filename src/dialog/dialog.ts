@@ -53,7 +53,7 @@ export async function showDialog(windows: ModalWindows, { title, validate, ...co
     if (message.type === 'change') {
       values[message.name] = message.value;
       void check(message.name);
-    } else {
+    } else if (message.type === 'submit' && [...content.buttons.keys()].includes(message.button)) {
       Object.assign(values, message.values);
       void submit(message.button);
     }

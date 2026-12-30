@@ -16,12 +16,12 @@ import { allFolders, folderOf, FolderPath, formatFolder, moveFolder, moveSources
 /** PostgreSQL and H2 support (IntelliJ's Database tool window, data sources, SQL consoles, results). */
 export function registerDatabase(context: vscode.ExtensionContext, windows: ModalWindows): { scripts: SqlScripts; disposables: vscode.Disposable[] } {
   const store = new DataSourceStore(context.globalState, context.secrets);
-  const h2 = new H2Drivers(context.extensionUri);
+  const h2 = new H2Drivers(context.extensionUri, windows);
   const connections = new Connections(store, h2);
   const panel = new DataSourcesPanel(context.extensionUri, store, connections, h2);
   const view = new DatabaseView(context.extensionUri, store, connections, context.workspaceState);
-  const results = new ResultsView(context.extensionUri, connections);
-  const sql = new SqlEditor(context.workspaceState, store, connections, results);
+  const results = new ResultsView(context.extensionUri, connections, windows);
+  const sql = new SqlEditor(context.workspaceState, store, connections, results, windows);
   const replace = async (updated: DataSource): Promise<void> => {
     await store.save(
       store.all.map((s) => (s.id === updated.id ? updated : s)),
@@ -189,7 +189,7 @@ export function registerDatabase(context: vscode.ExtensionContext, windows: Moda
       }
     }),
   ];
-  return { scripts: new SqlScripts(store, connections, results), disposables };
+  return { scripts: new SqlScripts(store, connections, results, windows), disposables };
 }
 
 /** Asks a folder name (`a/b` for sub-folders), created under `parent`. */

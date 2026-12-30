@@ -30,11 +30,16 @@ export interface RadioContent {
 
 export type FieldContent = TextFieldContent | CheckboxContent | RadioContent;
 
+/** `media/<icon>.svg`. */
+export type DialogIcon = 'warning' | 'question';
+
 export interface DialogContent {
-  message?: { /** Name of a product icon. */ icon?: string; text: string; detail?: string };
+  message?: { icon?: DialogIcon; text: string; detail?: string };
   fields: FieldContent[];
   /** Named after what they do; the first is the default one. The page adds Cancel. */
   buttons: string[];
+  /** Enter cancels, unless another button has the focus. */
+  cancelByDefault?: boolean;
 }
 
 /** An error goes under its text field; without one, the field is valid again. */
