@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - Conflicts: Merge… opens IntelliJ's merge tool: yours on the left, theirs on the right, and the result, which can be edited, in the middle. The changed blocks are colored and linked, and the three columns scroll together. Each block takes a side, both, or none, by its buttons or IntelliJ's shortcuts (F7 for the next one, Ctrl+Alt+R takes yours, Ctrl+Alt+A theirs), and the changes without conflict are applied in one go. Apply warns about what is left, writes the file and marks it as resolved, without VS Code's Source Control view. Versions of VS Code without such windows keep its merge editor. When the conflicts were resolved elsewhere, the Conflicts window has Continue and Abort.
 - Git log: try an old commit, then go back to the branch. After Checkout Revision, the log keeps the newer commits of your local branches, with HEAD on the commit you are on. On a commit with local branches, the right-click menu has a Checkout submenu: Revision, or Branch…, which asks which one only when there are several. The status bar says "On commit abc12345" (or "On tag v1.0") when no branch is checked out.
