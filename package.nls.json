@@ -117,6 +117,7 @@
   "command.unintellij.git.showNativeScmViews": "Show VS Code's Source Control Views Again",
   "command.unintellij.git.copyRevision": "Copy Revision Number",
   "command.unintellij.git.checkoutRevision": "Checkout Revision",
+  "command.unintellij.git.checkoutBranchOrRevision": "Checkout…",
   "command.unintellij.git.newBranchHere": "New Branch…",
   "command.unintellij.git.newTag": "New Tag…",
   "command.unintellij.git.cherryPick": "Cherry-Pick",

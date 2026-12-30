@@ -164,6 +164,71 @@ suite('Version control', function () {
     assert.strictEqual(state().branch, 'feature/login');
   });
 
+  test('Checkout Revision keeps the newer commits in the log, and Checkout… goes back to the branch', async () => {
+    const service = api.vcs.service;
+    const load = async () => {
+      const log = await api.vcs.gitLog.load({ text: '', branch: 'HEAD', author: 'all', since: 'all', path: '' }, 50);
+      assert.ok(log.type === 'log');
+      return log;
+    };
+    const [tip, first] = git('log', '-2', '--format=%H').trim().split('\n');
+    const subjects = (await load()).commits.map((c) => c.subject);
+    const revision = (hash: string) => vscode.commands.executeCommand('unintellij.git.checkoutRevision', { hash });
+    /** Answers the menu with its row of this name. */
+    const checkout = async (label: string) => {
+      const windows = api.vcs.gitLog['windows'];
+      const { open } = windows;
+      windows.open = () => Promise.reject(new Error('no window: the Quick Pick'));
+      try {
+        const done = vscode.commands.executeCommand('unintellij.git.checkoutBranchOrRevision', { hash: tip, branches: ['main', 'feature/login'] });
+        let isDone = false;
+        void done.then(() => (isDone = true));
+        const rows = ['main', 'feature/login', `Revision ${tip.slice(0, 8)}`];
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        for (let i = 0; i < rows.indexOf(label); i++) {
+          await vscode.commands.executeCommand('workbench.action.quickOpenSelectNext');
+        }
+        await eventually(`${label} is chosen`, async () => {
+          await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+          return isDone;
+        });
+      } finally {
+        windows.open = open;
+        windows['failures'] = 0;
+      }
+    };
+
+    // Local changes in the way: Git refuses, nothing is lost.
+    writeFileSync(file('a.txt'), 'local\n');
+    void revision(first); // its error stays shown
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    assert.strictEqual(git('rev-parse', 'HEAD').trim(), tip);
+    assert.strictEqual(readFileSync(file('a.txt'), 'utf8'), 'local\n');
+    git('checkout', '--', 'a.txt');
+
+    await revision(first);
+    await eventually('on the old commit', () => service.isDetached && service.repository?.state.HEAD?.commit === first);
+    let log = await load();
+    assert.deepStrictEqual(log.commits.map((c) => c.subject), subjects);
+    assert.strictEqual(log.current, undefined);
+    assert.deepStrictEqual(log.commits.find((c) => c.hash === first)?.refs, [{ name: 'HEAD', kind: 'head' }]);
+
+    // A tag on the commit is not the current branch.
+    git('tag', 'old');
+    await service.repository!.status();
+    await eventually('the tag is read', () => service.repository?.state.HEAD?.name === 'old');
+    assert.strictEqual(service.branch, undefined);
+    assert.ok(service.isDetached);
+    git('tag', '-d', 'old');
+
+    await checkout(`Revision ${tip.slice(0, 8)}`);
+    await eventually('on the last commit, without branch', () => service.isDetached && service.repository?.state.HEAD?.commit === tip);
+    await checkout('feature/login');
+    await eventually('back on the branch', () => service.branch === 'feature/login');
+    log = await load();
+    assert.deepStrictEqual(log.commits[0].refs, [{ name: 'feature/login', kind: 'head' }, { name: 'main', kind: 'local' }]);
+  });
+
   suite('rewriting commits', () => {
     const service = () => api.vcs.service;
     const subjects = (count: number) => git('log', `-${count}`, '--format=%s').trim().split('\n');

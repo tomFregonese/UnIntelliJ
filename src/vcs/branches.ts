@@ -91,7 +91,7 @@ export class Branches implements vscode.Disposable {
   }
 
   private current(): string | undefined {
-    return this.vcs.repository?.state.HEAD?.name;
+    return this.vcs.branch;
   }
 
   /** Runs a git operation with a progress notification and reports failures. */
