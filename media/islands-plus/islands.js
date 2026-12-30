@@ -599,7 +599,8 @@
     var alive = !!findItem(ALIVE);
     seen = seen || alive;
     var active = alive || (!seen && Date.now() - started < GRACE_MS);
-    var sheet = document.querySelector('link[href$="unintellij-islands.css"]');
+    // Its address ends with a version ("?v=…").
+    var sheet = document.querySelector('link[href*="unintellij-islands.css"]');
     if (sheet && sheet.disabled === active) {
       sheet.disabled = !active;
     }

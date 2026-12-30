@@ -94,6 +94,20 @@ describe('Islands+ script', () => {
     expect(removed).toBe(0);
   });
 
+  it('switches the stylesheet and the widgets off while UnIntelliJ does not run', async () => {
+    const sheet = Object.assign(document.createElement('link'), { href: './unintellij-islands.css?v=0123456789ab', disabled: false });
+    document.body.append(sheet);
+    const hidden = () => [...document.querySelectorAll<HTMLElement>('.unintellij-titlebar-widgets')].map((x) => x.style.display === 'none');
+    const alive = document.querySelector('[id$="unintellij.alive"]')!;
+    alive.remove();
+    await frames(2);
+    expect([sheet.disabled, ...hidden()]).toEqual([true, true, true]);
+    statusBar().append(alive);
+    await frames(2);
+    expect([sheet.disabled, ...hidden()]).toEqual([false, false, false]);
+    sheet.remove();
+  });
+
   describe('next to the entries VS Code adds', () => {
     /** The entries of one side, in VS Code's order, and its status bar code (statusbarPart.ts). */
     let model: HTMLElement[];
