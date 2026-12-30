@@ -147,10 +147,13 @@ function render(): void {
   const hadFocus = document.activeElement?.classList.contains('tree') || document.activeElement === document.body;
   app.replaceChildren(...(query !== undefined ? [searchBox()] : []), tree);
   tree.scrollTop = scroll;
-  if (hadFocus) {
+  // Not from a menu or an editor that has the keyboard: a refresh would take it.
+  if (hadFocus && document.hasFocus()) {
     tree.focus({ preventScroll: true });
   }
 }
+
+window.addEventListener('focus', () => document.activeElement === document.body && document.querySelector<HTMLElement>('.tree')?.focus({ preventScroll: true }));
 
 /** IntelliJ's "Search for:" box: top left of the window, shows what is typed. */
 function searchBox(): HTMLElement {

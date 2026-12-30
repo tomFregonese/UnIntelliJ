@@ -1,5 +1,5 @@
 /** Dialogs (run in the webview): IntelliJ's, a message, fields and buttons. */
-import type { DialogContent, DialogValues, FieldContent, FromDialogPage, RadioContent, TextFieldContent, ToDialogPage } from '../dialog/dialogProtocol';
+import type { ChecklistContent, DialogContent, DialogValues, FieldContent, FromDialogPage, RadioContent, TextFieldContent, ToDialogPage } from '../dialog/dialogProtocol';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 import type { PageMessage } from '../window/pageMessage';
 import { h } from './results/dom';
@@ -85,6 +85,18 @@ function radioField({ name, value, choices }: RadioContent): HTMLElement {
   return h('div', { className: 'choices', role: 'radiogroup' }, ...rows.map(({ element }) => element));
 }
 
+function checklistField({ name, label, items }: ChecklistContent): HTMLElement {
+  const error = h('div', { className: 'error', role: 'alert' });
+  const rows = items.map((item) => {
+    const input = h('input', { type: 'checkbox', checked: item.value });
+    input.addEventListener('change', () => showError(name));
+    readers.set(item.name, () => input.checked);
+    return h('label', {}, input, h('span', { className: 'name' }, item.label), h('span', { className: 'detail' }, item.detail));
+  });
+  errors.set(name, error);
+  return h('div', { className: 'field' }, h('div', {}, label), h('div', { className: 'checklist', role: 'group', 'aria-label': label }, ...rows), error);
+}
+
 function fieldElement(field: FieldContent, first: FieldContent | undefined): HTMLElement {
   switch (field.type) {
     case 'text':
@@ -96,6 +108,8 @@ function fieldElement(field: FieldContent, first: FieldContent | undefined): HTM
     }
     case 'radio':
       return radioField(field);
+    case 'checklist':
+      return checklistField(field);
   }
 }
 

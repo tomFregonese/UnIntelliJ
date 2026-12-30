@@ -118,6 +118,12 @@ export function describeSource(source: DataSource): string {
   return `${source.user}@${source.host}:${source.port}/${source.database}`;
 }
 
+/** Why a server does not answer. Node gives no message of its own when it tried several addresses (`localhost`). */
+export function connectionError(error: unknown): string {
+  const cause: unknown = error instanceof AggregateError && !error.message ? error.errors[0] : error;
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
 /** Name of a place to run SQL on: with the database when the source shows several. */
 export function targetName(source: DataSource): string {
   return shownDatabases(source).length > 1 ? `${source.name} › ${source.database}` : source.name;

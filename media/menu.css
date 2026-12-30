@@ -96,6 +96,22 @@ body {
   background-image: url('database/database-light.svg');
 }
 
+.image-schema {
+  background-image: url('database/dataSchema-dark.svg');
+}
+
+.vscode-light .image-schema {
+  background-image: url('database/dataSchema-light.svg');
+}
+
+.image-folder {
+  background-image: url('../icons/files/folder.svg');
+}
+
+.vscode-light .image-folder {
+  background-image: url('../icons/files/folder_light.svg');
+}
+
 .image-warning {
   background-image: url('warning.svg');
 }
@@ -235,6 +251,12 @@ body {
 .label {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The whole row checks it. */
+.line input {
+  margin: 0;
+  pointer-events: none;
 }
 
 .badge {
