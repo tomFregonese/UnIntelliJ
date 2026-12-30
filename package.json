@@ -3702,6 +3702,7 @@
       "debug.console.fontFamily": "'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'Cascadia Mono', 'DejaVu Sans Mono', monospace",
       "breadcrumbs.enabled": false,
       "diffEditor.renderSideBySide": true,
+      "diffEditor.useInlineViewWhenSpaceIsLimited": false,
       "diffEditor.renderMarginRevertIcon": true,
       "diffEditor.ignoreTrimWhitespace": false,
       "diffEditor.hideUnchangedRegions.enabled": false,

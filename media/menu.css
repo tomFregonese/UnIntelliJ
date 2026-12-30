@@ -205,6 +205,36 @@ body {
   color: var(--vscode-descriptionForeground);
 }
 
+.caption {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 0.92em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.count {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* A line above, in the middle of 13 px like between two groups. */
+.line.separated {
+  margin-top: 13px;
+  overflow: visible;
+  content-visibility: visible;
+  position: relative;
+}
+
+.line.separated::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: -6px;
+  right: -6px;
+  border-top: 1px solid var(--vscode-editorWidget-border);
+}
+
 .line.inert {
   cursor: default;
 }
@@ -243,16 +273,24 @@ body {
   color: var(--vscode-descriptionForeground);
 }
 
-/* Always takes its place: the texts do not move under the mouse. */
+/* Only under the mouse or on the selected row: the label has the whole width of the others. */
 .button {
-  visibility: hidden;
+  display: none;
   border-radius: 4px;
   text-align: center;
   cursor: pointer;
 }
 
+/* Next to a detail, it always takes its place: the texts do not move under the mouse. */
+.aligned .button {
+  display: inline-block;
+  visibility: hidden;
+}
+
 .line:hover .button,
-.line.selected .button {
+.line.selected .button,
+.line.open .button {
+  display: inline-block;
   visibility: visible;
 }
 
@@ -264,6 +302,11 @@ body {
 /* The arrows went to it. */
 .button.current {
   outline: 1px solid var(--vscode-focusBorder);
+}
+
+/* IntelliJ's red. */
+.button.icon-debug-stop {
+  color: var(--vscode-errorForeground);
 }
 
 .button.icon-play,

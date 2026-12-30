@@ -27,7 +27,7 @@ export interface RunConfigsModel {
   packages: PackageInfo[];
   targets: TargetInfo[];
   launches: LaunchInfo[];
-  /** Configuration to select first. */
+  /** Configuration to select. */
   selected?: string;
 }
 

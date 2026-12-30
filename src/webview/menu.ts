@@ -16,8 +16,9 @@ interface Line {
   /** Rank of the row in its menu. */
   index: number;
   label?: HTMLElement;
-  /** With their ranks in the row. */
   buttons: { element: HTMLElement; index: number }[];
+  /** The button of the row's own menu. */
+  more?: HTMLElement;
   group: Group;
   /** The row that this one is below, in a tree. */
   parent?: Line;
@@ -41,6 +42,8 @@ interface Tree {
 interface Group {
   element: HTMLElement;
   title?: Line;
+  /** Of the title, without its count. */
+  name?: string;
   rows: Line[];
   folded: boolean;
 }
@@ -65,22 +68,23 @@ class List {
   fill(groups: readonly RowGroup[]): void {
     let index = 0;
     this.selected = undefined;
-    // Rows with fewer buttons than others leave their place empty: the details stay aligned.
+    // Rows with a detail and fewer buttons than others leave their place empty: the details stay aligned.
     this.places = Math.max(0, ...groups.flatMap(({ rows }) => rows.map((row) => row.buttons?.length ?? 0)));
     this.isTree = groups.some(({ rows }) => rows.some((row) => row.hasChildren));
-    this.groups = groups.map(({ label, folded = false, rows }) => {
-      const group: Group = { element: h('div', { className: 'group', role: 'group' }), rows: [], folded };
-      if (label) {
-        const element = h('div', { className: 'line title', role: 'option' }, h('span', { className: 'icon' }), h('span', { className: 'label' }, label));
+    this.groups = groups.map(({ label, fixed, count, folded = false, rows }) => {
+      const group: Group = { element: h('div', { className: 'group', role: 'group' }), name: label, rows: [], folded };
+      const caption = label && fixed && h('div', { className: 'caption' }, label);
+      if (label && !fixed) {
+        const element = h('div', { className: 'line title', role: 'option' }, h('span', { className: 'icon' }), h('span', { className: 'label' }, label), h('span', { className: 'count' }, count?.toString()));
         group.title = { element, index: -1, buttons: [], group };
       }
       group.rows = rows.map((row) => this.line(row, index++, group));
-      group.element.append(...(group.title ? [group.title.element] : []), ...group.rows.map((line) => line.element));
+      group.element.append(...(caption ? [caption] : []), ...(group.title ? [group.title.element] : []), ...group.rows.map((line) => line.element));
       return group;
     });
     this.element.replaceChildren(...this.groups.map((group) => group.element));
     this.filter('');
-    const start = this.lines().find((line) => line.row?.selected);
+    const start = this.start();
     if (start) {
       this.select(start);
     }
@@ -94,12 +98,13 @@ class List {
       element.style.color = `var(--vscode-${badge.color.replace(/\./g, '-')})`;
       return element;
     });
-    const places = (row.buttons ?? []).map((button) =>
-      button ? h('span', { className: `icon icon-${button.icon} button`, role: 'button', title: button.label, 'aria-label': button.label }) : h('span', { className: 'icon' }),
-    );
+    const button = (icon: string, label: string) => h('span', { className: `icon icon-${icon} button`, role: 'button', title: label, 'aria-label': label });
+    const pressed = (row.buttons ?? []).map(({ icon, label }) => button(icon, label));
+    const more = row.hasMore ? button('kebab-vertical', t('More Actions')) : undefined;
+    const aligned = row.detail !== undefined;
     const element = h(
       'div',
-      { className: `line${row.inert && !row.hasChildren ? ' inert' : ''}`, role: 'option', title: row.label, 'aria-checked': row.checked === undefined ? undefined : String(row.checked) },
+      { className: `line${row.inert && !row.hasChildren ? ' inert' : ''}${aligned ? ' aligned' : ''}`, role: 'option', title: row.tooltip ?? row.label, 'aria-checked': row.checked === undefined ? undefined : String(row.checked) },
       this.isTree && h('span', { className: `icon${row.hasChildren ? ' icon-chevron-right twist' : ''}` }),
       row.checked !== undefined && h('input', { type: 'checkbox', tabindex: '-1', 'aria-hidden': 'true', checked: row.checked }),
       row.avatar
@@ -110,8 +115,9 @@ class List {
       text,
       ...badges,
       h('span', { className: 'detail' }, row.detail),
-      ...Array.from({ length: this.places - (row.buttons?.length ?? 0) }, () => h('span', { className: 'icon' })),
-      ...places,
+      ...Array.from({ length: aligned ? this.places - pressed.length : 0 }, () => h('span', { className: 'icon' })),
+      ...pressed,
+      more,
       row.hasSubmenu && h('span', { className: 'icon icon-chevron-right arrow' }),
     );
     let level = 0;
@@ -126,7 +132,8 @@ class List {
       row,
       index,
       label: text,
-      buttons: places.map((element, index) => ({ element, index })).filter(({ index }) => row.buttons![index]),
+      buttons: pressed.map((element, index) => ({ element, index })),
+      more,
       group,
       parent,
       tree: row.hasChildren ? { open: false, whole: false } : undefined,
@@ -207,13 +214,17 @@ class List {
     }
   }
 
-  /** New rows for the same search: the selection stays at its place in the list. */
+  private start(): Line | undefined {
+    return this.lines().find((line) => line.row?.selected);
+  }
+
+  /** New rows for the same search: the selection stays at its place in the list, unless they tell where it goes. */
   update(groups: readonly RowGroup[], query: string): void {
     const at = this.selected ? this.lines().indexOf(this.selected) : 0;
     this.fill(groups);
     this.filter(query);
     const lines = this.lines();
-    this.select(lines[Math.min(at, lines.length - 1)]);
+    this.select(this.start() ?? lines[Math.min(at, lines.length - 1)]);
   }
 
   /** Shows the rows that have the words; folded groups open while there are some. */
@@ -241,14 +252,21 @@ class List {
     const searching = query !== '';
     for (const group of this.groups) {
       const open = searching || !group.folded;
+      let last: Line | undefined;
       for (const line of group.rows) {
-        const { row, label, parent } = line;
+        const { element, row, label, parent } = line;
         const isNote = parent?.tree!.note === line;
+        const detail = row!.detail ?? row!.foundDetail;
         const inLabel = isNote && searching ? undefined : findWords(query, row!.label);
-        line.matches = inLabel !== undefined || (!isNote && findWords(query, `${row!.label} ${row!.detail ?? ''}`) !== undefined);
+        line.matches = !(searching && row!.repeated) && (inLabel !== undefined || (!isNote && findWords(query, `${row!.label} ${detail ?? ''}`) !== undefined));
         line.found = line.matches;
         for (let above = parent; line.matches && above && !above.found; above = above.parent) {
           above.found = true;
+        }
+        element.querySelector('.detail')!.textContent = (searching ? detail : row!.detail) ?? '';
+        if (line.matches) {
+          element.classList.toggle('separated', last !== undefined && last.row!.section !== row!.section);
+          last = line;
         }
         if (searching || label!.childElementCount > 0) {
           mark(label!, row!.label, inLabel ?? []);
@@ -305,11 +323,11 @@ class List {
     button?.element.classList.add('current');
   }
 
-  /** To the next button of the selected line, or back to the line itself. False when there is none that way. */
+  /** To the next button of the selected line, or back to the line itself. False when there is none that way: the last one stays, except before a menu. */
   moveButton(step: 1 | -1): boolean {
     const buttons = this.selected?.buttons ?? [];
     const at = (this.button ? buttons.indexOf(this.button) : -1) + step;
-    if (at < -1 || buttons.length === 0) {
+    if (at < -1 || buttons.length === 0 || (at === buttons.length && this.selected!.more)) {
       return false;
     }
     this.selectButton(at < 0 ? undefined : buttons[Math.min(at, buttons.length - 1)]);
@@ -327,7 +345,7 @@ class List {
     group.folded = folded;
     this.select(group.title);
     this.filter('');
-    vscode.postMessage({ type: 'fold', label: group.title!.element.textContent!, folded });
+    vscode.postMessage({ type: 'fold', label: group.name!, folded });
   }
 }
 
@@ -389,7 +407,7 @@ function showEmpty(): void {
   main.element.hidden = !empty.hidden;
 }
 
-/** A button was pressed: until its answer, the rows may be gone. */
+/** Something was chosen that may change the menu: until the answer, the rows may be gone. */
 let updating = false;
 
 function press(line: Line, button: number): void {
@@ -403,11 +421,15 @@ function press(line: Line, button: number): void {
 /** The key presses a button of the selected row: only where it has no text to act on. */
 function pressWithKey(key: string, repeated: boolean): boolean {
   const { selected } = main;
-  const button = selected?.row?.buttons?.findIndex((b) => b?.key === key) ?? -1;
-  if (button < 0 || current() === sub || input.selectionStart !== input.value.length) {
+  const button = selected?.row?.buttons?.findIndex((b) => b.key === key) ?? -1;
+  const more = selected?.row?.keys?.includes(key);
+  if ((button < 0 && !more) || current() === sub || input.selectionStart !== input.value.length) {
     return false;
   }
-  if (!repeated) {
+  if (more && !repeated && !updating) {
+    updating = true;
+    vscode.postMessage({ type: 'key', row: selected!.index, key });
+  } else if (!more && !repeated) {
     press(selected!, button);
   }
   return true;
@@ -438,12 +460,18 @@ function activate(list: List, line: Line | undefined, x?: number, y?: number): v
   } else if (line.row.inert && line.tree) {
     toggle(line);
   } else if (!line.row.inert) {
-    vscode.postMessage(list === sub ? { type: 'run', row: parent!.line.index, sub: line.index } : { type: 'run', row: line.index });
+    if (list === sub) {
+      updating = true;
+      vscode.postMessage({ type: 'run', row: parent!.line.index, sub: line.index });
+    } else {
+      vscode.postMessage({ type: 'run', row: line.index });
+    }
   }
 }
 
 window.addEventListener('message', ({ data }: MessageEvent<ToMenuPage>) => {
   if (data.type === 'menu') {
+    updating = false;
     input.placeholder = data.placeholder;
     input.setAttribute('aria-label', data.placeholder);
     main.fill(data.groups);
@@ -480,6 +508,10 @@ function openWithArrow(): boolean {
     return true;
   }
   if (main.moveButton(1)) {
+    return true;
+  }
+  if (selected.row?.hasMore) {
+    openSubmenu(selected);
     return true;
   }
   if (!selected.row && selected.group.folded && input.value === '') {
@@ -578,6 +610,10 @@ document.addEventListener('click', (event) => {
   } else if (line?.tree && (target as Element).classList.contains('twist')) {
     main.select(line);
     toggle(line);
+  } else if (line?.more && line.more === target) {
+    if (!wasOpen) {
+      openSubmenu(line, clientX + 12);
+    }
   } else if (line && !wasOpen) {
     main.select(line);
     activate(main, line, line.row?.hasSubmenu ? clientX + 12 : undefined);
@@ -585,7 +621,7 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('contextmenu', (event) => {
   const line = main.lineOf(event.target);
-  if (line?.row?.hasSubmenu) {
+  if ((line?.row?.hasSubmenu || line?.row?.hasMore) && !updating) {
     openSubmenu(line, event.clientX, event.clientY);
   }
 });
