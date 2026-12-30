@@ -5,6 +5,7 @@
 - Islands+: a click on the project, the branch or the run buttons of the title bar is no longer lost, and Islands+ no longer uses the processor when nothing happens.
 - Database: the results of consoles and scripts, and their CSV export, show each value as the database writes it, like the table editor. Dates were shifted by the time zone of the computer. Arrays of PostgreSQL are now `{a,b}`.
 - Database Script: the path of the script can be relative to the project folder. When the file cannot be read, the configuration stops at once.
+- Project: in Changed Files and Open Files, a file at the root of the project no longer shows the full path of the project.
 
 ## 0.14.1
 
