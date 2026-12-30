@@ -24,3 +24,19 @@ export function runGit(gitPath: string, cwd: string, args: readonly string[], ti
     }
   });
 }
+
+/**
+ * What git writes, as bytes: contents of files, in any encoding. `git merge-file` exits with the number of conflicts:
+ * only from 128 on is its status a failure.
+ */
+export function readGit(gitPath: string, cwd: string, args: readonly string[]): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    execFile(gitPath, args, { cwd, maxBuffer: 64 * 1024 * 1024, timeout: 120_000, env: { ...process.env, LC_ALL: 'C' }, encoding: 'buffer' }, (error, stdout, stderr) => {
+      if (error && !(args[0] === 'merge-file' && typeof error.code === 'number' && error.code < 128)) {
+        reject(new Error(stderr.toString().trim() || error.message));
+      } else {
+        resolve(stdout);
+      }
+    });
+  });
+}

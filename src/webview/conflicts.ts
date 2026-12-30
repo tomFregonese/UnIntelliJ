@@ -41,6 +41,8 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, 
 
 const CHANGE_LABELS: Record<SideChange, string> = { modified: t('Modified'), added: t('Added'), deleted: t('Deleted'), none: '' };
 
+const LABELS: Record<OperationKind, string> = { merge: t('Merge'), rebase: t('Rebase'), 'cherry-pick': t('Cherry-pick'), revert: t('Revert') };
+
 function heading(operation: OperationKind | undefined, count: number): string {
   const files = count === 1 ? t('1 file') : t('{0} files', count);
   switch (operation) {
@@ -102,7 +104,16 @@ function render(): void {
   const rebase = model.operation === 'rebase';
   const app = document.getElementById('app')!;
   if (model.files.length === 0) {
-    app.replaceChildren(h('div', { className: 'empty' }, t('No merge conflicts.')));
+    const { operation } = model;
+    if (!operation) {
+      app.replaceChildren(h('div', { className: 'empty' }, t('No merge conflicts.')));
+      return;
+    }
+    // Resolved elsewhere, in an editor or a terminal: the operation still waits.
+    app.replaceChildren(
+      h('p', { className: 'heading' }, t('All conflicts are resolved.')),
+      h('div', { className: 'buttons' }, h('button', { onClick: () => vscode.postMessage({ type: 'continue' }) }, t('Continue {0}', LABELS[operation])), h('button', { onClick: () => vscode.postMessage({ type: 'abort' }) }, t('Abort {0}', LABELS[operation]))),
+    );
     return;
   }
   const table = h(

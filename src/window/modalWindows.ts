@@ -230,7 +230,7 @@ export interface PageContent {
   body?: string;
 }
 
-/** The page's document. */
+/** The page's document. Its script gives its nonce to the style sheets it creates (the code editor of the merge tool). */
 export function pageHtml(webview: vscode.Webview, extensionUri: vscode.Uri, { title, page, body = '' }: PageContent): string {
   const nonce = randomBytes(16).toString('base64');
   const uri = (...segments: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, ...segments));
@@ -238,7 +238,7 @@ export function pageHtml(webview: vscode.Webview, extensionUri: vscode.Uri, { ti
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; font-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'nonce-${nonce}'; font-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${title.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</title>
 <link rel="stylesheet" href="${uri('media', 'product-icons.css')}">

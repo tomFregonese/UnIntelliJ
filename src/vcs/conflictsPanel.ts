@@ -4,12 +4,13 @@ import * as vscode from 'vscode';
 import { language, t } from '../i18n/i18n';
 import { fileIconPath } from '../search/fileIcons';
 import type { ConflictRow, ConflictsModel, FromConflictsView, ToConflictsView } from './conflictsProtocol';
-import { conflictSides, Side } from './operationLogic';
+import { conflictSides, type OperationAction, Side } from './operationLogic';
 import type { VcsService } from './vcsService';
 
 interface Actions {
   accept(side: Side, paths: string[]): Promise<void>;
   merge(path: string): Promise<void>;
+  run(action: OperationAction): Promise<void>;
 }
 
 /** IntelliJ's Conflicts dialog, as an editor tab: the files in conflict, with Accept Yours, Accept Theirs and Merge…. */
@@ -47,6 +48,10 @@ export class ConflictsPanel implements vscode.Disposable {
           break;
         case 'merge':
           void this.actions.merge(message.path);
+          break;
+        case 'continue':
+        case 'abort':
+          void this.actions.run(message.type);
           break;
       }
     });

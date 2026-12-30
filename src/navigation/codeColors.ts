@@ -2,10 +2,10 @@ import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { parse as parseJsonc } from 'jsonc-parser';
 import * as vscode from 'vscode';
-import { INITIAL, IGrammar, IRawTheme, parseRawGrammar, Registry, StateStack } from 'vscode-textmate';
+import { INITIAL, IGrammar, IOnigLib, IRawGrammar, IRawTheme, parseRawGrammar, Registry, StateStack } from 'vscode-textmate';
 import { createOnigScanner, createOnigString, loadWASM } from 'vscode-oniguruma';
 import { THEME_LABELS } from '../appearance/themeLogic';
-import { modifierNames, overlay, Run, Segment, segments, SemanticRuleValue, semanticStyle, semanticTokensByLine, textMateRuns, activeThemeName, themeClass } from './codeColorsLogic';
+import { modifierNames, overlay, Run, Segment, segments, SemanticRuleValue, semanticStyle, semanticTokensByLine, Style, textMateRuns, activeThemeName, themeClass } from './codeColorsLogic';
 
 interface GrammarContribution {
   language?: string;
@@ -164,6 +164,25 @@ export class CodeColors implements vscode.Disposable {
     }
   }
 
+  /** How the theme shows each kind of token, given by its TextMate scope: for an editor of ours, with its own parser. */
+  async scopeStyles<K extends string>(languageId: string, scopes: Readonly<Record<K, string>>): Promise<Record<K, Style>> {
+    const { textMate } = await this.loadTheme();
+    const scopeName = this.contributions().find((g) => g.language === languageId)?.scopeName ?? 'source';
+    const kinds = Object.entries<string>(scopes) as [K, string][];
+    // A grammar where each kind is a character, and a line with one of each: only a grammar can be asked for colors.
+    const character = (index: number) => String.fromCharCode(0x4e00 + index);
+    const registry = new Registry({ onigLib: this.onigLib(), theme: textMate, loadGrammar: () => Promise.resolve({ scopeName, patterns: kinds.map(([, name], i) => ({ match: character(i), name })), repository: {} as IRawGrammar['repository'] }) });
+    const grammar = await registry.loadGrammar(scopeName);
+    const line = kinds.map((_, i) => character(i)).join('');
+    const runs = grammar ? textMateRuns(grammar.tokenizeLine2(line, INITIAL).tokens, line.length, registry.getColorMap()) : [];
+    const styles = kinds.map(([kind], i) => {
+      const { color, bold, italic, underline, strikethrough } = runs.find((run) => run.start <= i && i < run.end) ?? {};
+      return [kind, { color, bold, italic, underline, strikethrough }];
+    });
+    registry.dispose();
+    return Object.fromEntries(styles) as Record<K, Style>;
+  }
+
   // --- Grammars ------------------------------------------------------------------------------------
 
   private contributions(): GrammarContribution[] {
@@ -172,15 +191,20 @@ export class CodeColors implements vscode.Disposable {
     );
   }
 
+  private async onigLib(): Promise<IOnigLib> {
+    wasmLoaded ??= readFile(vscode.Uri.joinPath(this.extensionUri, 'dist', 'onig.wasm').fsPath).then((data) => loadWASM(data));
+    await wasmLoaded;
+    return { createOnigScanner, createOnigString };
+  }
+
   private async getRegistry(): Promise<Registry> {
     if (this.registry) {
       return this.registry;
     }
-    wasmLoaded ??= readFile(vscode.Uri.joinPath(this.extensionUri, 'dist', 'onig.wasm').fsPath).then((data) => loadWASM(data));
     const contributions = this.contributions();
     const theme = await this.loadTheme();
     this.registry = new Registry({
-      onigLib: wasmLoaded.then(() => ({ createOnigScanner, createOnigString })),
+      onigLib: this.onigLib(),
       theme: theme.textMate,
       loadGrammar: async (scopeName) => {
         const found = contributions.find((g) => g.scopeName === scopeName);

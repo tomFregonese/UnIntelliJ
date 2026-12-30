@@ -1,0 +1,349 @@
+/* Merge tool, after IntelliJ's. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  --inserted: var(--vscode-diffEditor-insertedTextBackground);
+  --deleted: var(--vscode-diffEditor-removedTextBackground);
+  --modified: color-mix(in srgb, var(--vscode-gitDecoration-modifiedResourceForeground) 22%, transparent);
+  --conflict: color-mix(in srgb, var(--vscode-gitDecoration-conflictingResourceForeground) 22%, transparent);
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  user-select: none;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.dim {
+  color: var(--vscode-descriptionForeground);
+}
+
+.toolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--vscode-editorWidget-border);
+}
+
+.toolbar .separator {
+  height: 16px;
+  margin: 0 6px;
+  border-left: 1px solid var(--vscode-editorWidget-border);
+}
+
+.toolbar .dim {
+  margin-right: 4px;
+}
+
+.tool {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tool.icon {
+  padding: 0;
+  font: 16px / 1 'unintellij-icons';
+}
+
+.tool:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.counter {
+  margin-left: auto;
+}
+
+.counter.conflicts {
+  color: var(--vscode-gitDecoration-conflictingResourceForeground);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr) 64px minmax(0, 1fr);
+}
+
+.titles {
+  flex: none;
+  border-bottom: 1px solid var(--vscode-editorWidget-border);
+}
+
+.title {
+  overflow: hidden;
+  padding: 5px 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panes {
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.pane {
+  min-width: 0;
+}
+
+/* The code: CodeMirror's own style sheet comes later in the page, hence the longer selectors. */
+.pane .cm-editor {
+  height: 100%;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-editor-foreground);
+}
+
+.pane .cm-editor.cm-focused {
+  outline: none;
+}
+
+.pane .cm-editor .cm-scroller {
+  overflow: auto;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  font-weight: var(--vscode-editor-font-weight);
+  line-height: var(--line-height);
+}
+
+.pane .cm-editor .cm-content {
+  padding: 4px 0;
+  caret-color: var(--vscode-editorCursor-foreground);
+  user-select: text;
+}
+
+.pane .cm-editor .cm-line {
+  padding: 0 6px;
+}
+
+.pane .cm-editor .cm-content ::selection {
+  background: var(--vscode-editor-selectionBackground);
+}
+
+.pane .cm-editor .cm-gutters {
+  border: none;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-editorLineNumber-foreground);
+}
+
+.pane .cm-editor.cm-focused .cm-matchingBracket {
+  background: var(--vscode-editorBracketMatch-background);
+  outline: 1px solid var(--vscode-editorBracketMatch-border);
+}
+
+/* The blocks */
+.inserted {
+  --kind: var(--inserted);
+}
+
+.deleted {
+  --kind: var(--deleted);
+}
+
+.modified {
+  --kind: var(--modified);
+}
+
+.conflict {
+  --kind: var(--conflict);
+}
+
+.block.open {
+  background: var(--kind);
+}
+
+.word {
+  border-radius: 2px;
+  background: var(--kind);
+}
+
+.gap.open.above {
+  box-shadow: inset 0 2px var(--kind);
+}
+
+.gap.open.below {
+  box-shadow: inset 0 -2px var(--kind);
+}
+
+.block.done.first,
+.gap.done.above {
+  background: linear-gradient(90deg, var(--vscode-editorLineNumber-foreground) 33%, transparent 0) top / 6px 1px repeat-x;
+}
+
+.block.done.last,
+.gap.done.below {
+  background: linear-gradient(90deg, var(--vscode-editorLineNumber-foreground) 33%, transparent 0) bottom / 6px 1px repeat-x;
+}
+
+.block.done.first.last {
+  background:
+    linear-gradient(90deg, var(--vscode-editorLineNumber-foreground) 33%, transparent 0) top / 6px 1px repeat-x,
+    linear-gradient(90deg, var(--vscode-editorLineNumber-foreground) 33%, transparent 0) bottom / 6px 1px repeat-x;
+}
+
+/* The links between the columns */
+.links {
+  position: relative;
+  overflow: hidden;
+}
+
+.links svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.links path.open {
+  fill: var(--kind);
+}
+
+.links path.done {
+  fill: none;
+  stroke: var(--vscode-editorLineNumber-foreground);
+  stroke-dasharray: 2 4;
+}
+
+.links button {
+  position: absolute;
+  width: 18px;
+  height: var(--line-height);
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-editor-font-family);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.links button:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+/* The arrow is the closest to the result. */
+.links.yours .ignore,
+.links.theirs .ignore {
+  color: var(--vscode-descriptionForeground);
+}
+
+.links.yours .ignore {
+  left: 2px;
+}
+
+.links.yours .apply,
+.links.yours .below {
+  left: 21px;
+}
+
+.links.theirs .ignore {
+  right: 2px;
+}
+
+.links.theirs .apply,
+.links.theirs .below {
+  right: 21px;
+}
+
+.failure:not(:empty) {
+  flex: none;
+  padding: 6px 12px;
+  border-top: 1px solid var(--vscode-editorWidget-border);
+  color: var(--vscode-errorForeground);
+  user-select: text;
+}
+
+.buttons,
+.answers {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.buttons {
+  padding: 10px 12px;
+  border-top: 1px solid var(--vscode-editorWidget-border);
+}
+
+.buttons .space {
+  flex: 1;
+}
+
+.primary,
+.secondary {
+  padding: 4px 16px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.secondary {
+  border-color: var(--vscode-input-border, var(--vscode-widget-border));
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.secondary:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.question {
+  box-sizing: border-box;
+  width: 440px;
+  padding: 16px 20px;
+  border: 1px solid var(--vscode-editorWidget-border);
+  border-radius: 8px;
+  background: var(--vscode-editorWidget-background);
+  color: var(--vscode-foreground);
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow);
+}
+
+.question .text {
+  font-weight: 600;
+}
+
+.question .detail:not(:empty) {
+  margin-top: 6px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.question .answers {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
