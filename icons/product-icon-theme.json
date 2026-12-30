@@ -14,334 +14,340 @@
   ],
   "iconDefinitions": {
     "accounts-view-bar-icon": {
-      "fontCharacter": "\\E033"
+      "fontCharacter": "\\E034"
     },
     "add": {
-      "fontCharacter": "\\E008"
-    },
-    "arrow-down": {
-      "fontCharacter": "\\E011"
-    },
-    "arrow-left": {
-      "fontCharacter": "\\E01B"
-    },
-    "arrow-right": {
-      "fontCharacter": "\\E028"
-    },
-    "arrow-up": {
-      "fontCharacter": "\\E031"
-    },
-    "bell": {
-      "fontCharacter": "\\E055"
-    },
-    "bookmark": {
-      "fontCharacter": "\\E050"
-    },
-    "check": {
-      "fontCharacter": "\\E001"
-    },
-    "chevron-down": {
       "fontCharacter": "\\E009"
     },
-    "chevron-left": {
-      "fontCharacter": "\\E00A"
-    },
-    "chevron-right": {
-      "fontCharacter": "\\E00B"
-    },
-    "chevron-up": {
-      "fontCharacter": "\\E00C"
-    },
-    "close": {
-      "fontCharacter": "\\E00D"
-    },
-    "cloud-upload": {
-      "fontCharacter": "\\E032"
-    },
-    "collapse-all": {
-      "fontCharacter": "\\E00E"
-    },
-    "copy": {
-      "fontCharacter": "\\E00F"
-    },
-    "debug-alt": {
-      "fontCharacter": "\\E046"
-    },
-    "debug-continue": {
-      "fontCharacter": "\\E04A"
-    },
-    "debug-pause": {
-      "fontCharacter": "\\E047"
-    },
-    "debug-rerun": {
-      "fontCharacter": "\\E048"
-    },
-    "debug-restart": {
-      "fontCharacter": "\\E049"
-    },
-    "debug-start": {
-      "fontCharacter": "\\E046"
-    },
-    "debug-step-into": {
-      "fontCharacter": "\\E04C"
-    },
-    "debug-step-out": {
-      "fontCharacter": "\\E04D"
-    },
-    "debug-step-over": {
-      "fontCharacter": "\\E04E"
-    },
-    "debug-stop": {
-      "fontCharacter": "\\E04F"
-    },
-    "desktop-download": {
+    "arrow-down": {
       "fontCharacter": "\\E012"
     },
-    "diff": {
-      "fontCharacter": "\\E05A"
-    },
-    "discard": {
-      "fontCharacter": "\\E05E"
-    },
-    "edit": {
-      "fontCharacter": "\\E013"
-    },
-    "ellipsis": {
-      "fontCharacter": "\\E020"
-    },
-    "expand-all": {
-      "fontCharacter": "\\E014"
-    },
-    "explorer-view-icon": {
-      "fontCharacter": "\\E057"
-    },
-    "export": {
-      "fontCharacter": "\\E015"
-    },
-    "extensions-view-icon": {
-      "fontCharacter": "\\E041"
-    },
-    "filter": {
-      "fontCharacter": "\\E016"
-    },
-    "gear": {
-      "fontCharacter": "\\E02B"
-    },
-    "git-branch": {
-      "fontCharacter": "\\E034"
-    },
-    "git-commit": {
-      "fontCharacter": "\\E059"
-    },
-    "git-merge": {
-      "fontCharacter": "\\E05C"
-    },
-    "go-to-file": {
-      "fontCharacter": "\\E01D"
-    },
-    "history": {
-      "fontCharacter": "\\E017"
-    },
-    "home": {
-      "fontCharacter": "\\E018"
-    },
-    "kebab-vertical": {
-      "fontCharacter": "\\E021"
-    },
-    "keyboard": {
-      "fontCharacter": "\\E019"
-    },
-    "layout": {
-      "fontCharacter": "\\E01A"
-    },
-    "lightbulb": {
-      "fontCharacter": "\\E004"
-    },
-    "lightbulb-autofix": {
-      "fontCharacter": "\\E004"
-    },
-    "list-flat": {
+    "arrow-left": {
       "fontCharacter": "\\E01C"
     },
-    "list-tree": {
-      "fontCharacter": "\\E02C"
+    "arrow-right": {
+      "fontCharacter": "\\E029"
     },
-    "lock": {
-      "fontCharacter": "\\E01E"
+    "arrow-up": {
+      "fontCharacter": "\\E032"
     },
-    "markers-view-icon": {
+    "bell": {
       "fontCharacter": "\\E056"
     },
-    "menu": {
-      "fontCharacter": "\\E01F"
-    },
-    "new-file": {
-      "fontCharacter": "\\E000"
-    },
-    "new-folder": {
-      "fontCharacter": "\\E002"
-    },
-    "notifications-view-icon": {
-      "fontCharacter": "\\E055"
-    },
-    "open-preview": {
-      "fontCharacter": "\\E003"
-    },
-    "outline-view-icon": {
-      "fontCharacter": "\\E058"
-    },
-    "output-view-icon": {
-      "fontCharacter": "\\E054"
-    },
-    "pin": {
-      "fontCharacter": "\\E022"
-    },
-    "pinned": {
-      "fontCharacter": "\\E023"
-    },
-    "play": {
-      "fontCharacter": "\\E04B"
-    },
-    "preview": {
-      "fontCharacter": "\\E003"
-    },
-    "question": {
-      "fontCharacter": "\\E024"
-    },
-    "redo": {
-      "fontCharacter": "\\E025"
-    },
-    "refresh": {
-      "fontCharacter": "\\E026"
-    },
-    "remove": {
-      "fontCharacter": "\\E027"
-    },
-    "replace": {
-      "fontCharacter": "\\E005"
-    },
-    "repo-fetch": {
-      "fontCharacter": "\\E05B"
-    },
-    "repo-pull": {
-      "fontCharacter": "\\E05F"
-    },
-    "repo-push": {
-      "fontCharacter": "\\E05D"
-    },
-    "run": {
-      "fontCharacter": "\\E04B"
-    },
-    "run-all": {
-      "fontCharacter": "\\E006"
-    },
-    "run-view-icon": {
-      "fontCharacter": "\\E052"
-    },
-    "save": {
-      "fontCharacter": "\\E029"
-    },
-    "save-all": {
-      "fontCharacter": "\\E029"
-    },
-    "search": {
-      "fontCharacter": "\\E02A"
-    },
-    "search-view-icon": {
-      "fontCharacter": "\\E053"
-    },
-    "settings-gear": {
-      "fontCharacter": "\\E02B"
-    },
-    "settings-view-bar-icon": {
-      "fontCharacter": "\\E02B"
-    },
-    "source-control": {
-      "fontCharacter": "\\E034"
-    },
-    "source-control-view-icon": {
+    "bookmark": {
       "fontCharacter": "\\E051"
     },
-    "split-horizontal": {
-      "fontCharacter": "\\E02E"
+    "check": {
+      "fontCharacter": "\\E002"
     },
-    "split-vertical": {
-      "fontCharacter": "\\E02D"
+    "chevron-down": {
+      "fontCharacter": "\\E00A"
     },
-    "symbol-class": {
-      "fontCharacter": "\\E035"
+    "chevron-left": {
+      "fontCharacter": "\\E00B"
     },
-    "symbol-constant": {
-      "fontCharacter": "\\E036"
+    "chevron-right": {
+      "fontCharacter": "\\E00C"
     },
-    "symbol-enum": {
-      "fontCharacter": "\\E037"
+    "chevron-up": {
+      "fontCharacter": "\\E00D"
     },
-    "symbol-enum-member": {
-      "fontCharacter": "\\E036"
+    "close": {
+      "fontCharacter": "\\E00E"
     },
-    "symbol-event": {
-      "fontCharacter": "\\E03C"
+    "cloud-upload": {
+      "fontCharacter": "\\E033"
     },
-    "symbol-field": {
-      "fontCharacter": "\\E038"
+    "collapse-all": {
+      "fontCharacter": "\\E00F"
     },
-    "symbol-file": {
-      "fontCharacter": "\\E007"
-    },
-    "symbol-folder": {
-      "fontCharacter": "\\E039"
-    },
-    "symbol-function": {
-      "fontCharacter": "\\E03A"
-    },
-    "symbol-interface": {
-      "fontCharacter": "\\E03B"
-    },
-    "symbol-key": {
-      "fontCharacter": "\\E042"
-    },
-    "symbol-method": {
-      "fontCharacter": "\\E03D"
-    },
-    "symbol-module": {
-      "fontCharacter": "\\E03E"
-    },
-    "symbol-namespace": {
-      "fontCharacter": "\\E03F"
-    },
-    "symbol-package": {
-      "fontCharacter": "\\E03F"
-    },
-    "symbol-parameter": {
-      "fontCharacter": "\\E040"
-    },
-    "symbol-property": {
-      "fontCharacter": "\\E042"
-    },
-    "symbol-structure": {
-      "fontCharacter": "\\E043"
-    },
-    "symbol-type-parameter": {
-      "fontCharacter": "\\E044"
-    },
-    "symbol-variable": {
-      "fontCharacter": "\\E045"
-    },
-    "target": {
-      "fontCharacter": "\\E01D"
-    },
-    "timeline-view-icon": {
-      "fontCharacter": "\\E017"
-    },
-    "trash": {
+    "copy": {
       "fontCharacter": "\\E010"
     },
-    "undo": {
+    "debug-alt": {
+      "fontCharacter": "\\E047"
+    },
+    "debug-continue": {
+      "fontCharacter": "\\E04B"
+    },
+    "debug-pause": {
+      "fontCharacter": "\\E048"
+    },
+    "debug-rerun": {
+      "fontCharacter": "\\E049"
+    },
+    "debug-restart": {
+      "fontCharacter": "\\E04A"
+    },
+    "debug-start": {
+      "fontCharacter": "\\E047"
+    },
+    "debug-step-into": {
+      "fontCharacter": "\\E04D"
+    },
+    "debug-step-out": {
+      "fontCharacter": "\\E04E"
+    },
+    "debug-step-over": {
+      "fontCharacter": "\\E04F"
+    },
+    "debug-stop": {
+      "fontCharacter": "\\E050"
+    },
+    "desktop-download": {
+      "fontCharacter": "\\E013"
+    },
+    "diff": {
+      "fontCharacter": "\\E05C"
+    },
+    "discard": {
+      "fontCharacter": "\\E060"
+    },
+    "edit": {
+      "fontCharacter": "\\E014"
+    },
+    "ellipsis": {
+      "fontCharacter": "\\E021"
+    },
+    "expand-all": {
+      "fontCharacter": "\\E015"
+    },
+    "explorer-view-icon": {
+      "fontCharacter": "\\E058"
+    },
+    "export": {
+      "fontCharacter": "\\E016"
+    },
+    "extensions-view-icon": {
+      "fontCharacter": "\\E042"
+    },
+    "filter": {
+      "fontCharacter": "\\E017"
+    },
+    "gear": {
+      "fontCharacter": "\\E02C"
+    },
+    "git-branch": {
+      "fontCharacter": "\\E035"
+    },
+    "git-commit": {
+      "fontCharacter": "\\E05B"
+    },
+    "git-merge": {
+      "fontCharacter": "\\E05E"
+    },
+    "go-to-file": {
+      "fontCharacter": "\\E01E"
+    },
+    "history": {
+      "fontCharacter": "\\E018"
+    },
+    "home": {
+      "fontCharacter": "\\E019"
+    },
+    "kebab-vertical": {
+      "fontCharacter": "\\E022"
+    },
+    "keyboard": {
+      "fontCharacter": "\\E01A"
+    },
+    "layout": {
+      "fontCharacter": "\\E01B"
+    },
+    "lightbulb": {
+      "fontCharacter": "\\E005"
+    },
+    "lightbulb-autofix": {
+      "fontCharacter": "\\E005"
+    },
+    "list-flat": {
+      "fontCharacter": "\\E01D"
+    },
+    "list-tree": {
+      "fontCharacter": "\\E02D"
+    },
+    "lock": {
+      "fontCharacter": "\\E01F"
+    },
+    "markers-view-icon": {
+      "fontCharacter": "\\E057"
+    },
+    "menu": {
+      "fontCharacter": "\\E020"
+    },
+    "new-file": {
+      "fontCharacter": "\\E001"
+    },
+    "new-folder": {
+      "fontCharacter": "\\E003"
+    },
+    "notifications-view-icon": {
+      "fontCharacter": "\\E056"
+    },
+    "open-preview": {
+      "fontCharacter": "\\E004"
+    },
+    "outline-view-icon": {
+      "fontCharacter": "\\E059"
+    },
+    "output-view-icon": {
+      "fontCharacter": "\\E055"
+    },
+    "pin": {
+      "fontCharacter": "\\E023"
+    },
+    "pinned": {
+      "fontCharacter": "\\E024"
+    },
+    "play": {
+      "fontCharacter": "\\E04C"
+    },
+    "preview": {
+      "fontCharacter": "\\E004"
+    },
+    "question": {
+      "fontCharacter": "\\E025"
+    },
+    "redo": {
+      "fontCharacter": "\\E026"
+    },
+    "refresh": {
+      "fontCharacter": "\\E027"
+    },
+    "remove": {
+      "fontCharacter": "\\E028"
+    },
+    "replace": {
+      "fontCharacter": "\\E006"
+    },
+    "repo-fetch": {
+      "fontCharacter": "\\E05D"
+    },
+    "repo-pull": {
+      "fontCharacter": "\\E061"
+    },
+    "repo-push": {
+      "fontCharacter": "\\E05F"
+    },
+    "run": {
+      "fontCharacter": "\\E04C"
+    },
+    "run-all": {
+      "fontCharacter": "\\E007"
+    },
+    "run-view-icon": {
+      "fontCharacter": "\\E053"
+    },
+    "save": {
+      "fontCharacter": "\\E02A"
+    },
+    "save-all": {
+      "fontCharacter": "\\E02A"
+    },
+    "search": {
+      "fontCharacter": "\\E02B"
+    },
+    "search-view-icon": {
+      "fontCharacter": "\\E054"
+    },
+    "settings-gear": {
+      "fontCharacter": "\\E02C"
+    },
+    "settings-view-bar-icon": {
+      "fontCharacter": "\\E02C"
+    },
+    "source-control": {
+      "fontCharacter": "\\E035"
+    },
+    "source-control-view-icon": {
+      "fontCharacter": "\\E052"
+    },
+    "split-horizontal": {
       "fontCharacter": "\\E02F"
     },
-    "unlock": {
+    "split-vertical": {
+      "fontCharacter": "\\E02E"
+    },
+    "symbol-class": {
+      "fontCharacter": "\\E036"
+    },
+    "symbol-constant": {
+      "fontCharacter": "\\E037"
+    },
+    "symbol-enum": {
+      "fontCharacter": "\\E038"
+    },
+    "symbol-enum-member": {
+      "fontCharacter": "\\E037"
+    },
+    "symbol-event": {
+      "fontCharacter": "\\E03D"
+    },
+    "symbol-field": {
+      "fontCharacter": "\\E039"
+    },
+    "symbol-file": {
+      "fontCharacter": "\\E008"
+    },
+    "symbol-folder": {
+      "fontCharacter": "\\E03A"
+    },
+    "symbol-function": {
+      "fontCharacter": "\\E03B"
+    },
+    "symbol-interface": {
+      "fontCharacter": "\\E03C"
+    },
+    "symbol-key": {
+      "fontCharacter": "\\E043"
+    },
+    "symbol-method": {
+      "fontCharacter": "\\E03E"
+    },
+    "symbol-module": {
+      "fontCharacter": "\\E03F"
+    },
+    "symbol-namespace": {
+      "fontCharacter": "\\E040"
+    },
+    "symbol-package": {
+      "fontCharacter": "\\E040"
+    },
+    "symbol-parameter": {
+      "fontCharacter": "\\E041"
+    },
+    "symbol-property": {
+      "fontCharacter": "\\E043"
+    },
+    "symbol-structure": {
+      "fontCharacter": "\\E044"
+    },
+    "symbol-type-parameter": {
+      "fontCharacter": "\\E045"
+    },
+    "symbol-variable": {
+      "fontCharacter": "\\E046"
+    },
+    "target": {
+      "fontCharacter": "\\E01E"
+    },
+    "timeline-view-icon": {
+      "fontCharacter": "\\E018"
+    },
+    "trash": {
+      "fontCharacter": "\\E011"
+    },
+    "undo": {
       "fontCharacter": "\\E030"
+    },
+    "unintellij-abort": {
+      "fontCharacter": "\\E05A"
+    },
+    "unintellij-continue": {
+      "fontCharacter": "\\E000"
+    },
+    "unlock": {
+      "fontCharacter": "\\E031"
     }
   }
 }
