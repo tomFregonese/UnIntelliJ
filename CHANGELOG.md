@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Icons: each one is in the middle of its place. All of them were drawn too far to the left, by up to 7 pixels for the narrow ones (arrows of the trees, ⋮, close).
+- Branch: during a merge, rebase, cherry-pick or revert, Continue and Abort in the status bar have IntelliJ's icons, larger and thicker. Continue was a small character of the text font.
 - Database: the data source, database and schema of a SQL file are chosen in one tree, with a search, instead of up to three lists in a row; a database script asks for its database in the same tree. The databases shown in the tool window and their schemas are check boxes in a tree, applied at once. A server that does not answer shows its error under its name, and the rest of the menu stays usable. New Folder asks the name and the data sources in one dialog, and Move to Folder has the menu with a search. Versions of VS Code without such windows keep the previous lists.
 - Run/Debug Configurations: the menu of the Run widget is now IntelliJ's, in one window above the status bar (under the widget with Islands+): pinned and recent configurations, then all of them by type, folded, and a search in everything. The row under the mouse has Run, Debug (not for a database script), Stop when it runs, and ⋮ with Edit…, Delete… and Pin (also right-click, → and Enter, F4, Delete). Versions of VS Code without such windows keep the previous list.
 - Project: the menu of the project name is now IntelliJ's, in one window above the status bar (under the name with Islands+): search, foldable Open Projects and Recent Projects with the colored initials of each project, and a button (or the Delete key) that takes a project out of the recent ones. Versions of VS Code without such windows keep the previous list.
