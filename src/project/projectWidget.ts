@@ -96,7 +96,7 @@ export class ProjectWidget implements vscode.Disposable {
             await vscode.commands.executeCommand('_workbench.removeFromRecentlyOpened', uri);
             return this.groups();
           };
-          return { ...row, run: () => openProject(this.windows, uri), buttons: [{ icon: 'close', label: t('Remove from Recent Projects'), key: 'Delete', run: remove }] };
+          return { ...row, run: () => openProject(this.windows, uri), buttons: [{ icon: 'close', label: t('Remove from Recent Projects'), key: 'Delete', update: remove }] };
         }),
       },
     ];
