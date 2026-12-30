@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Commit: the buttons of the toolbar (Refresh, Rollback, Show Diff, New Changelist) keep their width and the space between them when the name of the branch is long. They were squeezed against each other.
+- Commit: Ctrl/Cmd+A in the list of changes selects the files, and no longer the texts of the whole view (Amend, Commit, the name of the branch).
 - Icons: the round parts, such as the circles of the branch icon, are round. They were drawn almost square.
 
 ## 0.14.0
