@@ -44,7 +44,7 @@ const isChanged = (): boolean => !states().every((s) => s.yours === 'open' && s.
 
 // --- Around the columns ----------------------------------------------------------------------------
 
-const shortcuts = isMac ? { yours: '⌃⇧→', theirs: '⌃⇧←', ignore: '⌃⇧⌫', apply: '⌘⏎' } : { yours: 'Alt+Shift+→', theirs: 'Alt+Shift+←', ignore: 'Alt+Shift+Backspace', apply: 'Ctrl+Enter' };
+const shortcuts = isMac ? { yours: '⌃⌥R', theirs: '⌃⌥A', ignore: '⌃⇧⌫', apply: '⌘⏎' } : { yours: 'Ctrl+Alt+R', theirs: 'Ctrl+Alt+A', ignore: 'Alt+Shift+Backspace', apply: 'Ctrl+Enter' };
 
 function iconButton(icon: string, title: string, onClick: () => void): HTMLButtonElement {
   return h('button', { className: `tool icon icon-${icon}`, title, 'aria-label': title, onClick });
@@ -468,6 +468,8 @@ document.addEventListener(
       return;
     }
     const { key, shiftKey, ctrlKey, metaKey, altKey } = event;
+    // By the letter of the key on any keyboard: with Option, `key` is what it types. AltGr is Ctrl and Alt on Windows, and types a character.
+    const letter = ctrlKey && altKey && !shiftKey && !metaKey && !event.getModifierState('AltGraph') ? String.fromCharCode(event.keyCode) : undefined;
     const ofBlock = shiftKey && !metaKey && (isMac ? ctrlKey && !altKey : altKey && !ctrlKey);
     const plain = !ctrlKey && !metaKey && !altKey;
     const here = blockHere();
@@ -479,9 +481,11 @@ document.addEventListener(
           ? () => void cancel()
           : key === 'Enter' && (isMac ? metaKey : ctrlKey)
             ? () => void apply()
-            : ofBlock
-              ? { ArrowRight: onBlock(() => take(here, 'yours')), ArrowLeft: onBlock(() => take(here, 'theirs')), Backspace: onBlock(() => ignore(here, SIDES)) }[key]
-              : undefined;
+            : letter === 'R' || letter === 'A'
+              ? onBlock(() => take(here, letter === 'R' ? 'yours' : 'theirs'))
+              : ofBlock && key === 'Backspace'
+                ? onBlock(() => ignore(here, SIDES))
+                : undefined;
     if (action) {
       action();
       event.preventDefault();

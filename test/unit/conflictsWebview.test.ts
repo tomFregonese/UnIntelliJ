@@ -58,4 +58,12 @@ describe('Conflicts dialog webview', () => {
     await deliver({ files: [] });
     expect(document.querySelector('.empty')!.textContent).toBe('No merge conflicts.');
   });
+  it('still offers to go on with the operation once the conflicts were resolved elsewhere', async () => {
+    await deliver({ operation: 'rebase', files: [] });
+    expect(document.querySelector('.heading')!.textContent).toBe('All conflicts are resolved.');
+    button('Continue Rebase').click();
+    expect(sent.at(-1)).toEqual({ type: 'continue' });
+    button('Abort Rebase').click();
+    expect(sent.at(-1)).toEqual({ type: 'abort' });
+  });
 });

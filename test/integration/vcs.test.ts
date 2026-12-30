@@ -991,6 +991,44 @@ suite('Version control', function () {
       assert.strictEqual(git('log', '-1', '--format=%s').trim(), 'Topic b');
     });
 
+    test('a rebase that stops warns once, and the merge tool has the branch rebased onto on the left', async function () {
+      if (!isSupported()) {
+        this.skip();
+      }
+      git('checkout', '-b', 'both-add', 'base');
+      commitFile('added.txt', 'same\ntopic\n', 'Add on the topic');
+      git('checkout', 'main');
+      commitFile('added.txt', 'same\nmain\n', 'Add on main');
+      git('checkout', 'both-add');
+      const { showWarningMessage } = vscode.window;
+      const warnings: string[] = [];
+      vscode.window.showWarningMessage = ((message: string) => {
+        warnings.push(message);
+        return Promise.resolve(undefined);
+      }) as typeof showWarningMessage;
+      const tool = new MergeWindow(service(), api.searchEverywhere['windows']!['windows']);
+      try {
+        stopping('rebase', 'main');
+        await stoppedOn('rebase', ['added.txt']);
+        await eventually('a warning', () => warnings.length > 0);
+        const outcome = tool.merge(file('added.txt'));
+        await eventually('the merge tool open', () => tool['current']?.['page']?.['ready'] === true);
+        const { base, yours, theirs } = tool['current']!['versions'];
+        assert.deepStrictEqual([base, yours, theirs], [undefined, ['same', 'main', ''], ['same', 'topic', '']]);
+        await tool['current']!['receive']({ type: 'resolve', resolution: { text: 'same\nmain\ntopic\n' }, overwrite: false });
+        assert.strictEqual(await outcome, 'resolved');
+      } finally {
+        tool.dispose();
+        vscode.window.showWarningMessage = showWarningMessage;
+      }
+      assert.deepStrictEqual(warnings, ['Rebase stopped on conflicts in 1 file']);
+      await service().runOperation('continue');
+      assert.strictEqual(service().operation, undefined);
+      assert.strictEqual(git('show', 'HEAD:added.txt'), 'same\nmain\ntopic\n');
+      assert.strictEqual(git('log', '-1', '--format=%s').trim(), 'Add on the topic');
+      assert.strictEqual(git('status', '--porcelain').trim(), '');
+    });
+
     test('aborting a rebase gives the branch back as it was', async () => {
       git('checkout', '-b', 'abort-me', 'base');
       commitFile('a.txt', 'mine\n', 'Mine');
@@ -1108,6 +1146,32 @@ suite('Version control', function () {
       const written = (await service().conflictFiles(stages)).map((content) => withoutLabels(content.toString()));
       assert.ok(written.includes(withoutLabels(readFileSync(file('c.txt'), 'utf8'))));
       assert.ok(!written.includes(withoutLabels(readFileSync(file('c.txt'), 'utf8').replace('yours', 'mine'))));
+    });
+
+    test('the Conflicts window goes on after conflicts resolved in a terminal, and closes once the rebase is over', async () => {
+      const tabs = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter(({ input }) => input instanceof vscode.TabInputWebview && input.viewType.endsWith('unintellij.conflicts'));
+      const conflicting = async (name: string) => {
+        git('checkout', '-b', name, 'base');
+        commitFile('a.txt', `${name}\n`, `Change on ${name}`);
+        git('checkout', 'main');
+        commitFile('a.txt', `main for ${name}\n`, 'Change on main');
+        git('checkout', name);
+        stopping('rebase', 'main');
+        await stoppedOn('rebase', ['a.txt']);
+        await vscode.commands.executeCommand('unintellij.git.resolveConflicts');
+        await eventually('Conflicts open', () => tabs().length === 1);
+      };
+      await conflicting('continued');
+      git('checkout', '--theirs', 'a.txt');
+      git('add', 'a.txt');
+      await vscode.commands.executeCommand('unintellij.git.continueOperation');
+      assert.strictEqual(service().operation, undefined);
+      assert.strictEqual(git('log', '-1', '--format=%s').trim(), 'Change on continued');
+      await eventually('Conflicts closed', () => tabs().length === 0);
+
+      await conflicting('aborted');
+      await service().runOperation('abort');
+      await eventually('Conflicts closed', () => tabs().length === 0);
     });
 
     test('the view that Git opens after a merge is the Commit tool window', async () => {

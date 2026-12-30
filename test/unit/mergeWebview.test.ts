@@ -21,6 +21,7 @@ const key = (name: string, options: KeyboardEventInit = {}) => {
 };
 /** As on Windows: jsdom's platform is not a Mac. */
 const onBlock = { altKey: true, shiftKey: true };
+const take = (letter: 'r' | 'a', options: KeyboardEventInit = {}) => key(letter, { ctrlKey: true, altKey: true, keyCode: letter.toUpperCase().charCodeAt(0), ...options });
 const undo = () => key('z', { ctrlKey: true });
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const resolved = () => sent.filter((message) => message.type === 'resolve');
@@ -90,18 +91,34 @@ describe('Merge tool webview', () => {
   });
 
   it('is done with the keyboard alone', () => {
-    key('ArrowRight', onBlock);
+    take('r');
     expect(text()).toBe('a\nB1\nc\nd\ne\nf\n');
-    key('ArrowLeft', onBlock);
+    take('a');
     expect(text()).toBe('a\nB1\nB2\nc\nd\ne\nf\n');
     key('F7');
     key('Backspace', onBlock);
     key('F7');
-    key('ArrowLeft', onBlock);
+    take('a');
     expect(text()).toBe('a\nB1\nB2\nc\nd\ne\nF\n');
     expect(counter()).toBe('All changes have been processed');
     key('Enter', { ctrlKey: true });
     expect(resolved()).toEqual([{ type: 'resolve', resolution: { text: 'a\nB1\nB2\nc\nd\ne\nF\n' }, overwrite: false }]);
+  });
+
+  it('takes a side by the letter of the key, not by its place nor by what it types', () => {
+    // macOS with a French keyboard: A is where Q is on others, and Option types another letter.
+    expect(take('a', { key: 'æ', code: 'KeyQ' }).defaultPrevented).toBe(true);
+    expect(text()).toBe('a\nB2\nc\nd\ne\nf\n');
+    expect(take('r', { key: '®', code: 'KeyR' }).defaultPrevented).toBe(true);
+    expect(text()).toBe('a\nB2\nB1\nc\nd\ne\nf\n');
+  });
+
+  it('leaves to the editor the characters typed with AltGr', () => {
+    // Ctrl and Alt together on Windows.
+    expect(take('a', { key: 'ą', modifierAltGraph: true }).defaultPrevented).toBe(false);
+    expect(key('@', { ctrlKey: true, altKey: true, keyCode: 48, modifierAltGraph: true }).defaultPrevented).toBe(false);
+    expect(key('€', { ctrlKey: true, altKey: true, keyCode: 69 }).defaultPrevented).toBe(false);
+    expect(text()).toBe(VERSIONS[0]);
   });
 
   it('undoes a block that was ignored, which changes no text', () => {

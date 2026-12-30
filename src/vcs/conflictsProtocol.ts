@@ -21,6 +21,9 @@ export interface ConflictsModel {
 export type FromConflictsView =
   | { type: 'ready' }
   | { type: 'accept'; side: Side; paths: string[] }
-  | { type: 'merge'; path: string };
+  | { type: 'merge'; path: string }
+  /** Of the operation under way, once there is no conflict left. */
+  | { type: 'continue' }
+  | { type: 'abort' };
 
 export type ToConflictsView = { type: 'model'; model: ConflictsModel };
