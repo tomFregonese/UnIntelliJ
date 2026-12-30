@@ -27,14 +27,16 @@ export interface RunConfigsModel {
   packages: PackageInfo[];
   targets: TargetInfo[];
   launches: LaunchInfo[];
-  /** Configuration to select first. */
+  /** Configuration to select. */
   selected?: string;
 }
 
 export type ToRunWebview =
   | { type: 'model'; model: RunConfigsModel }
   /** File chosen for a Database Script configuration. */
-  | { type: 'file'; id: string; file: string };
+  | { type: 'file'; id: string; file: string }
+  /** Deleted elsewhere: Apply must not bring it back. */
+  | { type: 'removed'; id: string };
 
 export type FromRunWebview =
   | { type: 'ready' }

@@ -100,4 +100,125 @@ describe('Menu page', () => {
       { type: 'fold', label: 'Local', folded: true },
     ]);
   });
+
+  describe('buttons of a row', () => {
+    const remove = { icon: 'close', label: 'Remove', key: 'Delete' };
+    const projects = (...names: string[]): RowGroup[] => [{ rows: [{ label: 'Open…' }] }, { label: 'Recent', rows: names.map((label) => ({ label, avatar: { text: '<i>', color: 3 }, buttons: [remove] })) }];
+
+    beforeEach(() => deliver({ type: 'menu', placeholder: 'Search', groups: projects('shop-api', 'shop-web', 'demo') }));
+
+    it('shows the avatar in place of the icon, as text', () => {
+      expect(line('demo').querySelector('.avatar-3')!.textContent).toBe('<i>');
+      expect(line('demo').querySelector('.icon:not(.button)')).toBeNull();
+      expect(line('Open…').querySelectorAll('.icon')).toHaveLength(1); // its own: nothing to align without a detail
+    });
+
+    it('presses a button without running its row, and keeps the search and the place in the list', () => {
+      type('shop');
+      line('shop-web').querySelector<HTMLElement>('.button')!.click();
+      expect(sent).toEqual([{ type: 'button', row: 2, button: 0 }]);
+      deliver({ type: 'update', groups: projects('shop-api', 'demo') });
+      expect(visible()).toEqual(['Recent', 'shop-api']);
+      expect(selected()).toBe('shop-api');
+    });
+
+    it('selects the next row once one is removed', () => {
+      press('ArrowDown', 'ArrowDown', 'Delete');
+      expect(sent).toEqual([{ type: 'button', row: 1, button: 0 }]);
+      deliver({ type: 'update', groups: projects('shop-web', 'demo') });
+      expect(selected()).toBe('shop-web');
+    });
+
+    it('does nothing on rows that may be gone, until the answer', () => {
+      press('ArrowDown', 'ArrowDown', 'Delete', 'Delete', 'Enter');
+      line('demo').click();
+      line('demo').querySelector<HTMLElement>('.button')!.click();
+      expect(sent).toHaveLength(1);
+      deliver({ type: 'update', groups: projects('shop-web', 'demo') });
+      press('Enter');
+      expect(sent.slice(1)).toEqual([{ type: 'run', row: 2 }]);
+    });
+
+    it('leaves the key to the field where it has text to delete, and to rows without buttons', () => {
+      press('Delete');
+      type('shop');
+      input().setSelectionRange(0, 0);
+      press('Delete');
+      input().setSelectionRange(4, 4);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', repeat: true }));
+      expect(sent).toEqual([]);
+    });
+
+    it('leaves the place of a button only next to a detail', () => {
+      const rows = [{ label: 'aligned', detail: '/projects/a' }, { label: 'whole' }, { label: 'shop', detail: '/projects/b', buttons: [remove] }];
+      deliver({ type: 'menu', placeholder: 'Search', groups: [{ rows }] });
+      expect(['aligned', 'whole'].map((label) => line(label).querySelectorAll('.icon').length)).toEqual([2, 1]);
+    });
+  });
+
+  describe('rows with a menu of their own beside what they do', () => {
+    const buttons = [{ icon: 'play', label: 'Run' }, { icon: 'debug-alt', label: 'Debug' }];
+    const row = (label: string, more: object = {}) => ({ label, buttons, hasMore: true, keys: ['F4'], foundDetail: `npm ${label}`, ...more });
+    const configurations: RowGroup[] = [
+      { label: 'Recent', fixed: true, rows: [row('start', { selected: true })] },
+      { label: 'All', count: 3, rows: [row('start', { section: 'npm', repeated: true }), row('test', { section: 'npm' }), row('Server', { section: 'launch' })] },
+    ];
+    const current = () => document.querySelector('.button.current')?.getAttribute('title');
+    const detail = (label: string) => line(label).querySelector('.detail')!.textContent;
+
+    beforeEach(() => deliver({ type: 'menu', placeholder: 'Search', groups: configurations }));
+
+    it('starts from the row told, and goes through the buttons to the menu with the arrows', () => {
+      expect(selected()).toBe('start');
+      press('ArrowRight', 'ArrowRight');
+      expect(current()).toBe('Debug');
+      press('Enter');
+      expect(sent).toEqual([{ type: 'button', row: 0, button: 1 }]);
+      deliver({ type: 'menu', placeholder: 'Search', groups: configurations });
+      press('ArrowRight', 'ArrowLeft');
+      expect(current()).toBeUndefined();
+      press('ArrowRight', 'ArrowRight', 'ArrowRight');
+      expect(sent.slice(1)).toEqual([{ type: 'submenu', row: 0 }]);
+    });
+
+    it('opens the menu with its button or a right click, and runs the row with a click', () => {
+      line('test').querySelector<HTMLElement>('.button:last-child')!.click();
+      line('Server').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+      line('test').click();
+      expect(sent).toEqual([{ type: 'submenu', row: 2 }, { type: 'submenu', row: 3 }, { type: 'run', row: 2 }]);
+    });
+
+    it('chooses in the menu with a key, without opening it', () => {
+      press('F4', 'F4', 'F3');
+      expect(sent).toEqual([{ type: 'key', row: 0, key: 'F4' }]);
+    });
+
+    it('shows details only while searching, and a row that is there twice only once', () => {
+      expect(detail('test')).toBe('');
+      type('npm');
+      expect(visible()).toEqual(['start', 'All', 'test', 'Server']);
+      expect(detail('test')).toBe('npm test');
+      type('');
+      expect(detail('test')).toBe('');
+      expect(visible()).toHaveLength(5);
+    });
+
+    it('draws a line between sections, does not go to a caption, and folds by the title without its count', () => {
+      const separated = [...document.querySelectorAll('.separated .label')].map((e) => e.textContent);
+      expect(separated).toEqual(['Server']);
+      press('ArrowUp');
+      expect(selected()).toBe('Server');
+      press('ArrowUp', 'ArrowUp', 'ArrowUp', 'Enter');
+      expect(sent).toEqual([{ type: 'fold', label: 'All', folded: true }]);
+    });
+
+    it('follows the row that the new rows tell', () => {
+      line('test').querySelector<HTMLElement>('.button:last-child')!.click();
+      deliver({ type: 'submenu', row: 2, groups: [{ rows: [{ label: 'Pin' }] }] });
+      press('Enter', 'Enter');
+      expect(sent.slice(1)).toEqual([{ type: 'run', row: 2, sub: 0 }]);
+      deliver({ type: 'update', groups: [{ label: 'Pinned', fixed: true, rows: [row('test', { selected: true })] }, ...configurations.slice(1)] });
+      expect([submenuShown(), selected(), document.querySelector('.selected')!.closest('.group')!.firstChild!.textContent]).toEqual([false, 'test', 'Pinned']);
+    });
+  });
 });

@@ -98,3 +98,25 @@ export const MAX_MAVEN_RUNS = 5;
 export function rememberMavenRun(runs: readonly MavenRunData[], run: MavenRunData): MavenRunData[] {
   return [run, ...runs.filter((r) => r.id !== run.id)].slice(0, MAX_MAVEN_RUNS);
 }
+
+/** Configurations started, the last one first, and pinned ones, by id. */
+export const HISTORY_KEY = 'run.history';
+export const PINNED_KEY = 'run.pinned';
+/** How many recent configurations the menu shows; with fewer configurations than that, it shows them all instead. */
+const RECENT_LIMIT = 5;
+
+/** Longer than what shows: pinned and deleted configurations leave room for others. */
+export function rememberStart(history: readonly string[], id: string, pinned: number): string[] {
+  return [id, ...history.filter((other) => other !== id)].slice(0, pinned + 2 * RECENT_LIMIT);
+}
+
+export const togglePin = (pinned: readonly string[], id: string): string[] => (pinned.includes(id) ? pinned.filter((other) => other !== id) : [...pinned, id]);
+
+/** What the menu shows above all the configurations. These fold when `folds`. */
+export function arrangeMenu<T extends { id: string }>(all: readonly T[], pinnedIds: readonly string[], history: readonly string[]): { pinned: T[]; recent: T[]; folds: boolean } {
+  const find = (ids: readonly string[]): T[] => ids.flatMap((id) => all.find((c) => c.id === id) ?? []);
+  const pinned = find(pinnedIds);
+  const recent = find(history.filter((id) => !pinnedIds.includes(id))).slice(0, RECENT_LIMIT);
+  const folds = pinned.length + recent.length > 0 && all.length >= RECENT_LIMIT;
+  return { pinned, recent: folds ? recent : [], folds };
+}
