@@ -548,14 +548,29 @@ suite('Version control', function () {
     const windows = () => api.searchEverywhere['windows']!['windows'];
     const menu = { title: 'Menu', placeholder: 'Search', groups: [{ items: [{ label: 'One', run: () => 1 }] }], entry: 'unintellij.branch.name' };
     const pages = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter(({ input }) => (input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText) && input.uri.scheme.startsWith('unintellij-search'));
+    /** Opens the menu and waits for its page. The first one of a window opens twice, to learn the height: closed in between, it would come back. */
+    const openMenu = async (target = windows()) => {
+      const { started } = target;
+      let isStarted = false;
+      target.started = () => {
+        isStarted = true;
+        started.call(target);
+      };
+      try {
+        const choice = chooseInMenu(target, menu);
+        await eventually('the menu is open and placed', () => isStarted && pages().length === 1);
+        return { choice };
+      } finally {
+        delete (target as unknown as { started?: unknown }).started;
+      }
+    };
 
     test('a menu closed without a choice gives the editor back, and leaves no window behind', async function () {
       if (!isSupported()) {
         this.skip();
       }
       await vscode.window.showTextDocument(vscode.Uri.file(file('a.txt')));
-      const choice = chooseInMenu(windows(), menu);
-      await eventually('the menu is open and placed', () => windows().height !== undefined && pages().length === 1);
+      const { choice } = await openMenu();
       await vscode.window.tabGroups.close(pages());
       assert.strictEqual(await choice, undefined);
       assert.strictEqual(pages().length, 0);
@@ -573,8 +588,7 @@ suite('Version control', function () {
         await new Promise(() => undefined);
       };
       try {
-        const choice = chooseInMenu(target, menu);
-        await eventually('the menu is open', () => pages().length === 1);
+        const { choice } = await openMenu(target);
         await vscode.window.tabGroups.close(pages());
         assert.strictEqual(await choice, undefined);
       } finally {
