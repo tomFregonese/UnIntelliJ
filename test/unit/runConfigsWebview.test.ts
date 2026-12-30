@@ -70,4 +70,15 @@ describe('Run/Debug Configurations webview', () => {
     receive({ type: 'removed', id: 'n' });
     expect(saved().map((c) => c.id)).toEqual([id]);
   });
+
+  it('keeps unsaved changes when another configuration is asked for', () => {
+    const script: SavedConfigData = { kind: 'sql', id: 's', name: 'wipe', file: '/wipe.sql', sourceId: '', database: '', schema: '' };
+    receive({ type: 'model', model: { ...model, configs: [npm, script], selected: 'n' } });
+    const name = () => document.querySelector<HTMLInputElement>('.group input')!;
+    name().value = 'serve';
+    name().dispatchEvent(new Event('input'));
+    receive({ type: 'model', model: { ...model, configs: [npm, script], selected: 's' } });
+    expect(name().value).toBe('wipe');
+    expect(saved()).toEqual([{ ...npm, name: 'serve' }, script]);
+  });
 });

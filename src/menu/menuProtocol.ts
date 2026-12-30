@@ -27,8 +27,11 @@ export interface MenuRow {
   badges?: { text: string; color: string }[];
   /** Dimmed, on the right: a shortcut, a location. */
   detail?: string;
-  /** Null leaves the place empty: a button is in the same column on every row. */
-  buttons?: (RowButton | null)[];
+  /** The same, seen only while searching, and searched too. */
+  foundDetail?: string;
+  /** Under the mouse: the label when absent. */
+  tooltip?: string;
+  buttons?: RowButton[];
   /** Opens a menu of its own. */
   hasSubmenu?: boolean;
   /** Has rows below it, asked for the first time that it opens. */
@@ -37,15 +40,27 @@ export interface MenuRow {
   open?: boolean;
   /** With a check box: choosing the row checks it or not, and the menu stays open. */
   checked?: boolean;
+  /** Runs, and has a menu of its own too: behind a last button, a right click or Right. */
+  hasMore?: boolean;
+  /** The keys that choose in that menu without opening it (`KeyboardEvent.key`). */
+  keys?: string[];
   /** Does nothing: only there to be read. */
   inert?: boolean;
-  /** The one to start from, when the menu opens. */
+  /** A line separates the sections of a group. */
+  section?: string;
+  /** Also above in the menu: a search does not show it twice. */
+  repeated?: boolean;
+  /** The one to start from, when the menu opens or its rows are new. */
   selected?: boolean;
 }
 
 export interface RowGroup {
   /** With a title, the group can be folded. Without, a line separates it from the one above. */
   label?: string;
+  /** The title is only there to be read: the group does not fold. */
+  fixed?: boolean;
+  /** Dimmed, after the title. */
+  count?: number;
   folded?: boolean;
   rows: MenuRow[];
 }
@@ -67,6 +82,7 @@ export type FromMenuPage =
   | { type: 'check'; row: number }
   | { type: 'run'; row: number; /** In the submenu of the row. */ sub?: number }
   | { type: 'button'; row: number; button: number }
+  | { type: 'key'; row: number; key: string }
   | { type: 'fold'; label: string; folded: boolean };
 
 /** Where the words typed are in the text, as [start, end] ranges in order; undefined when one is missing. */
