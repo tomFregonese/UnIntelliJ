@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Compare with (in the actions of a branch) opens IntelliJ's comparison in an editor tab: the commits of each branch that the other does not have, the files and message of the commit selected, the diff of a file in a tab with a click, and the total difference between the two branches. All the commits can be reached, 200 at a time, and the tab follows the branches when they move.
+- Diffs stay side by side in a narrow editor, like IntelliJ: VS Code put both versions in one column below 900 pixels, so on a small screen or next to an open tool window. The setting `diffEditor.useInlineViewWhenSpaceIsLimited` brings that back.
+- Git log: the diff of a file opens as a tab of the current editor, and no longer splits the window in two.
 - Icons: each one is in the middle of its place. All of them were drawn too far to the left, by up to 7 pixels for the narrow ones (arrows of the trees, ⋮, close).
 - Branch: during a merge, rebase, cherry-pick or revert, Continue and Abort in the status bar have IntelliJ's icons, larger and thicker. Continue was a small character of the text font.
 - Database: the data source, database and schema of a SQL file are chosen in one tree, with a search, instead of up to three lists in a row; a database script asks for its database in the same tree. The databases shown in the tool window and their schemas are check boxes in a tree, applied at once. A server that does not answer shows its error under its name, and the rest of the menu stays usable. New Folder asks the name and the data sources in one dialog, and Move to Folder has the menu with a search. Versions of VS Code without such windows keep the previous lists.

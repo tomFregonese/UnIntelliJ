@@ -294,6 +294,7 @@ export const INTELLIJ_DEFAULTS: readonly { key: string; value: unknown; reason: 
   { key: 'debug.console.fontFamily', value: EDITOR_FONT, reason: 'Console uses the editor font' },
   { key: 'breadcrumbs.enabled', value: false, reason: 'The navigation bar is in the status bar, bottom left' },
   { key: 'diffEditor.renderSideBySide', value: true, reason: 'Side-by-side diff like IntelliJ' },
+  { key: 'diffEditor.useInlineViewWhenSpaceIsLimited', value: false, reason: 'Side by side in a narrow editor too, like IntelliJ' },
   { key: 'diffEditor.renderMarginRevertIcon', value: true, reason: 'Per-block revert arrows between the two sides (IntelliJ >> / <<)' },
   { key: 'diffEditor.ignoreTrimWhitespace', value: false, reason: 'Whitespace changes are shown, IntelliJ default' },
   { key: 'diffEditor.hideUnchangedRegions.enabled', value: false, reason: 'Whole file shown, like IntelliJ' },
