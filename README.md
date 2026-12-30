@@ -123,6 +123,9 @@ left stripe.
 
 ![Without and with Islands+: usages](docs/images/islands-plus-usages.gif)
 
+**Notifications like IntelliJ's**, also those of VS Code and of the other extensions: rounded frame, filled icons, bold
+title, actions as links.
+
 ### What it changes on your machine
 
 VS Code has no API to change the *shape* of its interface. Islands+ (off by default: UnIntelliJ offers it once, and it can be turned on in Settings › Appearance) adds a stylesheet and a small

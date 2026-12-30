@@ -1,11 +1,14 @@
 /** Commits on the left, the files and message of the selected one on the right: Push Commits and Compare Branches. */
 import { t } from '../i18n/i18n';
-import type { FromCommitPane, PaneCommit, PaneDetails, PaneFile } from '../vcs/commitPaneProtocol';
+import type { FromCommitPane, PaneCommit, PaneDetails, PaneFile, PaneSide } from '../vcs/commitPaneProtocol';
 import { h } from './results/dom';
 
 const icons = document.body.dataset.icons ?? '';
 
 export const count = (n: number, one: string, several: string): string => (n === 1 ? t(one) : t(several, n));
+
+/** How many commits a list has, and shows when that is less. */
+export const listed = (shown: number, all: number): string => (shown < all ? t('{0} of {1} commits', shown, all) : count(all, '1 commit', '{0} commits'));
 
 export class CommitPane {
   /** Its rows, of class `row`, are the commits (`data-hash`), and one for all of them (an empty `data-hash`). */
@@ -16,6 +19,8 @@ export class CommitPane {
   private commits: readonly PaneCommit[] = [];
   private details: PaneDetails | undefined;
   private selected: string | undefined;
+  /** The list that the user asked more commits of. */
+  private asked: PaneSide | undefined;
   /** The list the user was in. */
   private last = this.list;
 
@@ -44,6 +49,25 @@ export class CommitPane {
   update(commits: readonly PaneCommit[]): void {
     this.commits = commits;
     this.mark();
+    // The button was replaced: the next one takes the keyboard, and the list stays where it is.
+    if (document.activeElement === document.body) {
+      this.list.querySelector<HTMLElement>(`.more[data-side="${this.asked}"]`)?.focus({ preventScroll: true });
+    }
+    this.asked = undefined;
+  }
+
+  /** The end of a list that has more commits. */
+  moreButton(side: PaneSide): HTMLElement {
+    // Not disabled while it loads: it would lose the keyboard, and Enter would go to the page.
+    const onClick = (): void => {
+      if (button.getAttribute('aria-disabled') !== 'true') {
+        button.setAttribute('aria-disabled', 'true');
+        this.asked = side;
+        this.post({ type: 'more', side });
+      }
+    };
+    const button = h('button', { className: 'more', 'data-side': String(side), onClick }, t('Load more commits'));
+    return button;
   }
 
   /** Selects a commit, or all of them, and asks for its files even if it was selected already. */
@@ -53,6 +77,7 @@ export class CommitPane {
     this.post({ type: 'select', hash: this.selected });
     this.renderDetails();
     this.mark();
+    this.list.querySelector('.row.selected')?.scrollIntoView({ block: 'nearest' });
   }
 
   select(hash: string | undefined): void {
@@ -111,6 +136,7 @@ export class CommitPane {
 
   private selectFile(index: number): void {
     this.files.querySelectorAll<HTMLElement>('.file').forEach((row, i) => markRow(row, i === index));
+    this.files.querySelector('.selected')?.scrollIntoView({ block: 'nearest' });
   }
 
   private fileRow(file: PaneFile, index: number): HTMLElement {
@@ -149,7 +175,4 @@ export class CommitPane {
 function markRow(row: HTMLElement, on: boolean): void {
   row.classList.toggle('selected', on);
   row.setAttribute('aria-selected', String(on));
-  if (on) {
-    row.scrollIntoView({ block: 'nearest' });
-  }
 }

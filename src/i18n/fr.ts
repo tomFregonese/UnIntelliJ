@@ -1039,7 +1039,7 @@ export const FR: Record<string, string> = {
   "Ctrl+click from an HTML class or id to its CSS selector": "Ctrl+clic d'une classe ou d'un id HTML vers son sélecteur CSS",
   "Install Java Extensions…": "Installer les extensions Java…",
   "Not Now": "Pas maintenant",
-  "{0} installed.": "{0} : installé.",
+  "$(check) {0} installed.": "$(check) {0} : installé.",
   "{0} could not be installed: {1}": "{0} n'a pas pu être installé : {1}",
   "Download .vsix": "Télécharger le .vsix",
   "Database: Speed Search": "Base de données : recherche rapide",

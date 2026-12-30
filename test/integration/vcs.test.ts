@@ -10,7 +10,7 @@ import { CommitView } from '../../src/vcs/commitView';
 import { CompareTab } from '../../src/vcs/compareTab';
 import type { ToComparePage } from '../../src/vcs/compareProtocol';
 import { GitLogView } from '../../src/vcs/gitLogView';
-import { PushWindow, pushState } from '../../src/vcs/pushWindow';
+import { PushWindow, pushContent } from '../../src/vcs/pushWindow';
 import { isSupported, ModalPage, type ModalWindows } from '../../src/window/modalWindows';
 
 const EXTENSION_ID = 'TomFregonese.UnIntelliJ';
@@ -544,15 +544,15 @@ suite('Version control', function () {
     });
 
     test('after a rebase: the commits of the other branch are told apart, and nothing is lost by a force push', async () => {
-      const state = await pushState(service(), target);
-      assert.deepStrictEqual([subjects(state.outgoing), subjects(state.incoming)], [['Mine', 'Other *'], ['Mine *']]);
-      const fresh = await pushState(service(), { ...target, isNew: true });
-      assert.deepStrictEqual([subjects(fresh.outgoing), subjects(fresh.incoming)], [['Mine'], []]);
+      const { state } = await pushContent(service(), target);
+      assert.deepStrictEqual([...state.sides.map(({ commits }) => subjects(commits))], [['Mine', 'Other *'], ['Mine *']]);
+      const { state: fresh } = await pushContent(service(), { ...target, isNew: true });
+      assert.deepStrictEqual([...fresh.sides.map(({ commits }) => subjects(commits))], [['Mine'], []]);
     });
 
     test('a force push stops when the branch has changed since the window was shown', async () => {
       const pushed: boolean[] = [];
-      const window = new PushWindow(service(), { forget: () => undefined, unavailable: true } as unknown as ModalWindows, await pushState(service(), target), async (force) => pushed.push(force), async () => true, (error) => assert.fail(String(error)));
+      const window = new PushWindow(service(), { forget: () => undefined, unavailable: true } as unknown as ModalWindows, await pushContent(service(), target), async (force) => pushed.push(force), async () => true, (error) => assert.fail(String(error)));
       assert.deepStrictEqual((await window['details'](undefined)).files.map((f) => `${f.status} ${f.path}`), ['A mine.txt', 'A other.txt']);
       commitFile('late.txt', '1\n', 'Late');
       await window['force']();
@@ -561,17 +561,55 @@ suite('Version control', function () {
       assert.deepStrictEqual(pushed, [true]);
     });
 
+    test('counts and reaches all the commits of a long branch, already pushed or new', async () => {
+      const MANY = 405;
+      git('checkout', '-b', 'long', 'main');
+      try {
+        writeFileSync(file('first.txt'), '1\n');
+        git('add', 'first.txt');
+        git('commit', '-m', 'Long 1');
+        for (let i = 2; i <= MANY; i++) {
+          git('commit', '--allow-empty', '-m', `Long ${i}`);
+        }
+        git('update-ref', 'refs/remotes/origin/long', 'main');
+        for (const isNew of [false, true]) {
+          if (isNew) {
+            git('update-ref', '-d', 'refs/remotes/origin/long');
+          }
+          const pushed: boolean[] = [];
+          const window = new PushWindow(service(), { forget: () => undefined, unavailable: true } as unknown as ModalWindows, await pushContent(service(), { ...target, branch: 'long', isNew }), async (force) => pushed.push(force), async () => true, (error) => assert.fail(String(error)));
+          const { commits, total, known } = window['state'].sides[0];
+          assert.deepStrictEqual([commits.length, total, known], [200, MANY, 0]);
+          assert.deepStrictEqual((await window['details'](undefined)).files.map((f) => f.path), ['first.txt']);
+          await window['receive']({ type: 'more', side: 0 });
+          await window['receive']({ type: 'more', side: 0 });
+          assert.deepStrictEqual(commits.map((c) => c.subject), Array.from({ length: MANY }, (_, i) => `Long ${MANY - i}`));
+          await window['force']();
+          assert.deepStrictEqual(pushed, [true], 'the commits listed since are not a change');
+        }
+        // A change under the commits listed.
+        const window = new PushWindow(service(), { forget: () => undefined, unavailable: true } as unknown as ModalWindows, await pushContent(service(), { ...target, branch: 'long', isNew: true }), async () => assert.fail('pushed'), async () => true, (error) => assert.fail(String(error)));
+        git('update-ref', 'refs/remotes/origin/other-long', 'long~300');
+        await window['force']();
+        assert.strictEqual(window['state'].sides[0].total, 300);
+      } finally {
+        git('update-ref', '-d', 'refs/remotes/origin/other-long');
+        git('checkout', '-f', 'mine');
+        git('branch', '-D', 'long');
+      }
+    });
+
     test('another remote shows its own commits, and takes the push', async () => {
       git('remote', 'add', 'fork', remote);
       try {
         const to = (name: string, isNew: boolean) => ({ ...target, remote: name, isNew });
         const choices = [to('origin', false), to('fork', true)];
         const pushed: string[] = [];
-        const window = new PushWindow(service(), { forget: () => undefined, unavailable: true } as unknown as ModalWindows, await pushState(service(), { ...choices[0], choices }), async (_force, to) => pushed.push(to.remote), async () => true, (error) => assert.fail(String(error)));
+        const window = new PushWindow(service(), { forget: () => undefined, unavailable: true } as unknown as ModalWindows, await pushContent(service(), { ...choices[0], choices }), async (_force, to) => pushed.push(to.remote), async () => true, (error) => assert.fail(String(error)));
         await window['receive']({ type: 'remote', remote: 'elsewhere' });
         assert.strictEqual(window['state'].remote, 'origin');
         await Promise.all([window['receive']({ type: 'remote', remote: 'origin' }), window['receive']({ type: 'remote', remote: 'fork' })]);
-        assert.deepStrictEqual([window['state'].remote, window['state'].incoming, window['state'].choices], ['fork', [], choices]);
+        assert.deepStrictEqual([window['state'].remote, window['state'].sides[1].commits, window['state'].choices], ['fork', [], choices]);
         await window['receive']({ type: 'push' });
         assert.deepStrictEqual(pushed, ['fork']);
       } finally {
@@ -589,7 +627,7 @@ suite('Version control', function () {
         await eventually('the window leaves its place to the question', () => labels().length === 0);
         return false;
       };
-      const window = new PushWindow(service(), api.searchEverywhere['windows']!['windows'], await pushState(service(), target), async (force) => pushed.push(force), refuse, (error) => assert.fail(String(error)));
+      const window = new PushWindow(service(), api.searchEverywhere['windows']!['windows'], await pushContent(service(), target), async (force) => pushed.push(force), refuse, (error) => assert.fail(String(error)));
       assert.ok(await window.open());
       await window['force']();
       assert.deepStrictEqual([pushed, labels()], [[], ['Push Commits to origin/mine']]);

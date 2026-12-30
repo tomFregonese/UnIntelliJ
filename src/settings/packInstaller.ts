@@ -74,7 +74,7 @@ export class ExtensionPacks {
     const { missing } = packStatus(pack, extensionState);
     if (missing.length === 0) {
       if (disabled.length === 0) {
-        void vscode.window.showInformationMessage(t('The {0} pack is already installed.', t(pack.name)));
+        vscode.window.setStatusBarMessage(t('The {0} pack is already installed.', t(pack.name)), 5000);
       }
       return;
     }
@@ -90,7 +90,7 @@ export class ExtensionPacks {
     });
     const installed = missing.filter((e) => !failed.some((f) => f.id === e.id));
     if (installed.length > 0) {
-      void vscode.window.showInformationMessage(t('{0} installed.', installed.map((e) => e.label).join(', ')));
+      vscode.window.setStatusBarMessage(t('$(check) {0} installed.', installed.map((e) => e.label).join(', ')), 5000);
     }
     for (const failure of failed) {
       void this.reportFailure(failure);
