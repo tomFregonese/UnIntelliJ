@@ -166,7 +166,7 @@ suite('Version control', function () {
     assert.strictEqual(state().branch, 'feature/login');
   });
 
-  test('Checkout Revision keeps the newer commits in the log, and Checkout… goes back to the branch', async () => {
+  test('Checkout Revision keeps the newer commits in the log, and the Checkout submenu goes back to the branch', async () => {
     const service = api.vcs.service;
     const load = async () => {
       const log = await api.vcs.gitLog.load({ text: '', branch: 'HEAD', author: 'all', since: 'all', path: '' }, 50);
@@ -176,21 +176,17 @@ suite('Version control', function () {
     const [tip, first] = git('log', '-2', '--format=%H').trim().split('\n');
     const subjects = (await load()).commits.map((c) => c.subject);
     const revision = (hash: string) => vscode.commands.executeCommand('unintellij.git.checkoutRevision', { hash });
-    /** Answers the menu with its row of this name. */
-    const checkout = async (label: string) => {
+    /** Chooses the second branch in the menu. */
+    const checkoutSecond = async (branches: string[]) => {
       const windows = api.vcs.gitLog['windows'];
       const { open } = windows;
       windows.open = () => Promise.reject(new Error('no window: the Quick Pick'));
       try {
-        const done = vscode.commands.executeCommand('unintellij.git.checkoutBranchOrRevision', { hash: tip, branches: ['main', 'feature/login'] });
         let isDone = false;
-        void done.then(() => (isDone = true));
-        const rows = ['main', 'feature/login', `Revision ${tip.slice(0, 8)}`];
+        void vscode.commands.executeCommand('unintellij.git.checkoutBranch', { hash: tip, branches }).then(() => (isDone = true));
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        for (let i = 0; i < rows.indexOf(label); i++) {
-          await vscode.commands.executeCommand('workbench.action.quickOpenSelectNext');
-        }
-        await eventually(`${label} is chosen`, async () => {
+        await vscode.commands.executeCommand('workbench.action.quickOpenSelectNext');
+        await eventually('the second branch is chosen', async () => {
           await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
           return isDone;
         });
@@ -223,9 +219,12 @@ suite('Version control', function () {
     assert.ok(service.isDetached);
     git('tag', '-d', 'old');
 
-    await checkout(`Revision ${tip.slice(0, 8)}`);
+    await vscode.commands.executeCommand('unintellij.git.checkoutThisRevision', { hash: tip, branches: ['main', 'feature/login'] });
     await eventually('on the last commit, without branch', () => service.isDetached && service.repository?.state.HEAD?.commit === tip);
-    await checkout('feature/login');
+    // A single branch: no question.
+    await vscode.commands.executeCommand('unintellij.git.checkoutBranch', { hash: tip, branches: ['main'] });
+    await eventually('on the only branch', () => service.branch === 'main');
+    await checkoutSecond(['main', 'feature/login']);
     await eventually('back on the branch', () => service.branch === 'feature/login');
     log = await load();
     assert.deepStrictEqual(log.commits[0].refs, [{ name: 'feature/login', kind: 'head' }, { name: 'main', kind: 'local' }]);

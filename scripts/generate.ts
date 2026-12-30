@@ -16,7 +16,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { buildCommandContribution, buildCommandPaletteMenu } from '../src/commands/catalog';
-import { CUSTOM_EDITORS, MENUS, TASK_DEFINITIONS, VIEW_CONTAINERS, VIEWS } from '../src/commands/contributions';
+import { CUSTOM_EDITORS, MENUS, SUBMENUS, TASK_DEFINITIONS, VIEW_CONTAINERS, VIEWS } from '../src/commands/contributions';
 import { buildConfigurationContribution, CONFIGURATION_DEFAULTS } from '../src/config/schema';
 import { buildKeybindings, buildKeymapMarkdown } from '../src/keymap/keymap';
 import { buildColorContribution, buildColorTheme, themeFileName } from '../src/theme/build';
@@ -47,6 +47,7 @@ const pkg = JSON.parse(readFileSync(packagePath, 'utf8'));
 pkg.contributes.configuration = buildConfigurationContribution();
 pkg.contributes.commands = buildCommandContribution();
 pkg.contributes.menus = { commandPalette: buildCommandPaletteMenu(), ...MENUS };
+pkg.contributes.submenus = SUBMENUS;
 pkg.contributes.viewsContainers = VIEW_CONTAINERS;
 pkg.contributes.views = VIEWS;
 pkg.contributes.customEditors = CUSTOM_EDITORS;

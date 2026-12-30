@@ -65,7 +65,8 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       vscode.commands.registerCommand('unintellij.git.showLog', () => this.show({ ...DEFAULT_FILTERS })),
       vscode.commands.registerCommand('unintellij.git.copyRevision', (ctx: CommitContext) => vscode.env.clipboard.writeText(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.checkoutRevision', (ctx: CommitContext) => this.checkoutRevision(ctx.hash)),
-      vscode.commands.registerCommand('unintellij.git.checkoutBranchOrRevision', (ctx: CommitContext) => this.checkoutBranchOrRevision(ctx)),
+      vscode.commands.registerCommand('unintellij.git.checkoutThisRevision', (ctx: CommitContext) => this.checkoutRevision(ctx.hash)),
+      vscode.commands.registerCommand('unintellij.git.checkoutBranch', (ctx: CommitContext) => this.checkoutBranch(ctx.branches)),
       vscode.commands.registerCommand('unintellij.git.newBranchHere', (ctx: CommitContext) => this.newBranch(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.newTag', (ctx: CommitContext) => this.newTag(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.cherryPick', (ctx: CommitContext) => this.run(`Cherry-picking ${short(ctx.hash)}`, ['cherry-pick', ...[...ctx.hashes].reverse()])),
@@ -236,17 +237,11 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     return this.run(t('Checking out {0}', short(hash)), ['checkout', hash]);
   }
 
-  /** IntelliJ's Checkout submenu, on a commit with local branches. VS Code's own menu cannot list them. */
-  private async checkoutBranchOrRevision({ hash, branches }: CommitContext): Promise<void> {
-    const item = await chooseInMenu(this.windows, {
-      title: t('Checkout'),
-      placeholder: t('Type to filter'),
-      groups: [
-        // `--`: a branch can have the name of a folder.
-        { items: branches.map((name) => ({ label: name, icon: 'git-branch', run: () => this.run(t('Checking out {0}', name), ['checkout', name, '--']) })) },
-        { items: [{ label: t('Revision {0}', short(hash)), icon: 'git-commit', run: () => this.checkoutRevision(hash) }] },
-      ],
-    });
+  /** Asks which one only when the commit has several. */
+  private async checkoutBranch(branches: readonly string[]): Promise<void> {
+    // `--`: a branch can have the name of a folder.
+    const items = branches.map((name) => ({ label: name, icon: 'git-branch', run: () => this.run(t('Checking out {0}', name), ['checkout', name, '--']) }));
+    const item = items.length === 1 ? items[0] : await chooseInMenu(this.windows, { title: t('Checkout'), placeholder: t('Type to filter'), groups: [{ items }] });
     await item?.run?.();
   }
 
