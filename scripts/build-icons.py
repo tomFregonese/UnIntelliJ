@@ -36,6 +36,8 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import parse_path
 from picosvg.svg import SVG
+from picosvg.svg_transform import Affine2D
+from picosvg.svg_types import SVGPath
 
 ROOT = Path(__file__).resolve().parent.parent
 ICONS = ROOT / "icons"
@@ -242,8 +244,26 @@ def monochrome(path: Path) -> str:
     return ET.tostring(root, encoding="unicode")
 
 
+def enlarged(svg_text: str) -> SVG:
+    """The icon at the size of the font. The outline of a stroke is only as precise as a pixel: at 16x16,
+    a quarter of a circle is a single curve, and circles look square."""
+    scale = UNITS_PER_EM / SVG_SIZE
+    root = ET.fromstring(SVG.fromstring(svg_text).shapes_to_paths().tostring())
+    root.set("viewBox", f"0 0 {UNITS_PER_EM} {UNITS_PER_EM}")
+    root.set("stroke-width", str(scale * float(root.get("stroke-width", 1))))
+    for el in root.iterfind(".//*"):
+        if el.get("d"):
+            el.set("d", SVGPath(d=el.get("d")).apply_transform(Affine2D(scale, 0, 0, scale, 0, 0)).d)
+        if el.get("stroke-width"):
+            el.set("stroke-width", str(scale * float(el.get("stroke-width"))))
+        if el.get("transform"):
+            a, b, c, d, e, f = Affine2D.fromstring(el.get("transform"))
+            el.set("transform", Affine2D(a, b, c, d, e * scale, f * scale).tostring())
+    return SVG.fromstring(ET.tostring(root, encoding="unicode"))
+
+
 def glyph_from_svg(svg_text: str):
-    pico = SVG.fromstring(svg_text).topicosvg()
+    pico = enlarged(svg_text).topicosvg()
     paths = []
     for shape in pico.shapes():
         p = pathops.Path()
@@ -251,9 +271,8 @@ def glyph_from_svg(svg_text: str):
         p.fillType = pathops.FillType.EVEN_ODD if shape.fill_rule == "evenodd" else pathops.FillType.WINDING
         paths.append(p)
     tt_pen = TTGlyphPen(None)
-    scale = UNITS_PER_EM / SVG_SIZE
     # SVG is y-down from the top-left corner; fonts are y-up from the baseline.
-    transform = TransformPen(Cu2QuPen(tt_pen, max_err=1.0, reverse_direction=True), (scale, 0, 0, -scale, 0, UNITS_PER_EM))
+    transform = TransformPen(Cu2QuPen(tt_pen, max_err=1.0, reverse_direction=True), (1, 0, 0, -1, 0, UNITS_PER_EM))
     if paths:
         result = pathops.Path()
         pathops.union(paths, result.getPen())
