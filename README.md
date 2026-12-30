@@ -6,29 +6,39 @@ fingers still think in JetBrains shortcuts.
 ![The same file in VS Code, then with UnIntelliJ in Islands Dark and Islands Light](docs/images/look.gif)
 
 No other extension is required. Java (Red Hat), Debugger for Java and Angular Language Service are used when installed.
-The captures below were recorded on macOS; Windows has its own keymap (see [Everyday use](#everyday-use)).
+The captures below were recorded on macOS with Islands Dark; Windows has its own keymap
+(see [Everyday use](#everyday-use)).
 
 ## Search and navigation
 
-- **Search Everywhere** on double Shift, with All · Classes · Files · Symbols · Actions · Text tabs and IntelliJ-style
-  matching (`USvc` → `UserService`, `app/user/serv`, `file.ts:42`)
-- A **project index** like IntelliJ's: files, classes and symbols (Java, Kotlin, TypeScript/JavaScript, C#, Go, Swift,
-  Python) indexed in the background, saved outside the workspace and kept up to date as files change; Java classes are
-  found without a language server. *Invalidate Caches…* rebuilds it
-- **Recent Files**, **Recent Locations**, **File Structure** and usages popups
-- **Project** tool window: modules, source and excluded folders, Java packages, Git colors, *Select Opened File*
-- IntelliJ **Windows and macOS keymaps** (~110 actions), chosen by OS; each shortcut can be disabled or reassigned
+**Search Everywhere** opens on double Shift, in a window like IntelliJ's: All, Classes, Files, Symbols, Actions and
+Text tabs, IntelliJ-style matching (`USvc` → `UserService`, `app/user/serv`, `file.ts:42`), the letters found
+highlighted and test files on green. A line of code selected before double Shift is found in the project.
 
-![Search Everywhere](docs/images/search-everywhere.gif)
+![Search Everywhere: tabs, matching, go to a line](docs/images/search-everywhere.gif)
+
+It relies on a **project index** like IntelliJ's: files, classes and symbols (Java, Kotlin, TypeScript/JavaScript, C#,
+Go, Swift, Python) are indexed in the background, outside the workspace, and kept up to date. Java classes are found
+without a language server. *Invalidate Caches…* rebuilds it.
+
+**Recent Files**, **Recent Locations** and **File Structure** are one shortcut away. `Ctrl+B` / `⌘B` or `Ctrl` / `⌘` +
+click goes to a declaration, and on a declaration shows its **usages**: code in its colors, a filter, imports behind
+their own row.
 
 ![Recent files, file structure and usages](docs/images/navigation.gif)
 
-![The Project tool window](docs/images/project-view.gif)
+The **Project** tool window shows modules, source and excluded folders, Git colors and test files on green. *Select
+Opened File* finds the current file, and the menu of the title shows Packages, Project Files, Open Files or Changed Files.
+
+![The Project tool window: folders, keyboard, Select Opened File, Changed Files](docs/images/project-view.gif)
+
+IntelliJ's **Windows and macOS keymaps** (~110 actions) are chosen by OS; each shortcut can be disabled or reassigned.
 
 ## Look
 
 **Islands Dark / Islands Light** themes with *Sync with OS*, New UI **file and UI icons**, IntelliJ symbol colors and
-JetBrains Mono.
+JetBrains Mono. Confirmations, names and choices are asked in dialogs like IntelliJ's, with buttons named after the
+action.
 
 ## Git and Commit
 
@@ -40,34 +50,75 @@ The Commit tool window replaces VS Code's Source Control view (its Changes and G
 until you check it. Right-click a file or changelist for Show Diff, Rollback, Move to Another Changelist, Set Active…
 Changelists can be turned off in Settings › Version Control › Git.
 
-**Optimize imports** removes the unused imports of the checked files (Java, TypeScript, JavaScript) just before the
-commit, and the files are analyzed first.
+Two checks before the commit: **Optimize imports**, a box next to Commit, removes the unused imports of the checked files
+(Java, TypeScript, JavaScript) and nothing else, and **Analyze code before commit** (in Settings) warns about the errors
+and unused code the language servers found in them.
 
-![Commit tool window: changelists, diff, unused imports, commit](docs/images/commit.gif)
+![Commit tool window: diff, changelists, Optimize imports, commit](docs/images/commit.gif)
 
-### Log, branches and conflicts
+### Change bars
 
-**Git** log with graph and filters, **Branches** popup, **Push** dialog, **VCS Operations** popup and **Conflicts**
-resolver.
+Click a colored bar next to the line numbers to see the former code under the new one, go to the previous or next
+change, open the diff or **roll back this change only**.
 
-![Git log](docs/images/git-log.gif)
+![Change bars: former code, previous and next change, rollback](docs/images/change-bars.gif)
 
-![Branches popup, Update Project and Push](docs/images/branches.gif)
+### Git log
 
-![Merge conflicts](docs/images/conflicts.gif)
+The **Git** tool window has the graph, the branches on the left, filters by text, user and date, and the files of each
+commit. Right-click a commit to check it out, cherry-pick or revert it, create a branch or a tag there, reset the current
+branch to it, edit its message, undo it (its changes come back to your local changes) or drop it. Select several commits
+to squash or cherry-pick them together.
+
+![Git log: graph, diff, branches, checkout, filters](docs/images/git-log.gif)
+
+### Branches, update and push
+
+The **branch widget** shows the incoming ↙ and outgoing ↗ commits. Its menu has Update Project, Commit, Push, a search
+and every branch with its actions in a submenu. **Push Commits** shows what is about to be sent, with the files, message
+and diffs of each commit.
+
+![Branches menu, Update Project and Push Commits](docs/images/branches.gif)
+
+### Compare branches
+
+*Compare with…*, in the actions of a branch, lists the commits each branch has and the other does not, and the total
+difference between the two.
+
+![Comparison of two branches: commits, files, diff](docs/images/compare.gif)
+
+### Conflicts
+
+When a merge, rebase, cherry-pick or revert stops on conflicts, the **Conflicts** window lists the files: Accept Yours,
+Accept Theirs or **Merge…**, IntelliJ's three-column merge tool with yours, the result (which you can edit) and theirs.
+Continue and Abort are next to the branch name.
+
+![Conflicts window and three-column merge tool](docs/images/conflicts.gif)
 
 ## Tools
 
-### Run widget and npm
+### Run widget
 
-npm scripts, launch configurations and database scripts in the **Run widget**. **Edit Configurations…** saves npm scripts
-with their arguments, and **Database Script** configurations: a `.sql` file run on the data source of your choice.
+npm scripts, `launch.json` configurations, Eclipse `.launch` files, Maven goals and database scripts in one menu: pinned
+and recent first, then all by type, with a search. Each row has Run, Debug and a ⋮ menu. **Edit Configurations…** saves
+npm scripts with their arguments, and **Database Script** configurations: a `.sql` file run on the data source of your
+choice.
 
-![Run widget](docs/images/run.gif)
+![Run menu: recent and all configurations, search, database script](docs/images/run.gif)
+
+### Tests
+
+*Run All Tests* on a project, module, folder, package or test file (Maven, Vitest, Jest, Karma), or the ▶ next to a test.
+The **Tests** tab shows each result as it comes, with the expected and actual values and a stack trace with links;
+double-click a failed test to open the line that failed. Rerun Failed Tests, Toggle Auto-Test and Test History are in its
+toolbar.
+
+![Tests: run, open the line that failed, fix, rerun failed tests](docs/images/tests.gif)
 
 ### Maven
 
-Lifecycle, Plugins, Dependencies, Profiles, Execute Maven Goal, offline / skip tests.
+Lifecycle, Plugins, Dependencies, Profiles, Execute Maven Goal, offline / skip tests. `test` shows its results in the
+Tests tab.
 
 ![Maven tool window](docs/images/maven.gif)
 
@@ -76,9 +127,9 @@ Lifecycle, Plugins, Dependencies, Profiles, Execute Maven Goal, offline / skip t
 Data sources for **PostgreSQL** and **H2**, a tree of schemas, tables, views and routines, SQL files and consoles with a
 results panel, and a table editor: filter with `WHERE`, sort with `ORDER BY`, edit cells, then **Submit** everything in
 one transaction. Passwords stay in the system keychain. H2 needs a Java runtime and its driver, which can be downloaded
-from Maven Central.
+from Maven Central. `UPDATE` and `DELETE` without `WHERE` are confirmed first.
 
-![Database tool window and table editor](docs/images/database.gif)
+![Database tool window, table editor, WHERE and ORDER BY](docs/images/database.gif)
 
 ### PDF files
 
@@ -102,7 +153,7 @@ When the project has files a pack is for (`.java`, `pom.xml`, `.html`, `.cs`…)
 
 ## Settings window
 
-IntelliJ-style **Settings** window (`Ctrl+Alt+S` / `⌘,`).
+IntelliJ-style **Settings** window (`Ctrl+Alt+S` / `⌘,`): appearance, keymap, editor, Git, extension packs, with a search.
 
 ![Settings window](docs/images/settings.gif)
 
@@ -113,13 +164,13 @@ Optional, **off by default** (offered once). It changes what VS Code's extension
 **Widgets in the title bar**: project, branch (with colored incoming / outgoing counts) and Run widgets, and a leaner
 left stripe.
 
-![Without and with Islands+: the widgets](docs/images/islands-plus-window.gif)
+![Without and with Islands+: the widgets, and the run menu under its widget](docs/images/islands-plus-window.gif)
 
-**Popups where you click**: the branch and project popups open under their widget.
+**Menus where you click**: the project, branch and run menus open under their widget.
 
-![Without and with Islands+: the Branches popup](docs/images/islands-plus-branches.gif)
+![Without and with Islands+: the branches menu](docs/images/islands-plus-branches.gif)
 
-**IntelliJ's Show Usages popup**, with highlighted code and the file and line of each usage.
+**IntelliJ's Show Usages popup**, next to the code instead of in a window.
 
 ![Without and with Islands+: usages](docs/images/islands-plus-usages.gif)
 
@@ -153,7 +204,9 @@ Without access to the Marketplace: download `UnIntelliJ-<version>.vsix` from the
 [latest release](https://github.com/tomFregonese/UnIntelliJ/releases/latest), then **Extensions** view › `…` menu ›
 **Install from VSIX…** (or `code --install-extension UnIntelliJ-<version>.vsix`).
 
-Requires VS Code 1.100 or later.
+Requires VS Code 1.100 or later; **1.113 or later is recommended**. Search Everywhere, the menus, the dialogs and the merge
+tool are drawn in windows that older versions do not have (or that `workbench.editor.useModal` set to `off` disables):
+VS Code's own lists, dialogs and merge editor are used there instead.
 
 ### What changes on first start
 
@@ -164,9 +217,9 @@ Everything applies by itself and goes away with the extension:
   is enabled and disappear when it is disabled or uninstalled. A value you set yourself always wins; the list is in
   **Settings › Editor › General**.
 - **JetBrains Mono** is installed for your account (no admin rights) when it is missing.
-- **Islands+** is offered once (a message with its explanation); it is off until you accept (see below).
+- **Islands+** is offered once (a message with its explanation); it is off until you accept (see [Islands+](#islands)).
 
-If you already chose another theme yourself, UnIntelliJ asks once instead of replacing it.
+A theme or icon theme you had chosen yourself is replaced, remembered, and given back when UnIntelliJ is uninstalled.
 
 ## Everyday use
 
@@ -193,7 +246,8 @@ Everything is under **Settings** (`Ctrl+Alt+S`), or `unintellij.*` in VS Code's 
 |---|---|---|
 | `unintellij.appearance.theme` | `islandsDark` | Islands Dark or Light |
 | `unintellij.appearance.syncWithOs` | `false` | Follow the OS light/dark mode with the preferred themes |
-| `unintellij.appearance.islandsPlus.enabled` | `false` | See Islands+ below |
+| `unintellij.appearance.islandsPlus.enabled` | `false` | See [Islands+](#islands) |
+| `unintellij.appearance.openProjectIn` | `newWindow` | Where a project chosen in the project widget opens |
 | `unintellij.keymap.layout` | `auto` | `auto` (by OS), `windows` or `macos` keymap |
 | `unintellij.keymap.disabledActions` | `[]` | IntelliJ action IDs whose shortcut is disabled |
 | `unintellij.keymap.customShortcuts` | `{}` | Reassigned shortcuts (edited in Settings › Keymap, written to keybindings.json) |
@@ -201,6 +255,8 @@ Everything is under **Settings** (`Ctrl+Alt+S`), or `unintellij.*` in VS Code's 
 | `unintellij.searchEverywhere.excludePatterns` | `[]` | Extra globs excluded from Search Everywhere |
 | `unintellij.vcs.updateMethod` | `merge` | Update Project with merge or rebase |
 | `unintellij.vcs.changelists.enabled` | `true` | Changelists in the Commit tool window |
+| `unintellij.vcs.commit.analyzeCode` | `true` | Warn about errors and unused code in the files being committed |
+| `unintellij.vcs.backgroundFetchMinutes` | `5` | Background fetch, for the incoming commits of the branch widget (`0`: off) |
 
 ## Language
 
@@ -210,11 +266,13 @@ Command titles in VS Code's Command Palette follow VS Code's own display languag
 ## Known limitations
 
 VS Code's extension API cannot reproduce everything; see [docs/SUIVI.md](docs/SUIVI.md) (in French) for the full list.
-The main ones: Search Everywhere tabs are shown in the popup title, tool window option toggles live in the `…` menu,
-the Run and branch widgets are in the status bar unless Islands+ is on,
-(existing `launch.json` configurations and Eclipse `.launch` files are listed), and partial (line-level) commits are not supported.
-VS Code's own branch entry cannot be hidden by an extension: right-click the status bar and uncheck **Source Control**
-to keep only UnIntelliJ's branch widget (Islands+ hides it automatically).
+The main ones:
+
+- Recent Files, File Structure and the choice of the Project view still use VS Code's list, at the top of the window.
+- The project, branch and Run widgets are in the status bar unless Islands+ is on.
+- Partial (line-level) commits are not supported.
+- VS Code's own branch entry cannot be hidden by an extension: right-click the status bar and uncheck **Source Control**
+  to keep only UnIntelliJ's branch widget (Islands+ hides it automatically).
 
 ## Development
 
