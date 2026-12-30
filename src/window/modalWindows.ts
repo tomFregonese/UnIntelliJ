@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 import { language } from '../i18n/i18n';
+import type { PopupBridge } from '../navigation/popupBridge';
 import type { PageMessage } from './pageMessage';
 
 const VIEW_TYPE = 'unintellij.searchEverywhere';
@@ -11,7 +12,9 @@ export const MODAL_GROUP = -4;
 const FIRST_VERSION = [1, 113] as const;
 /** Title bar and borders that VS Code draws around the page. */
 const FRAME = { width: 2, height: 34 };
-/** How long to wait for the editor to be the active one again once a window is closed. */
+/** Height of the status bar, in the new interface of VS Code (28) as in the former one (22). */
+const STATUS_BAR = 28;
+/** How long to wait for VS Code once a window is closed: for the editor to be the active one again. */
 const REFOCUS_MS = 500;
 /** How long a page has to start: past it, VS Code opened something else, or nothing, or the computer is busy. */
 const START_MS = 3000;
@@ -39,6 +42,15 @@ export interface Size {
   height: number;
 }
 
+/** Where a menu opens, instead of the middle of the window. VS Code keeps it inside the window. */
+export interface Place {
+  left: number;
+  /** Just above the status bar when absent. */
+  top?: number;
+  /** Height of the content: the window is not higher. */
+  height: number;
+}
+
 export function isSupported(): boolean {
   const [major, minor] = vscode.version.split('.').map(Number);
   return (major > FIRST_VERSION[0] || (major === FIRST_VERSION[0] && minor >= FIRST_VERSION[1])) && vscode.workspace.getConfiguration('workbench.editor').get('useModal') !== 'off';
@@ -57,10 +69,13 @@ export class ModalWindows implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   /** Pages that did not open, since the last one that did. */
   private failures = 0;
+  /** Height of VS Code's window, which only pages can tell. */
+  height: number | undefined;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly log: vscode.LogOutputChannel,
+    private readonly bridge?: PopupBridge,
   ) {
     const readOnly = (uri: vscode.Uri) => {
       throw vscode.FileSystemError.NoPermissions(uri);
@@ -117,11 +132,39 @@ export class ModalWindows implements vscode.Disposable {
     }
   }
 
-  async open(uri: vscode.Uri, sizeKey: string, defaultSize: Size, attach: (panel: vscode.WebviewPanel) => void): Promise<void> {
+  async open(uri: vscode.Uri, sizeKey: string, defaultSize: Size, attach: (panel: vscode.WebviewPanel) => void, place?: Place): Promise<void> {
     this.opening = attach;
-    const size = this.context.globalState.get(sizeKey, defaultSize);
+    const saved = this.context.globalState.get(sizeKey, defaultSize);
+    const size = place ? { width: saved.width, height: Math.min(saved.height, place.height + FRAME.height) } : saved;
+    // Without the window's height: as low as VS Code allows.
+    const position = place && { left: place.left, top: place.top ?? (this.height ?? Number.MAX_SAFE_INTEGER) - STATUS_BAR - size.height };
     // VS Code's own command: `vscode.openWith` cannot name this group.
-    await vscode.commands.executeCommand('_workbench.openWith', uri, VIEW_TYPE, [MODAL_GROUP, { modal: { size, maximized: false } }]);
+    await vscode.commands.executeCommand('_workbench.openWith', uri, VIEW_TYPE, [MODAL_GROUP, { modal: { size, position, maximized: false } }]);
+  }
+
+  /**
+   * VS Code opens its next window, such as its settings, where the last one was: puts that back in the middle. The
+   * place is only read when a window is created, so one is, on a file that cannot open: VS Code drops it before it is drawn.
+   */
+  async forgetPlace(): Promise<void> {
+    const uri = vscode.Uri.from({ scheme: `${SCHEME}-none`, path: '/' });
+    const options = { ignoreError: true, modal: { size: false, position: false, maximized: false } };
+    await vscode.commands.executeCommand('_workbench.openWith', uri, 'default', [MODAL_GROUP, options]).then(undefined, (error) => this.log.warn(`The place of VS Code's windows is not back in the middle: ${String(error)}`));
+  }
+
+  /** At an entry of ours: only Islands+ knows where it is. Otherwise at the left of the status bar, where they are. */
+  async placeOf(entry: string): Promise<Omit<Place, 'height'>> {
+    return (await this.bridge?.locate(entry)) ?? { left: 8 };
+  }
+
+  /** Resolves once VS Code has closed the window that shows the file. */
+  async closed(uri: vscode.Uri): Promise<void> {
+    const isOpen = () => vscode.window.tabGroups.all.some((group) => group.tabs.some(({ input }) => input instanceof vscode.TabInputCustom && input.uri.toString() === uri.toString()));
+    await waitUntil(() => !isOpen(), vscode.window.tabGroups.onDidChangeTabs);
+  }
+
+  get state(): vscode.Memento {
+    return this.context.globalState;
   }
 
   /** The window did not open as it should: what VS Code may have opened in its place is closed. */
@@ -151,10 +194,21 @@ export class ModalWindows implements vscode.Disposable {
 /** Closes the panel; resolves once the editor behind, if there was one, is the active one again. */
 export async function closePanel(panel: vscode.WebviewPanel, hadEditor: boolean): Promise<void> {
   panel.dispose();
-  if (hadEditor && !vscode.window.activeTextEditor) {
+  await editorIsBack(hadEditor);
+}
+
+async function editorIsBack(hadEditor: boolean): Promise<void> {
+  if (hadEditor) {
+    await waitUntil(() => vscode.window.activeTextEditor !== undefined, vscode.window.onDidChangeActiveTextEditor);
+  }
+}
+
+/** Waits for the condition, checked at each event, but not for ever. */
+async function waitUntil(condition: () => boolean, event: vscode.Event<unknown>): Promise<void> {
+  if (!condition()) {
     await new Promise<void>((resolve) => {
       const timer = setTimeout(() => done(), REFOCUS_MS);
-      const listener = vscode.window.onDidChangeActiveTextEditor((editor) => editor && done());
+      const listener = event(() => condition() && done());
       const done = (): void => {
         clearTimeout(timer);
         listener.dispose();
@@ -196,7 +250,7 @@ export function pageHtml(webview: vscode.Webview, extensionUri: vscode.Uri, { ti
 
 export const pageOptions = (extensionUri: vscode.Uri): vscode.WebviewOptions => ({ enableScripts: true, localResourceRoots: ['dist', 'media', 'icons'].map((d) => vscode.Uri.joinPath(extensionUri, d)) });
 
-/** A window whose page shows what it is sent: Usages, Push Commits. */
+/** A window whose page shows what it is sent: Usages, Push Commits, menus. */
 export class ModalPage<To, From extends { type: string }> {
   private panel: vscode.WebviewPanel | undefined;
   private ready = false;
@@ -206,15 +260,22 @@ export class ModalPage<To, From extends { type: string }> {
   /** Id of the color theme that VS Code shows, once open. */
   theme: string | undefined;
   private readonly hadEditor = vscode.window.activeTextEditor !== undefined;
+  private show: () => Promise<void> = async () => undefined;
   private started: (opened: boolean) => void = () => undefined;
   private readonly uri: vscode.Uri;
   private static opened = 0;
+  private restored: Promise<void> | undefined;
+  private ended: () => void = () => undefined;
+  /** Resolves when the window closes, whoever closes it. */
+  readonly whenClosed = new Promise<void>((resolve) => (this.ended = resolve));
 
   constructor(
     private readonly windows: ModalWindows,
     private readonly page: string,
     private readonly defaultSize: Size,
     private readonly onMessage: (message: From) => void,
+    /** The middle of the window when absent. */
+    private readonly place?: Place,
   ) {
     // One of its own each time: the last one is still being forgotten when a window opens again at once.
     this.uri = windowUri(`${page}-${++ModalPage.opened}`);
@@ -237,12 +298,14 @@ export class ModalPage<To, From extends { type: string }> {
     let reason = 'the page did not start';
     const opened = new Promise<boolean>((resolve) => (this.started = resolve));
     const timer = startTimer(() => this.started(false));
-    this.windows
-      .open(this.uri, this.sizeKey, this.defaultSize, (panel) => this.attach(panel, title))
-      .catch((error: unknown) => {
-        reason = String(error);
-        this.started(false);
-      });
+    this.show = () =>
+      this.windows
+        .open(this.uri, this.sizeKey, this.defaultSize, (panel) => this.attach(panel, title), this.place)
+        .catch((error: unknown) => {
+          reason = String(error);
+          this.started(false);
+        });
+    void this.show();
     const result = await opened;
     timer.dispose();
     if (!result) {
@@ -261,7 +324,7 @@ export class ModalPage<To, From extends { type: string }> {
     panel.title = title;
     panel.webview.options = pageOptions(this.windows.extensionUri);
     panel.webview.onDidReceiveMessage((message: From | PageMessage) => this.receive(message));
-    panel.onDidDispose(() => this.end());
+    panel.onDidDispose(() => this.panel === panel && this.end());
     panel.webview.html = pageHtml(panel.webview, this.windows.extensionUri, { title, page: this.page });
   }
 
@@ -269,6 +332,13 @@ export class ModalPage<To, From extends { type: string }> {
     const own = message as PageMessage;
     switch (own.type) {
       case 'ready':
+        if (this.place && this.windows.height !== own.height) {
+          this.windows.height = own.height;
+          if (this.place.top === undefined) {
+            void this.move();
+            break;
+          }
+        }
         this.ready = true;
         this.theme = own.theme;
         this.windows.started();
@@ -286,6 +356,17 @@ export class ModalPage<To, From extends { type: string }> {
     }
   }
 
+  /** VS Code only places a window when it creates it: again, now that the height of its own is known. */
+  private async move(): Promise<void> {
+    const { panel } = this;
+    this.panel = undefined;
+    panel?.dispose();
+    await this.windows.closed(this.uri);
+    if (!this.closed) {
+      await this.show();
+    }
+  }
+
   post(message: To): void {
     if (this.ready) {
       void this.panel?.webview.postMessage(message);
@@ -298,9 +379,9 @@ export class ModalPage<To, From extends { type: string }> {
   async close(): Promise<void> {
     const { panel } = this;
     this.end();
-    if (panel) {
-      await closePanel(panel, this.hadEditor);
-    }
+    panel?.dispose();
+    await this.restored;
+    await editorIsBack(this.hadEditor);
   }
 
   private end(): void {
@@ -313,6 +394,10 @@ export class ModalPage<To, From extends { type: string }> {
     if (this.size) {
       this.windows.saveSize(this.sizeKey, this.size);
     }
+    if (this.place) {
+      this.restored = this.windows.closed(this.uri).then(() => this.windows.forgetPlace());
+    }
+    this.ended();
     // Once VS Code has closed it: what is forgotten before comes back.
     setTimeout(() => this.windows.forget(this.uri), 200);
   }

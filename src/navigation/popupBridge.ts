@@ -4,7 +4,10 @@ import * as vscode from 'vscode';
 import { WebSocket, WebSocketServer } from 'ws';
 
 /** Messages from the window (islands.js). */
-export type FromWindow = { type: 'hello'; protocol: number } | { type: 'theme'; classes: string[] } | { type: 'open'; id: number; index: number; toSide: boolean } | { type: 'closed'; id: number };
+export type FromWindow = { type: 'hello'; protocol: number } | { type: 'theme'; classes: string[] } | { type: 'open'; id: number; index: number; toSide: boolean } | { type: 'closed'; id: number } | { type: 'located'; entry: string; left: number; top?: number };
+
+/** How long the window's script has to answer: one older than the extension never does. */
+const ANSWER_MS = 200;
 
 /** Version of the messages: islands.js older than the extension (window not reloaded) is not used. */
 export const POPUP_PROTOCOL = 1;
@@ -80,6 +83,23 @@ export class PopupBridge implements vscode.Disposable {
     }
     this.client!.send(JSON.stringify(message));
     return true;
+  }
+
+  /** Where a status bar entry is in the window; `top` only when it is in the title bar. */
+  async locate(entry: string): Promise<{ left: number; top?: number } | undefined> {
+    if (!this.connected) {
+      return undefined;
+    }
+    return new Promise((resolve) => {
+      const done = (place?: { left: number; top?: number }): void => {
+        clearTimeout(timer);
+        listener.dispose();
+        resolve(place);
+      };
+      const timer = setTimeout(done, ANSWER_MS);
+      const listener = this.onMessage((message) => message.type === 'located' && message.entry === entry && done({ left: message.left, top: message.top }));
+      this.send({ type: 'locate', entry });
+    });
   }
 
   dispose(): void {

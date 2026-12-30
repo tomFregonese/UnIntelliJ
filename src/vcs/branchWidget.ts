@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { getSetting, onSettingsChanged } from '../config/settings';
 import { shortcutFor } from '../search/actions';
-import type { Branches } from './branches';
+import { BRANCH_ENTRY, type Branches } from './branches';
 import { operationLabel } from './conflicts';
 import { widgetBranchName } from './branchesLogic';
 import { VcsService } from './vcsService';
@@ -28,7 +28,7 @@ export class BranchWidget implements vscode.Disposable {
     private readonly branches: Branches,
     private readonly log: vscode.LogOutputChannel,
   ) {
-    this.branch = vscode.window.createStatusBarItem('unintellij.branch.name', vscode.StatusBarAlignment.Left, 104.9);
+    this.branch = vscode.window.createStatusBarItem(BRANCH_ENTRY, vscode.StatusBarAlignment.Left, 104.9);
     this.branch.name = t('Git Branch');
     this.branch.command = 'unintellij.branches';
     this.continue = vscode.window.createStatusBarItem('unintellij.branch.continue', vscode.StatusBarAlignment.Left, 104.6);

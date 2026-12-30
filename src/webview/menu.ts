@@ -1,0 +1,315 @@
+/** Popup menus (runs in the webview): IntelliJ's, with a field that searches, groups to fold and submenus. */
+import { setLanguage, t, type Language } from '../i18n/i18n';
+import { bestLabel, findWords, type FromMenuPage, type MenuRow, type RowGroup, type ToMenuPage } from '../menu/menuProtocol';
+import type { PageMessage } from '../window/pageMessage';
+import { h } from './results/dom';
+
+setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
+
+declare function acquireVsCodeApi(): { postMessage(message: FromMenuPage | PageMessage): void };
+const vscode = acquireVsCodeApi();
+
+/** A row, or the title of a group (without `row`). */
+interface Line {
+  element: HTMLElement;
+  row?: MenuRow;
+  /** Rank of the row in its menu. */
+  index: number;
+  label?: HTMLElement;
+  group: Group;
+}
+
+interface Group {
+  element: HTMLElement;
+  title?: Line;
+  rows: Line[];
+  folded: boolean;
+}
+
+/** The menu or its submenu: a list of lines, one of them selected. */
+class List {
+  readonly element = h('div', { role: 'listbox' });
+  private groups: Group[] = [];
+  selected: Line | undefined;
+
+  constructor(className: string) {
+    this.element.className = className;
+  }
+
+  fill(groups: readonly RowGroup[]): void {
+    let index = 0;
+    this.selected = undefined;
+    this.groups = groups.map(({ label, folded = false, rows }) => {
+      const group: Group = { element: h('div', { className: 'group', role: 'group' }), rows: [], folded };
+      if (label) {
+        const element = h('div', { className: 'line title', role: 'option' }, h('span', { className: 'icon' }), h('span', { className: 'label' }, label));
+        group.title = { element, index: -1, group };
+      }
+      group.rows = rows.map((row) => {
+        const text = h('span', { className: 'label' }, row.label);
+        const badges = (row.badges ?? []).map((badge) => {
+          const element = h('span', { className: 'badge' }, badge.text);
+          element.style.color = `var(--vscode-${badge.color.replace(/\./g, '-')})`;
+          return element;
+        });
+        const element = h(
+          'div',
+          { className: `line${row.inert ? ' inert' : ''}`, role: 'option', title: row.label },
+          h('span', { className: `icon${row.icon ? ` icon-${row.icon}` : ''}` }),
+          text,
+          ...badges,
+          h('span', { className: 'detail' }, row.detail),
+          row.hasSubmenu && h('span', { className: 'icon icon-chevron-right arrow' }),
+        );
+        return { element, row, index: index++, label: text, group };
+      });
+      group.element.append(...(group.title ? [group.title.element] : []), ...group.rows.map((line) => line.element));
+      return group;
+    });
+    this.element.replaceChildren(...this.groups.map((group) => group.element));
+    this.filter('');
+  }
+
+  /** Shows the rows that have the words; folded groups open while there are some. */
+  filter(query: string): void {
+    const searching = query.trim() !== '';
+    for (const group of this.groups) {
+      const open = searching || !group.folded;
+      let found = false;
+      for (const { element, row, label } of group.rows) {
+        const inLabel = findWords(query, row!.label);
+        const shown = inLabel !== undefined || findWords(query, `${row!.label} ${row!.detail ?? ''}`) !== undefined;
+        element.hidden = !open || !shown;
+        found ||= shown;
+        if (searching ? shown : label!.childElementCount > 0) {
+          mark(label!, row!.label, inLabel ?? []);
+        }
+      }
+      group.element.hidden = !found;
+      group.title?.element.setAttribute('aria-expanded', String(open));
+      group.title?.element.firstElementChild!.setAttribute('class', `icon icon-chevron-${open ? 'down' : 'right'}`);
+    }
+    const lines = this.lines();
+    if (searching) {
+      const rows = lines.filter((line) => line.row);
+      this.select(rows[bestLabel(query, rows.map((line) => line.row!.label))]);
+    } else if (!this.selected || !lines.includes(this.selected)) {
+      this.select(lines[0]);
+    }
+  }
+
+  /** The lines that show. */
+  lines(): Line[] {
+    return this.groups.filter((group) => !group.element.hidden).flatMap((group) => [...(group.title ? [group.title] : []), ...group.rows.filter((line) => !line.element.hidden)]);
+  }
+
+  lineOf(target: EventTarget | null): Line | undefined {
+    const element = (target as Element | null)?.closest('.line');
+    return element ? this.lines().find((line) => line.element === element) : undefined;
+  }
+
+  select(line: Line | undefined): void {
+    this.selected?.element.classList.remove('selected');
+    this.selected?.element.removeAttribute('aria-selected');
+    this.selected = line;
+    line?.element.classList.add('selected');
+    line?.element.setAttribute('aria-selected', 'true');
+    line?.element.scrollIntoView({ block: 'nearest' });
+  }
+
+  move(to: (at: number, last: number) => number): void {
+    const lines = this.lines();
+    if (lines.length > 0) {
+      this.select(lines[to(this.selected ? lines.indexOf(this.selected) : -1, lines.length - 1)]);
+    }
+  }
+
+  fold(group: Group, folded: boolean): void {
+    group.folded = folded;
+    this.select(group.title);
+    this.filter('');
+    vscode.postMessage({ type: 'fold', label: group.title!.element.textContent!, folded });
+  }
+}
+
+function mark(label: HTMLElement, text: string, ranges: readonly [number, number][]): void {
+  const pieces: (string | Node)[] = [];
+  let from = 0;
+  for (const [start, end] of ranges) {
+    pieces.push(text.slice(from, start), h('span', { className: 'match' }, text.slice(start, end)));
+    from = end;
+  }
+  label.replaceChildren(...pieces, text.slice(from));
+}
+
+const input = h('input', { type: 'text', className: 'query', spellcheck: 'false' });
+const main = new List('list');
+const sub = new List('submenu');
+const empty = h('div', { className: 'empty' }, t('Nothing found'));
+sub.element.hidden = true;
+empty.hidden = true;
+document.getElementById('app')!.append(h('div', { className: 'field' }, h('span', { className: 'icon icon-search' }), input), main.element, empty, sub.element);
+
+/** The row whose submenu is open or asked for, and where the mouse asked for it. */
+let parent: { line: Line; x?: number; y?: number } | undefined;
+
+function closeSubmenu(): void {
+  parent?.line.element.classList.remove('open');
+  parent = undefined;
+  sub.element.hidden = true;
+}
+
+function openSubmenu(line: Line, x?: number, y?: number): void {
+  closeSubmenu();
+  main.select(line);
+  parent = { line, x, y };
+  line.element.classList.add('open');
+  vscode.postMessage({ type: 'submenu', row: line.index });
+}
+
+/** Beside the pointer, or over the right part of the row: the page cannot draw outside its window. */
+function showSubmenu(groups: readonly RowGroup[]): void {
+  const { line, x, y } = parent!;
+  const { element } = sub;
+  sub.fill(groups);
+  element.hidden = false;
+  const row = line.element.getBoundingClientRect();
+  const margin = 6;
+  element.style.left = `${Math.max(margin, Math.min(x ?? window.innerWidth, window.innerWidth - element.offsetWidth - margin))}px`;
+  element.style.top = `${Math.max(margin, Math.min(y ?? row.top, window.innerHeight - element.offsetHeight - margin))}px`;
+}
+
+function search(): void {
+  closeSubmenu();
+  main.filter(input.value);
+  empty.hidden = main.lines().length > 0;
+  main.element.hidden = !empty.hidden;
+}
+
+const current = (): List => (sub.element.hidden ? main : sub);
+
+function activate(list: List, line: Line | undefined, x?: number, y?: number): void {
+  if (!line) {
+    return;
+  }
+  if (!line.row) {
+    if (input.value.trim() === '') {
+      list.fold(line.group, !line.group.folded);
+    }
+  } else if (line.row.hasSubmenu) {
+    openSubmenu(line, x, y);
+  } else if (!line.row.inert) {
+    vscode.postMessage(list === sub ? { type: 'run', row: parent!.line.index, sub: line.index } : { type: 'run', row: line.index });
+  }
+}
+
+window.addEventListener('message', ({ data }: MessageEvent<ToMenuPage>) => {
+  if (data.type === 'menu') {
+    input.placeholder = data.placeholder;
+    input.setAttribute('aria-label', data.placeholder);
+    main.fill(data.groups);
+    search(); // what was typed while the page waited for the menu
+  } else if (data.row === parent?.line.index) {
+    showSubmenu(data.groups);
+  }
+});
+
+input.addEventListener('input', search);
+
+/** Right opens what is selected, Left closes it: only where the arrows have no text to move in. */
+function openWithArrow(): boolean {
+  const { selected } = main;
+  if (current() === sub || input.selectionStart !== input.value.length || !selected) {
+    return false;
+  }
+  if (selected.row?.hasSubmenu) {
+    openSubmenu(selected);
+    return true;
+  }
+  if (!selected.row && selected.group.folded && input.value === '') {
+    main.fold(selected.group, false);
+    return true;
+  }
+  return false;
+}
+
+function closeWithArrow(): boolean {
+  if (current() === sub) {
+    closeSubmenu();
+    return true;
+  }
+  const group = main.selected?.group;
+  if (input.value !== '' || !group?.title || group.folded) {
+    return false;
+  }
+  main.fold(group, true);
+  return true;
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
+    return;
+  }
+  const page = Math.max(1, Math.floor(main.element.clientHeight / 24) - 1);
+  const move = (to: (at: number, last: number) => number) => () => {
+    // A submenu asked for and not there yet is not the one of the row that the arrows go to.
+    if (sub.element.hidden) {
+      closeSubmenu();
+    }
+    current().move(to);
+  };
+  const actions: Record<string, () => boolean | void> = {
+    ArrowDown: move((at, last) => (at === last ? 0 : at + 1)),
+    ArrowUp: move((at, last) => (at <= 0 ? last : at - 1)),
+    PageDown: move((at, last) => Math.min(last, at + page)),
+    PageUp: move((at) => Math.max(0, at - page)),
+    ArrowRight: openWithArrow,
+    ArrowLeft: closeWithArrow,
+    Enter: () => activate(current(), current().selected),
+    Escape: () => (current() === sub ? closeSubmenu() : vscode.postMessage({ type: 'close' })),
+  };
+  // `false`: the key keeps its meaning in the field.
+  if (actions[event.key] && actions[event.key]() !== false) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+});
+
+// The field keeps the focus, whatever is clicked.
+document.addEventListener('mousedown', (event) => event.target !== input && event.preventDefault());
+window.addEventListener('focus', () => input.focus());
+
+document.addEventListener('click', (event) => {
+  const { target, clientX } = event;
+  if (sub.element.contains(target as Node)) {
+    activate(sub, sub.lineOf(target));
+    return;
+  }
+  const line = main.lineOf(target);
+  const wasOpen = parent?.line === line;
+  closeSubmenu();
+  if (line && !wasOpen) {
+    main.select(line);
+    activate(main, line, line.row?.hasSubmenu ? clientX + 12 : undefined);
+  }
+});
+document.addEventListener('contextmenu', (event) => {
+  const line = main.lineOf(event.target);
+  if (line?.row?.hasSubmenu) {
+    openSubmenu(line, event.clientX, event.clientY);
+  }
+});
+// Like in any menu, the submenu follows the pointer.
+sub.element.addEventListener('mousemove', (event) => {
+  const line = sub.lineOf(event.target);
+  if (line && line !== sub.selected) {
+    sub.select(line);
+  }
+});
+
+// Only once it is drawn: the size it opens with is the one kept.
+let resizes = 0;
+new ResizeObserver(() => resizes++ > 0 && vscode.postMessage({ type: 'size', width: window.innerWidth, height: window.innerHeight })).observe(document.documentElement);
+
+input.focus();
+vscode.postMessage({ type: 'ready', height: window.outerHeight });

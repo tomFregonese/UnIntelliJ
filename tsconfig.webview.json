@@ -29,6 +29,7 @@
     "test/unit/searchWebview.test.ts",
     "test/unit/usagesWebview.test.ts",
     "test/unit/pushWebview.test.ts",
+    "test/unit/menuWebview.test.ts",
     "src/vcs/commitProtocol.ts",
     "src/vcs/conflictsProtocol.ts",
     "src/project/projectProtocol.ts",

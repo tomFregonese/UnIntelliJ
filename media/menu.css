@@ -1,0 +1,155 @@
+/* Popup menus, after IntelliJ's. The background is the only color that does not show in the corners that VS Code rounds. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  user-select: none;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  color: var(--vscode-icon-foreground);
+}
+
+.query {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.query::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.group {
+  padding: 6px;
+  border-top: 1px solid var(--vscode-editorWidget-border);
+}
+
+/* Lines out of sight are not laid out: hundreds of branches cost nothing. */
+.line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-height: 24px;
+}
+
+.line.title {
+  color: var(--vscode-descriptionForeground);
+}
+
+.line.inert {
+  cursor: default;
+}
+
+.line:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.line.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge {
+  flex: none;
+  font-size: 0.92em;
+}
+
+.detail {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  color: var(--vscode-descriptionForeground);
+}
+
+.match {
+  border-radius: 2px;
+  background: var(--vscode-editor-findMatchHighlightBackground);
+}
+
+.empty {
+  flex: 1;
+  padding: 32px;
+  border-top: 1px solid var(--vscode-editorWidget-border);
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+}
+
+.submenu {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: 200px;
+  max-width: calc(100vw - 12px);
+  max-height: calc(100vh - 12px);
+  overflow-y: auto;
+  border: 1px solid var(--vscode-menu-border, var(--vscode-editorWidget-border));
+  border-radius: 8px;
+  background: var(--vscode-menu-background);
+  color: var(--vscode-menu-foreground);
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow);
+}
+
+.submenu .group:first-child {
+  border-top: none;
+}
+
+/* Its width is that of its labels, all of them laid out. */
+.submenu .line {
+  content-visibility: visible;
+}
+
+/* No icon in it: the labels start at its edge. */
+.submenu .icon:not([class*='icon-']) {
+  display: none;
+}
