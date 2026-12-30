@@ -31,7 +31,7 @@ export class ProjectWidget implements vscode.Disposable {
   private update(): void {
     const name = vscode.workspace.name;
     const uri = projectUri();
-    void registerWindow(uri && name ? { uri: uri.toString(), label: name.replace(/ \(Workspace\)$/, '') } : undefined).catch(() => undefined);
+    register(uri && name ? { uri: uri.toString(), label: name.replace(/ \(Workspace\)$/, '') } : undefined);
     if (!name) {
       this.item.hide();
       return;
@@ -46,7 +46,7 @@ export class ProjectWidget implements vscode.Disposable {
     const current = currentUris();
     const build = async (): Promise<Item[]> => {
       const recent = await vscode.commands.executeCommand<{ workspaces: RecentEntry<vscode.Uri>[] }>('_workbench.getRecentlyOpened');
-      const windows = (await otherWindows().catch(() => [])).filter((w, i, all) => !current.has(w.uri) && all.findIndex((x) => x.uri === w.uri) === i);
+      const windows = otherWindows().filter((w, i, all) => !current.has(w.uri) && all.findIndex((x) => x.uri === w.uri) === i);
       const open = new Set(windows.map((w) => w.uri));
       const projects = recentProjects(recent.workspaces.map(revive), os.homedir()).filter((p) => !open.has(p.uri.toString()));
       const home = os.homedir();
@@ -107,8 +107,16 @@ export class ProjectWidget implements vscode.Disposable {
   }
 
   dispose(): void {
-    void registerWindow(undefined).catch(() => undefined);
+    register(undefined);
     this.disposables.forEach((d) => d.dispose());
+  }
+}
+
+function register(entry: Parameters<typeof registerWindow>[0]): void {
+  try {
+    registerWindow(entry);
+  } catch {
+    // A home folder that cannot be written: the other windows are not listed.
   }
 }
 

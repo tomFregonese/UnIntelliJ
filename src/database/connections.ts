@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { QueryArrayResult } from 'pg';
 import { openClient } from './pgClient';
 import * as vscode from 'vscode';
+import { DATA_DIR } from '../config/dataDir';
 import { t } from '../i18n/i18n';
 import { DataSource, normalizeSource, sessionKey } from './dataSourceLogic';
 import { dialectOf } from './dialect';
@@ -20,9 +20,9 @@ const SECRET_PREFIX = 'unintellij.database.password.';
 const STORE_KEY = 'database.dataSources';
 /**
  * Data sources (without passwords), in the user's home: shared by every VS Code window and
- * profile, kept when UnIntelliJ is reinstalled. UNINTELLIJ_DATA_DIR moves it (test instances).
+ * profile, kept when UnIntelliJ is reinstalled.
  */
-export const DATA_SOURCES_FILE = path.join(process.env.UNINTELLIJ_DATA_DIR ?? path.join(os.homedir(), '.unintellij'), 'data-sources.json');
+export const DATA_SOURCES_FILE = path.join(DATA_DIR, 'data-sources.json');
 
 export interface QueryResult {
   columns: string[];
