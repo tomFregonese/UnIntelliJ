@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { CommitViewState, FromCommitView } from '../../src/vcs/commitProtocol';
 
 const sent: FromCommitView[] = [];
-(globalThis as unknown as { acquireVsCodeApi: unknown }).acquireVsCodeApi = () => ({ postMessage: (m: FromCommitView) => sent.push(m), getState: () => undefined, setState: () => undefined });
+let stored: unknown;
+(globalThis as unknown as { acquireVsCodeApi: unknown }).acquireVsCodeApi = () => ({ postMessage: (m: FromCommitView) => sent.push(m), getState: () => undefined, setState: (value: unknown) => (stored = value) });
 // jsdom has no layout: nothing to scroll.
 Element.prototype.scrollIntoView = () => undefined;
 
@@ -77,7 +78,20 @@ describe('Commit tool window webview', () => {
     message.value = 'Add login';
     message.dispatchEvent(new Event('input'));
     button('Commit').click();
-    expect(sent.at(-1)).toEqual({ type: 'commit', paths: expect.arrayContaining(['/repo/zz/a.ts', '/repo/src/b.ts', '/repo/src/z2.ts', '/repo/lib/Z10.ts', '/repo/src/c.ts']), message: 'Add login', amend: false, push: false });
+    expect(sent.at(-1)).toEqual({ type: 'commit', paths: expect.arrayContaining(['/repo/zz/a.ts', '/repo/src/b.ts', '/repo/src/z2.ts', '/repo/lib/Z10.ts', '/repo/src/c.ts']), message: 'Add login', amend: false, optimizeImports: false, push: false });
+  });
+
+  it('optimizes the imports once the box is checked, and for the next commits too', async () => {
+    const box = () => document.querySelector<HTMLInputElement>('.optimize-imports input')!;
+    expect(box().checked).toBe(false);
+    box().click();
+    expect(stored).toMatchObject({ optimizeImports: true });
+    await deliver({ type: 'committed' });
+    expect(box().checked).toBe(true);
+    button('Commit').click();
+    expect(sent.at(-1)).toMatchObject({ type: 'commit', optimizeImports: true });
+    box().click();
+    await deliver({ type: 'setMessage', message: 'Add login' });
   });
 
   it('attaches the selection to rows for the native context menu', async () => {
