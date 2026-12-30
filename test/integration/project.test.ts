@@ -156,6 +156,18 @@ suite('Project view', function () {
     await vscode.window.showTextDocument(vscode.Uri.file(file('src/main/java/com/acme/App.java')));
   });
 
+  test('a file at the root of the project has no folder to show, another one has its own', async () => {
+    const folder = vscode.workspace.workspaceFolders![0].uri;
+    await vscode.window.showTextDocument(vscode.Uri.joinPath(folder, 'README.md'), { preview: false });
+    await api.project.setMode('openFiles');
+    let descriptions = new Map<string, string | undefined>();
+    await eventually('the file is listed', async () => (descriptions = new Map((await snapshot()).roots.map((n) => [n.name, n.description]))).has('README.md'));
+    assert.strictEqual(descriptions.get('README.md'), undefined);
+    assert.strictEqual(descriptions.get('App.java'), `${root.split(/[/\\]/).pop()}/src/main/java/com/acme`);
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+    await api.project.setMode('project');
+  });
+
   test('Changed Files lists what Git sees as changed, and the Git colors come from the same state', async () => {
     write('docs/readme.md', '# docs changed\n');
     write('docs/new.md', 'new\n');

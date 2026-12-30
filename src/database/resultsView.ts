@@ -6,7 +6,7 @@ import { language, t } from '../i18n/i18n';
 import { Connections, QueryResult } from './connections';
 import { COLOR_VALUES, DataSource, targetName } from './dataSourceLogic';
 import type { FromResultsWebview, ResultTab, RowChange, ToResultsWebview } from './resultsProtocol';
-import { formatValue, quoteIdent, Statement, toCsv } from './sqlLogic';
+import { quoteIdent, Statement, toCsv } from './sqlLogic';
 import { dialectOf } from './dialect';
 import { changeStatements, ColumnRow, TableInfo, tableInfo } from './tableEdit';
 
@@ -17,8 +17,6 @@ interface TabState {
   tab: ResultTab;
   source: DataSource;
   schema?: string;
-  /** Raw values of the shown rows, for CSV export and copy. */
-  raw: unknown[][];
   /** For table data tabs. */
   table?: { schema: string; name: string };
   /** Table data opened in the editor area (IntelliJ's table editor), instead of a results tab. */
@@ -31,11 +29,14 @@ interface TabState {
   script?: { key: string; sets: ResultSet[]; stop(): void; rerun(): void };
 }
 
+/** Values shown are the database's own text of each, never read as JavaScript values: a date would change with the time zone. */
+type TextRows = (string | null)[][];
+
 /** The output of a script, or the rows of one of its queries. */
 interface ResultSet {
   title: string;
   columns: string[];
-  raw: unknown[][];
+  rows: TextRows;
   rowCount: number | null;
   truncated: boolean;
   command: string;
@@ -44,6 +45,7 @@ interface ResultSet {
 
 /** What runs the statements of a script. */
 export interface ScriptSession {
+  /** With every value as the database's text. */
   query(sql: string): Promise<Omit<QueryResult, 'durationMs'>>;
   cancel(): Promise<void>;
   close(): Promise<void>;
@@ -189,7 +191,6 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     return {
       source,
       schema,
-      raw: [],
       rowIds: [],
       tab: {
         id,
@@ -218,15 +219,13 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
       void this.reveal();
     }
     try {
-      // Table editors read PostgreSQL's own text of each value: shown and written back unchanged.
-      const result = await this.connections.query(state.source, tab.sql, state.schema, undefined, Boolean(state.table));
+      const result = await this.connections.query(state.source, tab.sql, state.schema, undefined, true);
       const limit = tab.table ? tab.table.pageSize : MAX_ROWS;
       const withRowId = Boolean(state.table) && tab.sql.startsWith(`SELECT ${dialectOf(state.source).rowId.column}, `);
-      const rows = result.rows.slice(0, limit);
+      const rows = result.rows.slice(0, limit) as TextRows;
       state.rowIds = withRowId ? rows.map((r) => String(r[0])) : [];
-      state.raw = withRowId ? rows.map((r) => r.slice(1)) : rows;
       tab.columns = withRowId ? result.columns.slice(1) : result.columns;
-      tab.rows = displayed(state.raw);
+      tab.rows = withRowId ? rows.map((r) => r.slice(1)) : rows;
       if (tab.edit) {
         tab.edit = { ...tab.edit, version: tab.edit.version + 1, submitError: undefined };
       }
@@ -259,7 +258,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     const tab = state.tab;
     const stop = new vscode.CancellationTokenSource();
     script.token?.onCancellationRequested(() => stop.cancel());
-    const output: ResultSet = { title: t('Output'), columns: [], raw: [], rowCount: null, truncated: false, command: '', durationMs: 0 };
+    const output: ResultSet = { title: t('Output'), columns: [], rows: [], rowCount: null, truncated: false, command: '', durationMs: 0 };
     const sets = [output];
     state.script = { key: script.key, sets, stop: () => stop.cancel(), rerun: script.rerun };
     this.post(state);
@@ -292,7 +291,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
         const before = Date.now();
         const { columns, rows, rowCount, command } = await session.query(statement.text);
         const durationMs = Date.now() - before;
-        const set: ResultSet = { title: firstLine(statement.text), columns, raw: rows.slice(0, MAX_ROWS), rowCount, truncated: rows.length > MAX_ROWS, command, durationMs };
+        const set: ResultSet = { title: firstLine(statement.text), columns, rows: rows.slice(0, MAX_ROWS) as TextRows, rowCount, truncated: rows.length > MAX_ROWS, command, durationMs };
         done++;
         if (statements.length === 1) {
           sets[0] = set;
@@ -340,10 +339,9 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     if (!set) {
       return;
     }
-    state.raw = set.raw;
     Object.assign(state.tab, {
       columns: set.columns,
-      rows: displayed(set.raw),
+      rows: set.rows,
       rowCount: set.rowCount,
       truncated: set.truncated,
       command: set.command,
@@ -390,8 +388,8 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
         }
         const target = await vscode.window.showSaveDialog({ filters: { CSV: ['csv'] }, defaultUri: vscode.Uri.file(`${state.tab.title.replace(/[^\w.-]+/g, '_') || 'result'}.csv`) });
         if (target) {
-          await vscode.workspace.fs.writeFile(target, Buffer.from(toCsv(state.tab.columns, state.raw), 'utf8'));
-          vscode.window.setStatusBarMessage(t('{0} rows exported to {1}', state.raw.length, vscode.workspace.asRelativePath(target)), 3000);
+          await vscode.workspace.fs.writeFile(target, Buffer.from(toCsv(state.tab.columns, state.tab.rows), 'utf8'));
+          vscode.window.setStatusBarMessage(t('{0} rows exported to {1}', state.tab.rows.length, vscode.workspace.asRelativePath(target)), 3000);
         }
         break;
       }
@@ -487,10 +485,6 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     [...this.tables.values()].forEach((s) => s.panel?.dispose());
     this.disposables.forEach((d) => d.dispose());
   }
-}
-
-function displayed(rows: readonly unknown[][]): (string | null)[][] {
-  return rows.map((r) => r.map((v) => (v === null || v === undefined ? null : formatValue(v))));
 }
 
 function firstLine(sql: string): string {

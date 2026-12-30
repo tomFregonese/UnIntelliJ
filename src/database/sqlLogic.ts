@@ -131,27 +131,10 @@ export function isModification(statement: string): boolean {
   return /^(WITH\b[\s\S]*?\)\s*)?(INSERT|UPDATE|DELETE|MERGE|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|COMMENT|VACUUM|REINDEX|CLUSTER|COPY)\b/.test(keywords(statement).trim());
 }
 
-/** Display text of a value returned by node-postgres. */
-export function formatValue(value: unknown): string {
-  if (value === null || value === undefined) {
-    return 'null';
-  }
-  if (value instanceof Date) {
-    return value.toISOString().replace('T', ' ').replace(/\.000Z$|Z$/, '');
-  }
-  if (Buffer.isBuffer(value)) {
-    return `\\x${value.toString('hex')}`;
-  }
-  if (typeof value === 'object') {
-    return JSON.stringify(value);
-  }
-  return String(value);
-}
-
 /** RFC 4180 CSV with a header line. */
-export function toCsv(columns: readonly string[], rows: readonly (readonly unknown[])[]): string {
-  const cell = (v: unknown): string => {
-    const text = v === null || v === undefined ? '' : formatValue(v);
+export function toCsv(columns: readonly string[], rows: readonly (readonly (string | null)[])[]): string {
+  const cell = (v: string | null): string => {
+    const text = v ?? '';
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return [columns.map(cell).join(','), ...rows.map((r) => r.map(cell).join(','))].join('\r\n') + '\r\n';

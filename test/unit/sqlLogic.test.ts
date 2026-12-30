@@ -38,7 +38,7 @@ select "we;ird" from t`;
   });
 
   it('exports CSV and quotes identifiers', () => {
-    expect(toCsv(['a', 'b'], [[1, 'x,y'], [null, 'say "hi"']])).toBe('a,b\r\n1,"x,y"\r\n,"say ""hi"""\r\n');
+    expect(toCsv(['a', 'b'], [['1', 'x,y'], [null, 'say "hi"']])).toBe('a,b\r\n1,"x,y"\r\n,"say ""hi"""\r\n');
     expect(quoteIdent('users')).toBe('users');
     expect(quoteIdent('MyTable')).toBe('"MyTable"');
   });

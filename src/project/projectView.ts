@@ -13,6 +13,7 @@ import { askText } from '../dialog/dialog';
 import { t } from '../i18n/i18n';
 import type { ModalWindows } from '../window/modalWindows';
 import { rememberSideView } from '../appearance/sideView';
+import { folderLabel, workspaceFolderAt } from './workspaceFolder';
 
 export const PROJECT_VIEW = 'unintellij.project';
 const MODE_KEY = 'project.mode';
@@ -403,7 +404,9 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       description = vscode.workspace.asRelativePath(entry.uri, false);
     }
     if (this.mode === 'openFiles' || this.mode === 'changedFiles') {
-      description = vscode.workspace.asRelativePath(vscode.Uri.joinPath(entry.uri, '..'), false);
+      const folder = vscode.Uri.joinPath(entry.uri, '..');
+      const atRoot = workspaceFolderAt(folder) && (vscode.workspace.workspaceFolders?.length ?? 0) === 1;
+      description = atRoot ? undefined : folderLabel(folder);
     }
     let icon: IconPair;
     if (entry.directory) {
@@ -816,7 +819,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     }
     const answer = await askText(this.windows, {
       title: t('Copy {0}', name),
-      label: t('New name in {0}', vscode.workspace.asRelativePath(dest, false)),
+      label: t('New name in {0}', folderLabel(dest)),
       value: name,
       selection: stemRange(name),
       validate: async (value) => {
@@ -844,7 +847,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
       return;
     }
     const names = moves.map((m) => path.posix.basename(m.uri.path)).join(', ');
-    const question = t('Move {0} to \'{1}\'?', names, vscode.workspace.asRelativePath(dest, false));
+    const question = t('Move {0} to \'{1}\'?', names, folderLabel(dest));
     if (!(await confirm(this.windows, { title: t('Move'), question, detail: t('References are updated when the language supports it.'), icon: 'question', button: t('Refactor') }))) {
       return;
     }

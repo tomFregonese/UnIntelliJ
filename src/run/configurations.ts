@@ -7,6 +7,7 @@ import { testedPom } from '../maven/pomLogic';
 import { findWrapper } from '../maven/wrapper';
 import { mavenExecution } from './shell';
 import { mavenModuleOf, startJavaApp } from './javaRunner';
+import { workspaceFolderAt } from '../project/workspaceFolder';
 import { DEBUG_PORT, splitArguments } from './javaLaunchLogic';
 import { EclipseLaunch, eclipseProjectName, junitMavenArgs, m2eArgs, parseLaunch, resolveVariables, vmArgsWithProfile } from './eclipseLaunch';
 import { detectPackageManager, PackageManager, scriptCommandLine } from './packageManager';
@@ -74,9 +75,10 @@ export async function findPackageScripts(): Promise<PackageScripts[]> {
         .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
         .map(([name, command]) => ({ name, command }));
       const dir = path.dirname(uri.fsPath);
+      const home = vscode.Uri.joinPath(uri, '..');
       results.push({
         packageJson: uri,
-        label: json.name ?? (vscode.workspace.asRelativePath(path.dirname(uri.path)) || folder.name),
+        label: json.name ?? workspaceFolderAt(home)?.name ?? vscode.workspace.asRelativePath(home),
         folder,
         packageManager: detectPackageManager(dir, folder.uri.fsPath),
         scripts,

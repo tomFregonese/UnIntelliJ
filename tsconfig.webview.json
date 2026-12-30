@@ -33,6 +33,8 @@
     "test/unit/compareWebview.test.ts",
     "test/unit/menuWebview.test.ts",
     "test/unit/islandsWebview.test.ts",
+    "test/unit/islandsPlusScript.test.ts",
+    "test/unit/raw.d.ts",
     "test/unit/dialogWebview.test.ts",
     "src/vcs/commitProtocol.ts",
     "src/vcs/conflictsProtocol.ts",

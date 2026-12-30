@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Client } from 'pg';
 import { DataSource, inDatabase } from '../../src/database/dataSourceLogic';
-import { openClient } from '../../src/database/pgClient';
+import { openClient, RAW_TEXT } from '../../src/database/pgClient';
 import { splitStatements } from '../../src/database/sqlLogic';
 import { POSTGRESQL } from '../../src/database/dialect';
 import { changeStatements, ColumnRow, tableInfo } from '../../src/database/tableEdit';
@@ -14,6 +14,14 @@ const COLUMNS_SQL = POSTGRESQL.editColumnsSql;
 
 const port = Number(process.env.UNINTELLIJ_TEST_PG_PORT);
 const source: DataSource = { id: 't', name: 'test', host: 'localhost', port, database: 'postgres', user: 'postgres', ssl: 'prefer', readOnly: false, color: 'none' };
+
+describe('PostgreSQL values', () => {
+  it('are the text of the server, whatever the time zone of the computer', () => {
+    const TIMESTAMP = 1114;
+    expect(RAW_TEXT.getTypeParser(TIMESTAMP)('2024-05-01 09:14:00')).toBe('2024-05-01 09:14:00');
+    expect(['t', 'f'].map(RAW_TEXT.getTypeParser(16))).toEqual(['true', 'false']);
+  });
+});
 
 describe.skipIf(!port)('PostgreSQL (live)', () => {
   let client: Client;
@@ -88,10 +96,9 @@ insert into ed.nokey values ('a'), ('b');`);
     expect(info.columns.map((c) => c.kind)).toEqual(['number', 'text', 'timestamp', 'timestamp', 'date', 'time', 'boolean', 'enum', 'number', 'json', 'text', 'number']);
     expect(info.columns.find((c) => c.name === 'm')?.enumValues).toEqual(['sad', 'ok', 'happy']);
     expect(info.columns.find((c) => c.name === 'gen')?.readOnly).toBe(true);
-    const raw = { getTypeParser: () => (v: string) => v };
-    const read = async () => (await client.query({ text: 'SELECT * FROM ed.t ORDER BY id', rowMode: 'array', types: raw })).rows as (string | null)[][];
+    const read = async () => (await client.query({ text: 'SELECT * FROM ed.t ORDER BY id', rowMode: 'array', types: RAW_TEXT })).rows as (string | null)[][];
     const rows = await read();
-    expect(rows[0].slice(0, 11)).toEqual(['1', 'first', '2024-05-01 10:00:00.5', expect.stringMatching(/^2024-05-01 \d{2}:00:00[+-]\d{2}/), '2024-05-01', '08:30:00', 't', 'ok', '12.50', '{"a": 1}', '{x,y}']);
+    expect(rows[0].slice(0, 11)).toEqual(['1', 'first', '2024-05-01 10:00:00.5', expect.stringMatching(/^2024-05-01 \d{2}:00:00[+-]\d{2}/), '2024-05-01', '08:30:00', 'true', 'ok', '12.50', '{"a": 1}', '{x,y}']);
     const apply = async (statements: ReturnType<typeof changeStatements>) => {
       await client.query('BEGIN');
       for (const s of statements) {
@@ -102,12 +109,12 @@ insert into ed.nokey values ('a'), ('b');`);
     };
     await apply(
       changeStatements('ed', 't', info, rows, [], [
-        { kind: 'update', row: 0, values: { 1: 'renamed', 2: '2025-01-02 03:04:05', 4: null, 6: 'f', 7: 'happy', 8: '99.99', 9: '{"b": [1, 2]}', 10: '{z}' } },
+        { kind: 'update', row: 0, values: { 1: 'renamed', 2: '2025-01-02 03:04:05', 4: null, 6: 'false', 7: 'happy', 8: '99.99', 9: '{"b": [1, 2]}', 10: '{z}' } },
         { kind: 'insert', values: { 1: 'second', 5: '23:59:59' } },
       ]),
     );
     const after = await read();
-    expect(after[0].slice(1, 11)).toEqual(['renamed', '2025-01-02 03:04:05', rows[0][3], null, '08:30:00', 'f', 'happy', '99.99', '{"b": [1, 2]}', '{z}']);
+    expect(after[0].slice(1, 11)).toEqual(['renamed', '2025-01-02 03:04:05', rows[0][3], null, '08:30:00', 'false', 'happy', '99.99', '{"b": [1, 2]}', '{z}']);
     expect(after[1].slice(0, 2)).toEqual(['2', 'second']);
     expect(after[1][11]).toBe('4');
     await apply(changeStatements('ed', 't', info, after, [], [{ kind: 'delete', row: 1 }]));
@@ -117,7 +124,7 @@ insert into ed.nokey values ('a'), ('b');`);
     await client.query('ROLLBACK');
 
     const noKeyInfo = tableInfo((await client.query<ColumnRow>(COLUMNS_SQL, ['ed', 'nokey'])).rows);
-    const noKey = (await client.query({ text: 'SELECT ctid, * FROM ed.nokey ORDER BY label', rowMode: 'array', types: raw })).rows as string[][];
+    const noKey = (await client.query({ text: 'SELECT ctid, * FROM ed.nokey ORDER BY label', rowMode: 'array', types: RAW_TEXT })).rows as string[][];
     await apply(changeStatements('ed', 'nokey', noKeyInfo, noKey.map((r) => r.slice(1)), noKey.map((r) => r[0]), [{ kind: 'update', row: 1, values: { 0: 'B' } }]));
     expect((await client.query('SELECT label FROM ed.nokey ORDER BY label')).rows.map((r) => r.label)).toEqual(['B', 'a']);
   });
