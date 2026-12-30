@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Project view: Collapse All closes every folder at once, whatever is selected. It closed only the selected folder. Like in IntelliJ, the project itself stays open when it is the only one. Expand All still acts on the selected folder.
+
 ## 0.14.2
 
 - Islands+: a click on the project, the branch or the run buttons of the title bar is no longer lost, and Islands+ no longer uses the processor when nothing happens.

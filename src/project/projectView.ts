@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { writeFilesToClipboard } from './fileClipboard';
 import { VcsService } from '../vcs/vcsService';
-import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, oneAtATime, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, sameName, stemRange, validateFileName } from './projectLogic';
+import { compareEntries, displayPath, folderIcon, groupPackages, isHiddenPath, MODULE_MARKERS, oneAtATime, pathSegments, PROJECT_MODES, ProjectMode, rootKind, RootKind, rowAfterCollapse, sameName, stemRange, topLeftOpen, validateFileName } from './projectLogic';
 import { FromProjectView, GitDecorations, GitStatus, ProjectContext, ProjectNode, ProjectSnapshot, ToProjectView } from './projectProtocol';
 import { fileIcons, folderIcons, IconPair } from '../search/fileIconTheme';
 import { isTestPath } from '../navigation/usagesLogic';
@@ -315,6 +315,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   private async packageNodes(): Promise<ProjectNode[]> {
     const files = await vscode.workspace.findFiles('**/src/{main,test}/{java,kotlin}/**/*.{java,kt}', '**/{node_modules,target,build}/**', 20000);
+    this.packages.clear();
     if (files.length === 0) {
       const empty = t('No Java packages in this project');
       return [{ id: `message:${empty}`, name: empty, kind: 'message', dir: false }];
@@ -523,7 +524,7 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   // --- Collapse / Expand All -----------------------------------------------------------------------
 
-  /** The folders the buttons act on: the selected ones (a file's folder), else the whole tree. */
+  /** The folders Expand All acts on: the selected ones (a file's folder), else the whole tree. */
   private scope(): Entry[] {
     const folders = this.selection
       .map((id) => this.known.get(id))
@@ -535,25 +536,30 @@ export class ProjectView implements vscode.WebviewViewProvider, vscode.Disposabl
     return [...this.known.values()].filter((e) => e.workspaceRoot);
   }
 
-  /** IntelliJ's Collapse All: the selected folder and everything in it, else the whole tree. */
+  /** IntelliJ's Collapse All: closes every folder of the tree, whatever is selected, but not a single top row. */
   private async collapseAll(): Promise<void> {
     this.stopExpanding();
-    const folders = this.scope();
-    const hadSelection = this.selection.length > 0;
-    for (const folder of folders) {
-      for (const id of [...this.open]) {
-        if (id === folder.id || id.startsWith(`${folder.id}/`)) {
-          this.open.delete(id);
-        }
-      }
-    }
+    const top = topLeftOpen(this.topRows(), this.open);
+    this.open = new Set(top === undefined ? [] : [top]);
     this.saveOpen();
+    // The selected rows may no longer be shown: the rows they are closed in take the selection.
+    const selection = [...new Set(this.selection.map((id) => rowAfterCollapse(this.pathTo(id), top)))];
     await this.postSnapshot();
-    if (hadSelection && folders.length > 0 && !folders[0].workspaceRoot) {
-      // Kept selected once collapsed.
-      this.selection = [folders[0].id];
-      this.post({ type: 'select', ids: this.selection });
+    if (selection.length > 0) {
+      this.selection = selection;
+      this.post({ type: 'select', ids: selection });
     }
+  }
+
+  /** The folders at the top of the tree: the project folders, or the packages. */
+  private topRows(): string[] {
+    return this.mode === 'packages' ? [...this.packages.keys()] : (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.toString());
+  }
+
+  /** The rows from the top of the tree down to this one. */
+  private pathTo(id: string): string[] {
+    const parent = this.mode === 'packages' ? [...this.packages].find(([, files]) => files.some((uri) => uri.toString() === id))?.[0] : this.known.get(id)?.parent;
+    return parent ? [...this.pathTo(parent), id] : [id];
   }
 
   /**
