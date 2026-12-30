@@ -66,6 +66,9 @@ export interface CommitContext {
   hash: string;
   /** Every selected commit, newest first. */
   hashes: string[];
+  /** The local branches on the commit, except the checked-out one. */
+  branches: string[];
+  hasBranches: boolean;
   preventDefaultContextMenuItems: true;
 }
 

@@ -1294,4 +1294,11 @@ export const FR: Record<string, string> = {
   "The result has characters that the encoding of the file ({0}) does not have: nothing was written.": "Le résultat a des caractères que l'encodage du fichier ({0}) n'a pas : rien n'a été écrit.",
   "This conflict was resolved or abandoned elsewhere: nothing was written.": "Ce conflit a été résolu ou abandonné ailleurs : rien n'a été écrit.",
   "{0} is no longer as Git left it: its conflicts were worked on by hand.": "{0} n'est plus tel que Git l'a laissé : ses conflits ont été modifiés à la main.",
+  "Revision": "Révision",
+  "Branch…": "Branche…",
+  "HEAD (No Branch)": "HEAD (aucune branche)",
+  "No branch is checked out: the commits of HEAD and of the local branches": "Aucune branche n'est extraite : les commits de HEAD et des branches locales",
+  "No branch is checked out: you are on {0}. To go back to a branch, click and choose it.": "Aucune branche n'est extraite : vous êtes sur {0}. Pour revenir à une branche, cliquez et choisissez-la.",
+  "On commit {0}": "Sur le commit {0}",
+  "On tag {0}": "Sur le tag {0}",
 };

@@ -31,6 +31,7 @@ import { pickRepository } from './repositoryLogic';
 import { t } from '../i18n/i18n';
 
 const CHANGELISTS_KEY = 'vcs.changelists';
+const TAG = 2; // RefType.Tag in git.d.ts
 
 /** The versions of a file in conflict, as a checkout would write them. */
 export interface ConflictStages {
@@ -113,6 +114,17 @@ export class VcsService implements vscode.Disposable {
     const root = pickRepository(roots, folders, activeRoot, this.shownRoot, (r) => repositories[roots.indexOf(r)].state.HEAD !== undefined);
     this.shownRoot = root;
     return repositories[roots.indexOf(root!)];
+  }
+
+  /** The checked-out branch: none on a commit or a tag, whose name the Git extension gives as HEAD's. */
+  get branch(): string | undefined {
+    const head = this.repository?.state.HEAD;
+    return head?.type === TAG ? undefined : head?.name;
+  }
+
+  /** HEAD is a commit, not a branch. */
+  get isDetached(): boolean {
+    return this.repository?.state.HEAD?.commit !== undefined && this.branch === undefined;
   }
 
   /** What the Git extension reports, for the log when no branch can be shown. */

@@ -3,6 +3,7 @@ import { getSetting, onSettingsChanged } from '../config/settings';
 import { shortcutFor } from '../search/actions';
 import { BRANCH_ENTRY, type Branches } from './branches';
 import { operationLabel } from './conflicts';
+import type { Branch } from './gitApi';
 import { widgetBranchName } from './branchesLogic';
 import { VcsService } from './vcsService';
 import { t } from '../i18n/i18n';
@@ -87,20 +88,21 @@ export class BranchWidget implements vscode.Disposable {
     }
     this.branch.command = 'unintellij.branches';
     const name = head.name ?? head.commit?.slice(0, 8) ?? '';
+    const detached = this.vcs.isDetached;
     const upstream = head.upstream ? `${head.upstream.remote}/${head.upstream.name}` : undefined;
     const shortcut = (command: string) => {
       const keys = shortcutFor(command);
       return keys ? ` (${keys})` : '';
     };
     const lines = [
-      t('Git Branch: {0}{1}', name, upstream ? ` → ${upstream}` : ` ${t('(no upstream)')}`),
+      detached ? t('No branch is checked out: you are on {0}. To go back to a branch, click and choose it.', name) : t('Git Branch: {0}{1}', name, upstream ? ` → ${upstream}` : ` ${t('(no upstream)')}`),
       head.behind ? (head.behind === 1 ? t('1 incoming commit from {0}', upstream) : t('{0} incoming commits from {1}', head.behind, upstream)) : '',
       head.ahead ? (head.ahead === 1 ? t('1 commit to push') : t('{0} commits to push', head.ahead)) : '',
       '',
       t('Click for Update Project{0}, Commit{1}, Push{2}, Fetch and branches{3}', shortcut('unintellij.updateProject'), shortcut('unintellij.commit'), shortcut('unintellij.push'), shortcut('unintellij.branches')),
     ];
     const counts = [head.behind ? `↙${head.behind}` : '', head.ahead ? `↗${head.ahead}` : ''].filter(Boolean).join(' ');
-    this.branch.text = `$(git-branch) ${widgetBranchName(name)}${counts ? ` ${counts}` : ''}`;
+    this.branch.text = detached ? detachedText(head) : `$(git-branch) ${widgetBranchName(name)}${counts ? ` ${counts}` : ''}`;
     this.branch.tooltip = lines.filter((line, index) => line || index === 3).join('\n');
     this.branch.show();
     this.showOperation(name);
@@ -174,4 +176,9 @@ export class BranchWidget implements vscode.Disposable {
     clearInterval(this.timer);
     this.disposables.forEach((d) => d.dispose());
   }
+}
+
+/** HEAD on a tag or a commit: not to be taken for a branch. */
+function detachedText(head: Branch): string {
+  return head.name ? `$(tag) ${t('On tag {0}', widgetBranchName(head.name))}` : `$(git-commit) ${t('On commit {0}', head.commit?.slice(0, 8))}`;
 }
