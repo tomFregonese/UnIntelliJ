@@ -8,6 +8,7 @@
  *   media/product-icons.css                   ← icons/product-icon-theme.json
  *   package.nls.json, package.nls.fr.json     ← texts of the contributions (src/i18n)
  *   package.json  contributes.colors          ← src/theme/build.ts
+ *   package.json  contributes.icons           ← icons/product-icon-theme.json
  *   themes/*.json                             ← src/theme/palettes.ts (+ icons/symbol-colors.json)
  *
  * `--check` writes nothing and exits non-zero when something is out of date (used in CI).
@@ -53,6 +54,14 @@ pkg.contributes.taskDefinitions = TASK_DEFINITIONS;
 pkg.contributes.keybindings = buildKeybindings();
 pkg.contributes.colors = buildColorContribution(ISLANDS_DARK, ISLANDS_LIGHT);
 pkg.contributes.configurationDefaults = CONFIGURATION_DEFAULTS;
+const productIcons = JSON.parse(readFileSync(join(root, 'icons', 'product-icon-theme.json'), 'utf8')) as {
+  iconDefinitions: Record<string, { fontCharacter: string }>;
+};
+/** An icon of our own in a text of VS Code, `$(unintellij-continue)`: it is there with any icon theme. */
+const ownIcon = (id: string, description: string) => ({
+  [id]: { description, default: { fontPath: './icons/product-icons.woff', fontCharacter: productIcons.iconDefinitions[id].fontCharacter } },
+});
+pkg.contributes.icons = { ...ownIcon('unintellij-continue', 'Continue a merge, rebase, cherry-pick or revert'), ...ownIcon('unintellij-abort', 'Abort a merge, rebase, cherry-pick or revert') };
 // Texts as %key% placeholders, translated in package.nls.json / package.nls.fr.json.
 const localized = localizeContributions(pkg.contributes);
 pkg.contributes = localized.value;
@@ -64,9 +73,6 @@ emit(join(root, 'package.nls.fr.json'), json(localized.fr));
 emit(join(root, 'docs', 'KEYMAP.md'), buildKeymapMarkdown());
 
 // Product icon font for webviews: `<span class="icon icon-refresh">`.
-const productIcons = JSON.parse(readFileSync(join(root, 'icons', 'product-icon-theme.json'), 'utf8')) as {
-  iconDefinitions: Record<string, { fontCharacter: string }>;
-};
 const iconCss = [
   '/* Generated from icons/product-icon-theme.json by `npm run gen` — do not edit. */',
   "@font-face { font-family: 'unintellij-icons'; src: url('../icons/product-icons.woff') format('woff'); }",
