@@ -159,7 +159,13 @@ body {
   border-top: 1px solid var(--vscode-panel-border, var(--vscode-widget-border));
 }
 
-.amend {
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.options label {
   display: flex;
   align-items: center;
   gap: 4px;

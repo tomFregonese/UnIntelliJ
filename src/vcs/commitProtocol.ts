@@ -51,7 +51,7 @@ export interface CommitViewState {
 export type FromCommitView =
   | { type: 'ready' }
   /** `amendTarget`: the commit to amend, HEAD when absent. */
-  | { type: 'commit'; paths: string[]; message: string; amend: boolean; amendTarget?: string; push: boolean }
+  | { type: 'commit'; paths: string[]; message: string; amend: boolean; amendTarget?: string; optimizeImports: boolean; push: boolean }
   | { type: 'amend'; enabled: boolean; message: string }
   | { type: 'diff'; path: string }
   /** Click, checkbox or arrow keys: when the editor shows a diff, it changes to this file; the focus stays in the Commit tool window. */

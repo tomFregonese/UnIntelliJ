@@ -430,6 +430,87 @@ suite('Version control', function () {
     });
   });
 
+  suite('Optimize imports', () => {
+    const { showWarningMessage } = vscode.window;
+    let warnings: string[];
+    const commit = (names: string[], message: string) => {
+      const view = Object.create(CommitView.prototype) as CommitView;
+      Object.assign(view, { vcs: api.vcs.service, log: vscode.window.createOutputChannel('Optimize imports test', { log: true }) });
+      return view['commit']({ type: 'commit', paths: names.map(file), message, amend: false, optimizeImports: true, push: false });
+    };
+    const committed = (name: string) => git('show', `HEAD:${name}`);
+    const refresh = () => api.vcs.service.repository!.status();
+    const source = (name: string) => `import { used, unused } from './lib';\nimport * as all from './lib';\n\nexport const ${name} = used;\n`;
+    const cleaned = (name: string) => `import { used } from './lib';\n\nexport const ${name} = used;\n`;
+
+    suiteSetup(() => {
+      git('checkout', '-q', '-f', '-b', 'imports', 'main');
+      writeFileSync(file('lib.ts'), 'export const used = 1;\nexport const unused = 2;\n');
+      for (const name of ['closed', 'staged', 'other', 'gone']) {
+        writeFileSync(file(`${name}.ts`), `export const ${name} = 0;\n`);
+      }
+      writeFileSync(file('before.ts'), source('after'));
+      git('add', '.');
+      git('commit', '-q', '-m', 'Sources');
+    });
+    suiteTeardown(async () => {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      git('checkout', '-q', '-f', 'main');
+      git('branch', '-D', 'imports');
+      await refresh();
+    });
+    setup(() => {
+      warnings = [];
+      vscode.window.showWarningMessage = ((message: string) => {
+        warnings.push(message);
+        return Promise.resolve(undefined);
+      }) as typeof showWarningMessage;
+    });
+    teardown(() => {
+      vscode.window.showWarningMessage = showWarningMessage;
+    });
+
+    test('the commit has the checked files without their unused imports, and nothing else changes', async () => {
+      writeFileSync(file('closed.ts'), source('closed'));
+      writeFileSync(file('fresh.ts'), source('fresh'));
+      writeFileSync(file('staged.ts'), source('staged'));
+      writeFileSync(file('clean.ts'), cleaned('clean'));
+      writeFileSync(file('other.ts'), source('other'));
+      git('mv', 'before.ts', 'after.ts');
+      git('add', 'staged.ts', 'other.ts', 'after.ts');
+      rmSync(file('gone.ts'));
+      await refresh();
+      await commit(['clean.ts', 'closed.ts', 'fresh.ts', 'staged.ts', 'after.ts', 'gone.ts'], 'Without unused imports');
+      assert.deepStrictEqual(warnings, []);
+      assert.deepStrictEqual(git('show', '--name-status', '--no-renames', '--format=', 'HEAD').trim().split('\n').sort(), ['A\tafter.ts', 'A\tclean.ts', 'A\tfresh.ts', 'D\tbefore.ts', 'D\tgone.ts', 'M\tclosed.ts', 'M\tstaged.ts']);
+      for (const name of ['clean', 'closed', 'fresh', 'staged', 'after']) {
+        assert.strictEqual(committed(`${name}.ts`), cleaned(name));
+      }
+      assert.strictEqual(git('status', '--porcelain', '--', '*.ts'), ' M other.ts\n');
+      assert.strictEqual(readFileSync(file('other.ts'), 'utf8'), source('other'));
+    });
+
+    test('a file with unsaved changes and one without its server are committed as they are, and named', async () => {
+      await vscode.workspace.getConfiguration().update('files.autoSave', 'off', vscode.ConfigurationTarget.Global);
+      try {
+        writeFileSync(file('closed.ts'), source('saved'));
+        writeFileSync(file('Order.java'), 'import java.util.List;\n\nclass Order {}\n');
+        const editor = await vscode.window.showTextDocument(vscode.Uri.file(file('closed.ts')));
+        await eventually('the saved text is shown', () => editor.document.getText() === source('saved'));
+        await editor.edit((edit) => edit.insert(new vscode.Position(4, 0), '// not saved\n'));
+        await refresh();
+        await commit(['closed.ts', 'Order.java'], 'As they are');
+        assert.strictEqual(committed('closed.ts'), source('saved'));
+        assert.strictEqual(committed('Order.java'), readFileSync(file('Order.java'), 'utf8'));
+        assert.ok(editor.document.isDirty);
+        assert.deepStrictEqual(warnings.sort(), ['Imports not optimized, the Java server is not ready: Order.java', 'Imports not optimized, unsaved changes: closed.ts']);
+        await vscode.commands.executeCommand('workbench.action.files.revert');
+      } finally {
+        await vscode.workspace.getConfiguration().update('files.autoSave', undefined, vscode.ConfigurationTarget.Global);
+      }
+    });
+  });
+
   suite('push', () => {
     const service = () => api.vcs.service;
     const remote = file('.git/remote.git'); // deleted with the repository
