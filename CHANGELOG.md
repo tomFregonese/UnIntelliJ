@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Islands+: a click on the project, the branch or the run buttons of the title bar is no longer lost, and Islands+ no longer uses the processor when nothing happens.
+
 ## 0.14.1
 
 - Commit: the buttons of the toolbar (Refresh, Rollback, Show Diff, New Changelist) keep their width and the space between them when the name of the branch is long. They were squeezed against each other.

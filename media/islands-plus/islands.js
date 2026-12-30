@@ -51,17 +51,16 @@
     if (!target) {
       return;
     }
+    // In the declared order. An item already in its place is left alone: moving it would call this again (see
+    // the observer), without end, and a button moved between the press and the release of the mouse gets no click.
+    var index = 0;
     ids.forEach(function (id) {
       var item = findItem(id);
-      if (item && item.parentElement !== target) {
-        target.appendChild(item);
-      }
-    });
-    // Keep the declared order.
-    ids.forEach(function (id) {
-      var item = findItem(id);
-      if (item && item.parentElement === target) {
-        target.appendChild(item);
+      if (item) {
+        var there = target.children[index++];
+        if (there !== item) {
+          target.insertBefore(item, there || null);
+        }
       }
     });
   }
