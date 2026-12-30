@@ -240,7 +240,7 @@ export function pageHtml(webview: vscode.Webview, extensionUri: vscode.Uri, { ti
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; font-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${title}</title>
+<title>${title.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</title>
 <link rel="stylesheet" href="${uri('media', 'product-icons.css')}">
 <link rel="stylesheet" href="${uri('media', 'controls.css')}">
 <link rel="stylesheet" href="${uri('media', `${page}.css`)}">

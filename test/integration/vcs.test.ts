@@ -606,10 +606,14 @@ suite('Version control', function () {
     });
 
     test('a diff names the branches, and leaves the comparison open', async () => {
+      tab.reveal();
+      await eventually('the comparison is in front', () => tab['panel'].active);
       await tab['receive']({ type: 'openDiff', file: { status: 'M', path: 'a.txt' } });
       await eventually('the diff is open', () => diffs().length === 1);
-      assert.ok(vscode.window.tabGroups.all.some((g) => g.tabs.some(({ label }) => label === "Compare 'wide' with 'narrow'")));
+      const comparison = vscode.window.tabGroups.all.find((g) => g.tabs.some(({ label }) => label === "Compare 'wide' with 'narrow'"));
+      assert.strictEqual(diffs()[0].group.viewColumn, comparison?.viewColumn, 'a tab next to the comparison');
       await vscode.window.tabGroups.close(diffs());
+      await eventually('the comparison is in front again', () => tab['panel'].active);
     });
 
     test('follows a branch that moves', async () => {

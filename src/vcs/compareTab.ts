@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
-import { isSupported, pageHtml, pageOptions } from '../window/modalWindows';
+import { pageHtml, pageOptions } from '../window/modalWindows';
 import { openCommitDiff } from './commitDiff';
 import { changedFiles, commitDetails } from './commitFiles';
 import type { PaneCommit } from './commitPaneProtocol';
@@ -25,7 +25,7 @@ export class CompareTab implements vscode.Disposable {
   /** The commits compared, the branches of which may move. */
   private heads: [string, string] | undefined;
   private state: CompareState | undefined;
-  /** A diff covers the tab. */
+  /** A diff opened from here is in front of the tab. */
   private covered = false;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -90,7 +90,7 @@ export class CompareTab implements vscode.Disposable {
     return [branch, current];
   }
 
-  /** VS Code activates the tab again when a diff over it closes, but does not give the keyboard back to its page. */
+  /** VS Code activates the tab again when its diff closes, but does not give the keyboard back to its page. */
   private onViewState(): void {
     if (this.panel.active && this.covered) {
       this.covered = false;
@@ -141,10 +141,10 @@ export class CompareTab implements vscode.Disposable {
     return parseLog(output).map(({ hash, subject, author, date }) => ({ hash, subject, author, date: formatDate(date) }));
   }
 
-  /** Over the tab where VS Code has such windows, in a tab of its own otherwise. */
+  /** In a tab of its own, that the next file takes over. */
   private async openDiff(hash: string | undefined, file: ChangedFile): Promise<void> {
-    const options = { modal: isSupported(), root: this.root };
-    this.covered = options.modal;
+    const options = { root: this.root };
+    this.covered = true;
     if (hash) {
       await openCommitDiff(this.vcs, `${hash}^`, hash, file, options);
     } else if (this.heads) {
