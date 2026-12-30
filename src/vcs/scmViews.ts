@@ -6,6 +6,8 @@ const NATIVE_SCM_VIEWS = ['workbench.scm.history', 'workbench.scm'];
 const HIDE_KEY = 'vcs.hideNativeScmViews';
 /** True once UnIntelliJ hid the views: only then does it give them back. */
 const HIDDEN_KEY = 'vcs.nativeScmViewsHidden';
+/** Named after the container, but it opens the Source Control view itself, and shows it again when it is hidden. */
+const OPEN_NATIVE_VIEW = 'workbench.view.scm';
 
 /**
  * Keeps VS Code's Source Control and Graph views hidden so that the Source Control container only
@@ -13,16 +15,27 @@ const HIDDEN_KEY = 'vcs.nativeScmViewsHidden';
  * actions only work once the container is shown and Git's provider is registered, so they run
  * whenever the Commit tool window becomes visible. `removeView` only ever hides: repeating it is
  * harmless.
+ *
+ * VS Code's Git extension opens its view by command (Complete Merge in the merge editor, Show Changes
+ * in its messages), which would undo this: while the views are hidden, that command opens the Commit
+ * tool window. The latest handler of a command wins, and VS Code's own is back once it is disposed.
  */
 export class NativeScmViews {
+  /** Set as long as UnIntelliJ keeps the views hidden. */
+  private redirect: vscode.Disposable | undefined;
+
   constructor(
     private readonly state: vscode.Memento,
     private readonly log: vscode.LogOutputChannel,
-  ) {}
+  ) {
+    if (this.state.get<boolean>(HIDE_KEY, true)) {
+      this.redirect = vscode.commands.registerCommand(OPEN_NATIVE_VIEW, () => vscode.commands.executeCommand('unintellij.commit.focus'));
+    }
+  }
 
   /** Called when the Commit tool window becomes visible. */
   async onCommitViewVisible(): Promise<void> {
-    if (!this.state.get<boolean>(HIDE_KEY, true)) {
+    if (!this.redirect || !this.state.get<boolean>(HIDE_KEY, true)) {
       return;
     }
     // From now on the views are UnIntelliJ's to give back (they may already be hidden, from an earlier run).
@@ -32,6 +45,9 @@ export class NativeScmViews {
     for (const delay of [300, 1500, 4000]) {
       await new Promise((resolve) => setTimeout(resolve, delay));
       const commands = new Set(await vscode.commands.getCommands(false));
+      if (!this.redirect) {
+        return; // given back in the meantime
+      }
       for (const view of NATIVE_SCM_VIEWS) {
         if (!commands.has(`${view}.removeView`)) {
           continue;
@@ -53,14 +69,7 @@ export class NativeScmViews {
     if (!this.state.get<boolean>(HIDDEN_KEY, false)) {
       return;
     }
-    // The toggles act only while the container is shown.
-    await vscode.commands.executeCommand('workbench.view.scm');
-    const commands = new Set(await vscode.commands.getCommands(false));
-    for (const view of NATIVE_SCM_VIEWS) {
-      if (commands.has(`${view}.toggleVisibility`)) {
-        await Promise.resolve(vscode.commands.executeCommand(`${view}.toggleVisibility`)).catch((error) => this.log.warn(`Could not show ${view}: ${String(error)}`));
-      }
-    }
+    await this.reveal();
     await this.state.update(HIDDEN_KEY, false);
   }
 
@@ -68,10 +77,22 @@ export class NativeScmViews {
   async show(): Promise<void> {
     await this.state.update(HIDE_KEY, false);
     await this.state.update(HIDDEN_KEY, false);
-    await vscode.commands.executeCommand('workbench.view.scm');
+    await this.reveal();
+  }
+
+  private async reveal(): Promise<void> {
+    this.dispose();
+    const commands = new Set(await vscode.commands.getCommands(false));
     for (const view of NATIVE_SCM_VIEWS) {
-      // Only offered while they are hidden: the toggle shows them.
-      await vscode.commands.executeCommand(`${view}.toggleVisibility`);
+      // Shows the view when it is hidden. The Graph exists only with a repository.
+      if (commands.has(`${view}.focus`)) {
+        await Promise.resolve(vscode.commands.executeCommand(`${view}.focus`)).catch((error) => this.log.warn(`Could not show ${view}: ${String(error)}`));
+      }
     }
+  }
+
+  dispose(): void {
+    this.redirect?.dispose();
+    this.redirect = undefined;
   }
 }
