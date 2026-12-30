@@ -4,7 +4,9 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { UnIntelliJApi } from '../../src/extension';
+import type { RowGroup, ToMenuPage } from '../../src/menu/menuProtocol';
 import type { ProjectNode, ProjectSnapshot } from '../../src/project/projectProtocol';
+import { isSupported } from '../../src/window/modalWindows';
 
 const EXTENSION_ID = 'TomFregonese.UnIntelliJ';
 
@@ -284,5 +286,48 @@ suite('Project view', function () {
     assert.deepStrictEqual(api.tests.failedLines(spec), []);
     await vscode.commands.executeCommand('workbench.action.revertAndCloseActiveEditor');
     rmSync(file('shop'), { recursive: true, force: true });
+  });
+
+  suite('project menu', () => {
+    const recent = vscode.Uri.file('/projects/shop-api');
+    const recents = async () => (await vscode.commands.executeCommand<{ workspaces: { folderUri?: vscode.Uri }[] }>('_workbench.getRecentlyOpened')).workspaces.filter((w) => w.folderUri?.path === recent.path).length;
+
+    test('a project is taken out of the recent ones without closing the menu', async function () {
+      if (!isSupported()) {
+        this.skip();
+      }
+      await vscode.commands.executeCommand('_workbench.addToRecentlyOpened', { uri: recent, type: 'folder' });
+      await eventually('the project is a recent one', async () => (await recents()) === 1);
+      // The page, played by the test: what it is sent, and what it answers.
+      const windows = api.searchEverywhere['windows']!['windows'];
+      const sent: ToMenuPage[] = [];
+      let tell: (message: unknown) => void = () => undefined;
+      let closed: () => void = () => undefined;
+      windows.open = async (_uri, _key, _size, attach) => {
+        attach({
+          webview: { cspSource: '', asWebviewUri: (uri: vscode.Uri) => uri, onDidReceiveMessage: (listener: typeof tell) => (tell = listener), postMessage: async (message: ToMenuPage) => sent.push(message) },
+          onDidDispose: (listener: () => void) => (closed = listener),
+          dispose: () => closed(),
+        } as unknown as vscode.WebviewPanel);
+        tell({ type: 'ready', height: 800 });
+      };
+      try {
+        const done = vscode.commands.executeCommand('unintellij.project.switch');
+        await eventually('the menu is filled', () => sent.length === 1);
+        const rows = () => (sent.at(-1) as { groups: RowGroup[] }).groups.flatMap((group) => group.rows);
+        const row = rows().findIndex(({ detail }) => detail === recent.fsPath);
+        assert.deepStrictEqual([rows()[row].label, rows()[row].avatar?.text], ['shop-api', 'SA']);
+        tell({ type: 'button', row, button: 0 });
+        await eventually('the menu is updated', () => sent.length === 2);
+        assert.strictEqual(sent[1].type, 'update');
+        assert.ok(!rows().some(({ detail }) => detail === recent.fsPath));
+        assert.strictEqual(await recents(), 0);
+        tell({ type: 'close' });
+        await done;
+      } finally {
+        delete (windows as unknown as { open?: unknown }).open;
+        await vscode.commands.executeCommand('_workbench.removeFromRecentlyOpened', recent);
+      }
+    });
   });
 });

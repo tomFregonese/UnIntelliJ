@@ -1,13 +1,31 @@
 /** Messages between a menu and its page, and what the page finds in it. Pure: no `vscode` import. */
 
+/** A small square with letters in it, in one of the colors `.avatar-1` to `.avatar-9`. */
+export interface Avatar {
+  text: string;
+  color: number;
+}
+
+/** At the end of a row, seen when the row is selected or under the mouse. */
+export interface RowButton {
+  /** Name of a product icon. */
+  icon: string;
+  label: string;
+  /** The key that presses it on the selected row (`KeyboardEvent.key`). */
+  key?: string;
+}
+
 export interface MenuRow {
   label: string;
   /** Name of a product icon. */
   icon?: string;
+  /** Takes the place of the icon, except in a Quick Pick. */
+  avatar?: Avatar;
   /** Short texts after the label, each in a color of the theme. */
   badges?: { text: string; color: string }[];
   /** Dimmed, on the right: a shortcut, a location. */
   detail?: string;
+  buttons?: RowButton[];
   /** Opens a menu of its own. */
   hasSubmenu?: boolean;
   /** Does nothing: only there to be read. */
@@ -22,9 +40,17 @@ export interface RowGroup {
 }
 
 /** Rows are named by their rank in the whole menu, all groups counted. */
-export type ToMenuPage = { type: 'menu'; placeholder: string; groups: RowGroup[] } | { type: 'submenu'; row: number; groups: RowGroup[] };
+export type ToMenuPage =
+  | { type: 'menu'; placeholder: string; groups: RowGroup[] }
+  /** The answer to a button: the rows are new, the search and the selection stay. */
+  | { type: 'update'; groups: RowGroup[] }
+  | { type: 'submenu'; row: number; groups: RowGroup[] };
 
-export type FromMenuPage = { type: 'submenu'; row: number } | { type: 'run'; row: number; /** In the submenu of the row. */ sub?: number } | { type: 'fold'; label: string; folded: boolean };
+export type FromMenuPage =
+  | { type: 'submenu'; row: number }
+  | { type: 'run'; row: number; /** In the submenu of the row. */ sub?: number }
+  | { type: 'button'; row: number; button: number }
+  | { type: 'fold'; label: string; folded: boolean };
 
 /** Where the words typed are in the text, as [start, end] ranges in order; undefined when one is missing. */
 export function findWords(query: string, text: string): [number, number][] | undefined {

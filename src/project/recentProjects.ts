@@ -26,6 +26,11 @@ function baseName(path: string): string {
   return path.replace(/[/\\]+$/, '').split(/[/\\]/).pop() ?? path;
 }
 
+/** `~` for the home folder. */
+export function shortPath(path: string, home: string): string {
+  return home && (path === home || path.startsWith(home + '/') || path.startsWith(home + '\\')) ? `~${path.slice(home.length)}` : path;
+}
+
 /** Recent folders and workspaces in VS Code's order (most recent first). */
 export function recentProjects<U extends UriLike>(entries: readonly RecentEntry<U>[], home: string): RecentProject<U>[] {
   return entries.map((entry) => {
@@ -33,8 +38,7 @@ export function recentProjects<U extends UriLike>(entries: readonly RecentEntry<
     const uri = workspace ? entry.workspace.configPath : entry.folderUri;
     const local = uri.scheme === 'file' ? (uri.fsPath ?? uri.path) : undefined;
     const name = baseName(uri.path).replace(/\.code-workspace$/, '');
-    const shown = local ?? `${entry.remoteAuthority ? `[${entry.remoteAuthority}] ` : ''}${uri.path}`;
-    const tilde = local && home && (local === home || local.startsWith(home + '/') || local.startsWith(home + '\\')) ? `~${local.slice(home.length)}` : shown;
-    return { uri, label: entry.label && !entry.label.includes('/') && !entry.label.includes('\\') ? entry.label : name, path: tilde, workspace };
+    const path = local ? shortPath(local, home) : `${entry.remoteAuthority ? `[${entry.remoteAuthority}] ` : ''}${uri.path}`;
+    return { uri, label: entry.label && !entry.label.includes('/') && !entry.label.includes('\\') ? entry.label : name, path, workspace };
   });
 }

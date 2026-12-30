@@ -40,6 +40,54 @@ body {
   color: var(--vscode-icon-foreground);
 }
 
+/* IntelliJ's generated project icon: 20 px, in the column of the icons. */
+.avatar {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0 -2px;
+  border-radius: 4px;
+  color: #ffffff;
+  font: 600 12px/20px var(--vscode-editor-font-family);
+  text-align: center;
+}
+
+.avatar-1 {
+  background: linear-gradient(to top right, #e9806f, #e08855);
+}
+
+.avatar-2 {
+  background: linear-gradient(to top right, #bb7f19, #b08b14);
+}
+
+.avatar-3 {
+  background: linear-gradient(to top right, #87aa59, #a1a359);
+}
+
+.avatar-4 {
+  background: linear-gradient(to top right, #6183ec, #3b92b8);
+}
+
+.avatar-5 {
+  background: linear-gradient(to top right, #7a64f0, #3574f0);
+}
+
+.avatar-6 {
+  background: linear-gradient(to top right, #a956cf, #c84d8f);
+}
+
+.avatar-7 {
+  background: linear-gradient(to top right, #a84de0, #955ae0);
+}
+
+.avatar-8 {
+  background: linear-gradient(to top right, #279ccd, #24a394);
+}
+
+.avatar-9 {
+  background: linear-gradient(to top right, #3d968b, #5fad65);
+}
+
 .query {
   flex: 1;
   border: none;
@@ -111,6 +159,23 @@ body {
   text-overflow: ellipsis;
   text-align: right;
   color: var(--vscode-descriptionForeground);
+}
+
+/* Always takes its place: the texts do not move under the mouse. */
+.button {
+  visibility: hidden;
+  border-radius: 4px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.line:hover .button,
+.line.selected .button {
+  visibility: visible;
+}
+
+.button:hover {
+  background: var(--vscode-toolbar-hoverBackground);
 }
 
 .match {

@@ -100,4 +100,53 @@ describe('Menu page', () => {
       { type: 'fold', label: 'Local', folded: true },
     ]);
   });
+
+  describe('buttons of a row', () => {
+    const remove = { icon: 'close', label: 'Remove', key: 'Delete' };
+    const projects = (...names: string[]): RowGroup[] => [{ rows: [{ label: 'Open…' }] }, { label: 'Recent', rows: names.map((label) => ({ label, avatar: { text: '<i>', color: 3 }, buttons: [remove] })) }];
+
+    beforeEach(() => deliver({ type: 'menu', placeholder: 'Search', groups: projects('shop-api', 'shop-web', 'demo') }));
+
+    it('shows the avatar in place of the icon, as text', () => {
+      expect(line('demo').querySelector('.avatar-3')!.textContent).toBe('<i>');
+      expect(line('demo').querySelector('.icon:not(.button)')).toBeNull();
+      expect(line('Open…').querySelectorAll('.icon')).toHaveLength(2); // its own, and the place of a button
+    });
+
+    it('presses a button without running its row, and keeps the search and the place in the list', () => {
+      type('shop');
+      line('shop-web').querySelector<HTMLElement>('.button')!.click();
+      expect(sent).toEqual([{ type: 'button', row: 2, button: 0 }]);
+      deliver({ type: 'update', groups: projects('shop-api', 'demo') });
+      expect(visible()).toEqual(['Recent', 'shop-api']);
+      expect(selected()).toBe('shop-api');
+    });
+
+    it('selects the next row once one is removed', () => {
+      press('ArrowDown', 'ArrowDown', 'Delete');
+      expect(sent).toEqual([{ type: 'button', row: 1, button: 0 }]);
+      deliver({ type: 'update', groups: projects('shop-web', 'demo') });
+      expect(selected()).toBe('shop-web');
+    });
+
+    it('does nothing on rows that may be gone, until the answer', () => {
+      press('ArrowDown', 'ArrowDown', 'Delete', 'Delete', 'Enter');
+      line('demo').click();
+      line('demo').querySelector<HTMLElement>('.button')!.click();
+      expect(sent).toHaveLength(1);
+      deliver({ type: 'update', groups: projects('shop-web', 'demo') });
+      press('Enter');
+      expect(sent.slice(1)).toEqual([{ type: 'run', row: 2 }]);
+    });
+
+    it('leaves the key to the field where it has text to delete, and to rows without buttons', () => {
+      press('Delete');
+      type('shop');
+      input().setSelectionRange(0, 0);
+      press('Delete');
+      input().setSelectionRange(4, 4);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', repeat: true }));
+      expect(sent).toEqual([]);
+    });
+  });
 });
