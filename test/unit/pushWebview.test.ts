@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { firstPushTarget, pushTarget, type FromPushPage, type PushCommit, type PushState, type ToPushPage } from '../../src/vcs/pushProtocol';
+import { firstPushTarget, pushTarget, type FromPushPage, type PushCommit, type PushSide, type PushState, type ToPushPage } from '../../src/vcs/pushProtocol';
 import type { PageMessage } from '../../src/window/pageMessage';
 
 const sent: (FromPushPage | PageMessage)[] = [];
@@ -11,7 +11,10 @@ const sent: (FromPushPage | PageMessage)[] = [];
 Element.prototype.scrollIntoView = () => undefined;
 
 const commit = (hash: string, known = false): PushCommit => ({ hash, subject: `Commit ${hash}`, author: 'Dev', relativeDate: 'today', known });
-const state: PushState = { type: 'state', branch: 'feature', remote: 'origin', isNew: false, setUpstream: false, outgoing: [commit('c'), commit('b', true), commit('a', true)], incoming: [commit('z', true)], more: false };
+const side = (commits: PushCommit[], total = commits.length, known = commits.filter((c) => c.known).length): PushSide => ({ commits: [...commits], total, known });
+const none = side([]);
+const mine = side([commit('c'), commit('b', true), commit('a', true)]);
+const state: PushState = { type: 'state', branch: 'feature', remote: 'origin', isNew: false, setUpstream: false, sides: [mine, side([commit('z', true)])] };
 const deliver = (data: ToPushPage) => window.dispatchEvent(new MessageEvent('message', { data }));
 const press = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
 const button = (name: string) => document.querySelector<HTMLButtonElement>(`.buttons .${name}`)!;
@@ -32,7 +35,7 @@ describe('Push Commits page', () => {
     expect([...document.querySelectorAll('.commit.known')].map((r) => r.getAttribute('data-hash'))).toEqual(['b', 'a', 'z']);
     expect(notes()[0]).toContain('1 of 3');
     expect(notes()[1]).toContain('nothing is lost');
-    deliver({ ...state, incoming: [commit('y'), commit('z', true)] });
+    deliver({ ...state, sides: [mine, side([commit('y'), commit('z', true)])] });
     expect(notes()[1]).toContain('Changes that your branch does not have: 1');
   });
 
@@ -87,10 +90,46 @@ describe('Push Commits page', () => {
     expect(sent.at(-1)).toEqual({ type: 'push' });
   });
 
+  it('counts all the commits, not those listed, and lists the next ones on demand', () => {
+    const more = () => [...document.querySelectorAll<HTMLButtonElement>('.more')];
+    const sections = () => [...document.querySelectorAll('.commits .section')].map((s) => s.textContent);
+    deliver({ ...state, sides: [side([commit('c'), commit('b')], 805, 5), side([commit('z', true)], 804, 800)] });
+    expect(document.querySelector('.summary')!.textContent).toBe('805 commits to push');
+    expect(notes()[0]).toContain('800 of 805');
+    expect(notes()[1]).toContain('(804)');
+    expect(notes()[1]).toContain('Changes that your branch does not have: 4');
+    expect(sections()).toEqual(['2 of 805 commits', 'Only on origin/feature · 1 of 804 commits']);
+    press('ArrowDown');
+    sent.length = 0;
+    more()[1].focus();
+    more()[1].click();
+    more()[1].click();
+    press('Enter');
+    expect(sent).toEqual([{ type: 'more', side: 1 }]);
+    deliver({ type: 'commits', side: 1, commits: [commit('y'), commit('x')] });
+    expect([...document.querySelectorAll('.commit')].map((r) => r.getAttribute('data-hash'))).toEqual(['c', 'b', 'z', 'y', 'x']);
+    expect(sections()[1]).toBe('Only on origin/feature · 3 of 804 commits');
+    expect([document.querySelector('.row.selected')?.getAttribute('data-hash'), document.activeElement]).toEqual(['c', more()[1]]);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('does not push with Enter held down, nor when more commits come while another remote is read', () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true }));
+    const choices = ['fork', 'origin'].map((remote) => ({ branch: 'feature', remote, isNew: true, setUpstream: true }));
+    deliver({ ...state, choices, sides: [side([commit('c')], 2), none] });
+    sent.length = 0;
+    const select = document.querySelector('select')!;
+    select.value = 'fork';
+    select.dispatchEvent(new Event('change'));
+    deliver({ type: 'commits', side: 0, commits: [commit('b')] });
+    expect([button('push').disabled, document.querySelector('select')!.value, document.querySelectorAll('.commit').length]).toEqual([true, 'fork', 2]);
+    expect(sent).toEqual([{ type: 'remote', remote: 'fork' }]);
+  });
+
   it('has nothing to push, except a new branch', () => {
-    deliver({ ...state, outgoing: [], incoming: [] });
+    deliver({ ...state, sides: [none, none] });
     expect([button('push').disabled, button('force').disabled]).toEqual([true, true]);
-    deliver({ ...state, outgoing: [], incoming: [], isNew: true });
+    deliver({ ...state, sides: [none, none], isNew: true });
     expect(button('push').disabled).toBe(false);
   });
 });

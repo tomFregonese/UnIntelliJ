@@ -157,3 +157,28 @@ body:not(.vscode-light):not(.vscode-high-contrast-light) .file-icon.light {
 .status-C {
   color: var(--vscode-gitDecoration-renamedResourceForeground);
 }
+
+.more {
+  margin: 6px 12px 8px 28px;
+  padding: 4px 12px;
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border));
+  border-radius: 4px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.more:hover:not([aria-disabled='true']) {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.more:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+.more[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}

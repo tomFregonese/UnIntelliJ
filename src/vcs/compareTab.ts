@@ -3,14 +3,12 @@ import { t } from '../i18n/i18n';
 import { pageHtml, pageOptions } from '../window/modalWindows';
 import { openCommitDiff } from './commitDiff';
 import { changedFiles, commitDetails } from './commitFiles';
-import type { PaneCommit } from './commitPaneProtocol';
+import { PAGE, type PaneCommit, type PaneSide } from './commitPaneProtocol';
 import type { CompareState, FromComparePage, ToComparePage } from './compareProtocol';
 import { runGit } from './gitCli';
 import { formatDate } from './gitLogView';
 import { LOG_FORMAT, parseLog, type ChangedFile } from './logLogic';
 import type { VcsService } from './vcsService';
-
-const PAGE = 200;
 
 export interface ComparedBranch {
   name: string;
@@ -119,13 +117,13 @@ export class CompareTab implements vscode.Disposable {
     const commits = await Promise.all(([0, 1] as const).map((side) => this.commits(heads, side, 0, Math.max(PAGE, this.state?.sides[side].commits.length ?? 0))));
     const totals = (await counts).trim().split('\t').map(Number);
     if (this.heads === heads) {
-      const side = (i: 0 | 1) => ({ branch: this.branches[i].name, commits: commits[i], total: totals[i] });
+      const side = (i: PaneSide) => ({ branch: this.branches[i].name, commits: commits[i], total: totals[i] });
       this.state = { type: 'state', sides: [side(0), side(1)] };
       this.post(this.state);
     }
   }
 
-  private async more(side: 0 | 1): Promise<void> {
+  private async more(side: PaneSide): Promise<void> {
     const { heads, state } = this;
     if (heads && state) {
       const commits = await this.commits(heads, side, state.sides[side].commits.length, PAGE);
@@ -136,7 +134,7 @@ export class CompareTab implements vscode.Disposable {
     }
   }
 
-  private async commits(heads: readonly [string, string], side: 0 | 1, skip: number, limit: number): Promise<PaneCommit[]> {
+  private async commits(heads: readonly [string, string], side: PaneSide, skip: number, limit: number): Promise<PaneCommit[]> {
     const output = await this.git(['log', `--format=${LOG_FORMAT}`, `--skip=${skip}`, '-n', String(limit), `${heads[1 - side]}..${heads[side]}`]);
     return parseLog(output).map(({ hash, subject, author, date }) => ({ hash, subject, author, date: formatDate(date) }));
   }
