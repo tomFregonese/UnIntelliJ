@@ -2,6 +2,7 @@ import * as assert from 'node:assert';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
+import { newDataSource } from '../../src/database/dataSourceLogic';
 import type { UnIntelliJApi } from '../../src/extension';
 import type { MenuRow, RowGroup } from '../../src/menu/menuProtocol';
 import type { SavedConfigData } from '../../src/run/runConfigLogic';
@@ -158,6 +159,32 @@ suite('run configurations menu', function () {
     await second.done;
     await ended;
     assert.strictEqual(run['running'].size, 0);
+  });
+
+  test('a script is read from the project folder, and its dates are shown as the database writes them', async () => {
+    const scripts = run['scripts'];
+    const { store, connections, results } = { store: scripts['store'], connections: scripts['connections'], results: scripts['results'] };
+    writeFileSync(join(root, 'dates.sql'), 'SELECT day FROM orders;\n');
+    const source = { ...newDataSource('dates', []), name: 'dates' };
+    store.get = () => source;
+    connections.dedicated = async () => ({
+      query: async (_sql, _values, rawText) => ({ columns: ['day'], rows: [[rawText ? '2024-05-01 09:14:00' : new Date(2024, 4, 1, 9, 14)]], rowCount: 1, command: 'SELECT' }),
+      cancel: async () => undefined,
+      close: async () => undefined,
+    });
+    try {
+      await scripts.run({ ...script, id: 'saved:dates', file: `${name}/dates.sql`, sourceId: source.id }, new vscode.CancellationTokenSource().token, () => undefined);
+      const { tab } = results['tabs'].find((state) => state.script?.key === 'saved:dates')!;
+      assert.deepStrictEqual([tab.error, tab.rows], [undefined, [['2024-05-01 09:14:00']]]);
+    } finally {
+      delete (store as unknown as { get?: unknown }).get;
+      delete (connections as unknown as { dedicated?: unknown }).dedicated;
+    }
+  });
+
+  test('a script that cannot be read is over at once, while its message is still shown', async () => {
+    const over = run['scripts'].run({ ...script, file: 'missing.sql' }, new vscode.CancellationTokenSource().token, () => undefined).then(() => 'over');
+    assert.strictEqual(await Promise.race([over, new Promise((resolve) => setTimeout(() => resolve('waiting'), 2000))]), 'over');
   });
 
   test('Delete asks first, and only then deletes', async () => {

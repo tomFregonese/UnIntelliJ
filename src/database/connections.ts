@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { QueryArrayResult } from 'pg';
-import { openClient } from './pgClient';
+import { openClient, RAW_TEXT } from './pgClient';
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { DataSource, normalizeSource, sessionKey } from './dataSourceLogic';
@@ -11,9 +11,6 @@ import { H2Drivers } from './h2Driver';
 import { connectionUrl } from './h2DetectLogic';
 import { JdbcSession } from './jdbcBridge';
 import { jdbcParameters } from './sqlLogic';
-
-/** Type parsers returning PostgreSQL's text output unchanged. */
-const RAW_TEXT = { getTypeParser: () => (value: string) => value } as const;
 
 const SECRET_PREFIX = 'unintellij.database.password.';
 /** Before 0.6.3 the data sources were in the extension's global state, lost when its id changed. */
@@ -257,7 +254,7 @@ export class Connections implements vscode.Disposable {
 
   /**
    * Runs one statement; `schema` becomes the search path first (the file's schema selector).
-   * `rawText` returns every value as the database's text output (the table editor writes it back).
+   * `rawText` returns every value as the database's text output: for all that is shown (the table editor also writes it back).
    */
   async query(source: DataSource, sql: string, schema?: string, values?: unknown[], rawText = false): Promise<QueryResult> {
     const session = await this.session(source);

@@ -2,6 +2,13 @@
 import { Client } from 'pg';
 import { DataSource, sslOption } from './dataSourceLogic';
 
+const BOOLEAN_OID = 16;
+
+/** Type parsers returning PostgreSQL's text output unchanged, but `true` and `false` for its `t` and `f` (it reads both). */
+export const RAW_TEXT = {
+  getTypeParser: (oid: number) => (value: string) => (oid === BOOLEAN_OID ? String(value === 't') : value),
+};
+
 /** Opens a node-postgres client; "prefer" tries SSL first, then a plain connection (libpq behavior). */
 export async function openClient(source: DataSource, password: string | undefined, timeoutMs = 10000): Promise<Client> {
   const attempt = async (ssl: ReturnType<typeof sslOption>): Promise<Client> => {

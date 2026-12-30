@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.sql.Array;
+import java.sql.Blob;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -12,6 +13,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -192,7 +194,7 @@ public final class JdbcBridge {
         while (set.next()) {
           List<Object> row = new ArrayList<>(n);
           for (int i = 1; i <= n; i++) {
-            row.add(raw ? set.getString(i) : cell(set, meta, i));
+            row.add(raw ? text(set, i) : cell(set, meta, i));
           }
           data.add(row);
         }
@@ -232,6 +234,18 @@ public final class JdbcBridge {
       return set.getString(column);
     }
     return value(value);
+  }
+
+  /** A cell as the database's text, but booleans in lower case and binary data that is not text in hexadecimal. */
+  private static Object text(ResultSet set, int column) throws SQLException {
+    String text = set.getString(column);
+    if (text != null && text.indexOf('\uFFFD') >= 0) {
+      Object value = set.getObject(column);
+      if (value instanceof byte[] || value instanceof Blob) {
+        return value(set.getBytes(column));
+      }
+    }
+    return text != null && set.getMetaData().getColumnType(column) == Types.BOOLEAN ? text.toLowerCase() : text;
   }
 
   /** JSON form of a column value: numbers that fit, booleans, arrays; anything else as its text. */

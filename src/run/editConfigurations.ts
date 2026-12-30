@@ -1,8 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { shownDatabases } from '../database/dataSourceLogic';
-import type { SqlScripts } from '../database/sqlScript';
+import { scriptUri, type SqlScripts } from '../database/sqlScript';
 import { language, t } from '../i18n/i18n';
 import { collectRunConfigurations, findPackageScripts } from './configurations';
 import type { SavedConfigData } from './runConfigLogic';
@@ -106,7 +105,7 @@ export class EditConfigurationsPanel implements vscode.Disposable {
         }
         break;
       case 'browse': {
-        const folder = message.file ? vscode.Uri.file(path.dirname(message.file)) : vscode.workspace.workspaceFolders?.[0]?.uri;
+        const folder = message.file ? vscode.Uri.joinPath(scriptUri(message.file), '..') : vscode.workspace.workspaceFolders?.[0]?.uri;
         const [file] = (await vscode.window.showOpenDialog({ title: t('SQL Script'), filters: { SQL: ['sql', 'pgsql', 'psql'] }, defaultUri: folder })) ?? [];
         if (file) {
           void this.panel?.webview.postMessage({ type: 'file', id: message.id, file: file.fsPath } satisfies ToRunWebview);

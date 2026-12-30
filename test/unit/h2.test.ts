@@ -72,7 +72,7 @@ describe.skipIf(!jar || !java || !existsSync(path.join(classes, 'JdbcBridge.clas
     expect(info.identity).toBe('key');
     const read = async () => (await query('SELECT * FROM PUBLIC.ED ORDER BY ID', [], true)).rows as (string | null)[][];
     const rows = await read();
-    expect(rows[0]).toEqual(['1', 'first', '2024-05-01 10:00:00.5', '2024-05-01 10:00:00+02', '2024-05-01', 'TRUE', 'ok', '12.50', '{"a":1}']);
+    expect(rows[0]).toEqual(['1', 'first', '2024-05-01 10:00:00.5', '2024-05-01 10:00:00+02', '2024-05-01', 'true', 'ok', '12.50', '{"a":1}']);
     const apply = async (statements: ReturnType<typeof changeStatements>) => {
       await query('BEGIN');
       for (const s of statements) {
@@ -85,12 +85,12 @@ describe.skipIf(!jar || !java || !existsSync(path.join(classes, 'JdbcBridge.clas
     };
     await apply(
       changeStatements('PUBLIC', 'ED', info, rows, [], [
-        { kind: 'update', row: 0, values: { 1: 'renamed', 2: '2025-01-02 03:04:05', 4: null, 5: 'FALSE', 6: 'happy', 7: '99.99', 8: '{"b":[1,2]}' } },
+        { kind: 'update', row: 0, values: { 1: 'renamed', 2: '2025-01-02 03:04:05', 4: null, 5: 'false', 6: 'happy', 7: '99.99', 8: '{"b":[1,2]}' } },
         { kind: 'insert', values: { 1: 'second' } },
       ], H2),
     );
     const after = await read();
-    expect(after[0]).toEqual(['1', 'renamed', '2025-01-02 03:04:05', rows[0][3], null, 'FALSE', 'happy', '99.99', '{"b":[1,2]}']);
+    expect(after[0]).toEqual(['1', 'renamed', '2025-01-02 03:04:05', rows[0][3], null, 'false', 'happy', '99.99', '{"b":[1,2]}']);
     expect(after[1].slice(0, 2)).toEqual(['2', 'second']);
     await apply(changeStatements('PUBLIC', 'ED', info, after, [], [{ kind: 'delete', row: 1 }], H2));
     expect(await read()).toHaveLength(1);
@@ -109,6 +109,11 @@ describe.skipIf(!jar || !java || !existsSync(path.join(classes, 'JdbcBridge.clas
     const noKey = (await query(`SELECT ${H2.rowId.column}, * FROM PUBLIC.NOKEY ORDER BY LABEL`, [], true)).rows as string[][];
     await apply(changeStatements('PUBLIC', 'NOKEY', noKeyInfo, noKey.map((r) => r.slice(1)), noKey.map((r) => r[0]), [{ kind: 'update', row: 1, values: { 0: 'B' } }], H2));
     expect((await query('SELECT LABEL FROM NOKEY ORDER BY LABEL')).rows).toEqual([['B'], ['a']]);
+  });
+
+  it('gives binary data as its text, or in hexadecimal when it is not text', async () => {
+    const { rows } = await query(`SELECT CAST(X'616263' AS VARBINARY), CAST(X'89504eff' AS VARBINARY), CAST(X'89504eff' AS BLOB), 'a\uFFFD'`, [], true);
+    expect(rows).toEqual([['abc', '\\x89504eff', '\\x89504eff', 'a\uFFFD']]);
   });
 
   it('switches the default schema and cancels nothing when idle', async () => {

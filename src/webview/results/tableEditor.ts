@@ -150,17 +150,6 @@ function columnOf(tab: ResultTab, col: number): EditColumn | undefined {
   return tab.edit?.columns[col];
 }
 
-/** Display text: booleans as true / false (PostgreSQL writes t / f). */
-function display(column: EditColumn | undefined, value: string | null): string {
-  if (value === null) {
-    return 'null';
-  }
-  if (column?.kind === 'boolean') {
-    return value === 't' ? 'true' : value === 'f' ? 'false' : value;
-  }
-  return value;
-}
-
 /** Toolbar buttons of a table tab: add / delete rows, revert, or why the data is read-only. */
 export function toolbarItems(tab: ResultTab, tool: (icon: string, title: string, onClick: () => void, disabled?: boolean) => HTMLElement, rerender: () => void): HTMLElement[] {
   if (!tab.edit) {
@@ -257,7 +246,7 @@ export function grid(tab: ResultTab, startRow: number, rerender: () => void): HT
           if (changed && !added) {classes.push('modified');}
           if (column?.kind === 'number') {classes.push('number');}
           if (cursor?.tab === tab.id && cursor.row === r && cursor.col === c) {classes.push('cursor');}
-          const text = value === undefined ? (column?.hasDefault || column?.readOnly ? '<default>' : 'null') : display(column, value);
+          const text = value === undefined ? (column?.hasDefault || column?.readOnly ? '<default>' : 'null') : (value ?? 'null');
           return h('td', { className: classes.join(' '), 'data-r': r, 'data-c': c, title: text.length > 60 ? text.slice(0, 2000) : undefined }, text);
         }),
       ),
@@ -352,7 +341,7 @@ function targetRows(tab: ResultTab): number[] {
 
 /** Ctrl+C: the selected rows (tab-separated), else the selected cell only. */
 function copySelection(tab: ResultTab, post: Post): void {
-  const text = (row: number, col: number): string => display(columnOf(tab, col), cell(tab, row, col).value ?? null);
+  const text = (row: number, col: number): string => cell(tab, row, col).value ?? 'null';
   const rows = selectedRows.size > 0 ? targetRows(tab) : undefined;
   if (rows) {
     post({ type: 'copyText', text: rows.map((r) => tab.columns.map((_, c) => text(r, c)).join('\t')).join('\n') });
@@ -491,8 +480,8 @@ function mountEditor(tab: ResultTab, td: HTMLElement, rerender: () => void): Mou
       onCancel: cancel,
     });
   } else if (column.kind === 'boolean' || column.kind === 'enum') {
-    const values = column.kind === 'boolean' ? ['t', 'f'] : (column.enumValues ?? []);
-    editor = mountChoice(td, [...values, ...(column.nullable ? [null] : [])], current, (v) => display(column, v), commit, cancel);
+    const values = column.kind === 'boolean' ? ['true', 'false'] : (column.enumValues ?? []);
+    editor = mountChoice(td, [...values, ...(column.nullable ? [null] : [])], current, (v) => (v ?? 'null'), commit, cancel);
   } else {
     editor = mountText(td, column, draft ?? current ?? '', commit, cancel);
   }

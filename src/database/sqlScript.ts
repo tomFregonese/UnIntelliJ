@@ -10,6 +10,12 @@ import type { ResultsView } from './resultsView';
 import { pickTarget } from './sourcePick';
 import { isDestructive, isModification, splitStatements } from './sqlLogic';
 
+/** The file of a configuration: a relative path starts at the project's folder (the first one when there are several). */
+export function scriptUri(file: string): vscode.Uri {
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  return vscode.Uri.file(folder ? path.resolve(folder, file) : file);
+}
+
 /** Runs the "Database Script" run configurations: a whole .sql file on a data source. */
 export class SqlScripts {
   constructor(
@@ -37,7 +43,7 @@ export class SqlScripts {
     }
     let text: string;
     try {
-      text = (await vscode.workspace.openTextDocument(vscode.Uri.file(config.file))).getText();
+      text = (await vscode.workspace.openTextDocument(scriptUri(config.file))).getText();
     } catch (error) {
       return this.misconfigured(t('{0}: {1} cannot be read ({2}).', config.name, config.file, error instanceof Error ? error.message : String(error)));
     }
@@ -89,17 +95,16 @@ export class SqlScripts {
         if (schema) {
           await useSchema(session, source, schema);
         }
-        return { query: (sql) => session.query(sql, undefined, false), cancel: () => session.cancel(), close: () => session.close() };
+        return { query: (sql) => session.query(sql, undefined, true), cancel: () => session.cancel(), close: () => session.close() };
       },
       rerun: () => void vscode.commands.executeCommand('unintellij.run.rerun', config.id),
       token,
     });
   }
 
-  private async misconfigured(message: string): Promise<void> {
+  /** Not waited for: the run is over, whenever the message is closed. */
+  private misconfigured(message: string): void {
     const edit = t('Edit Configurations…');
-    if ((await vscode.window.showErrorMessage(message, edit)) === edit) {
-      await vscode.commands.executeCommand('unintellij.run.editConfigurations');
-    }
+    void vscode.window.showErrorMessage(message, edit).then((answer) => answer === edit && vscode.commands.executeCommand('unintellij.run.editConfigurations'));
   }
 }

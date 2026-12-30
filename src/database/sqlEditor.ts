@@ -258,7 +258,7 @@ export class SqlEditor implements vscode.Disposable {
           await this.connections.query(source, 'BEGIN');
           this.inTransaction.add(sessionKey(source));
         }
-        return { query: (sql) => this.connections.query(source, sql, schema), cancel: () => this.connections.cancel(source), close: () => Promise.resolve() };
+        return { query: (sql) => this.connections.query(source, sql, schema, undefined, true), cancel: () => this.connections.cancel(source), close: () => Promise.resolve() };
       },
       rerun: () => void this.executeStatements(document, statements),
     });
