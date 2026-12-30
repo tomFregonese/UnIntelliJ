@@ -1262,4 +1262,11 @@ export const FR: Record<string, string> = {
   "More Actions": "Autres actions",
   "Delete Configuration?": "Supprimer la configuration ?",
   "Delete '{0}' from Configurations?": "Supprimer « {0} » des configurations ?",
+  "Revision": "Révision",
+  "Branch…": "Branche…",
+  "HEAD (No Branch)": "HEAD (aucune branche)",
+  "No branch is checked out: the commits of HEAD and of the local branches": "Aucune branche n'est extraite : les commits de HEAD et des branches locales",
+  "No branch is checked out: you are on {0}. To go back to a branch, click and choose it.": "Aucune branche n'est extraite : vous êtes sur {0}. Pour revenir à une branche, cliquez et choisissez-la.",
+  "On commit {0}": "Sur le commit {0}",
+  "On tag {0}": "Sur le tag {0}",
 };

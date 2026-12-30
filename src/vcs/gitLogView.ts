@@ -7,6 +7,7 @@ import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, 
 import { confirm } from '../dialog/confirm';
 import { askText, showDialog } from '../dialog/dialog';
 import { askNewBranch } from './newBranch';
+import { chooseInMenu } from '../menu/menu';
 import type { ModalWindows } from '../window/modalWindows';
 import { layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
 import { openCommitDiff } from './commitDiff';
@@ -54,7 +55,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       vscode.window.registerWebviewViewProvider(GIT_LOG_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
       vcs.onDidChange(() => {
         // Reload when HEAD moves (commit, checkout, pull), not on every file change.
-        const head = vcs.repository?.state.HEAD?.commit;
+        const head = `${vcs.branch} ${vcs.repository?.state.HEAD?.commit}`;
         if (head !== this.lastHead) {
           this.lastHead = head;
           this.scheduleRefresh();
@@ -63,7 +64,9 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       vscode.commands.registerCommand('unintellij.git.showFileHistory', (uri?: vscode.Uri) => this.showFileHistory(uri)),
       vscode.commands.registerCommand('unintellij.git.showLog', () => this.show({ ...DEFAULT_FILTERS })),
       vscode.commands.registerCommand('unintellij.git.copyRevision', (ctx: CommitContext) => vscode.env.clipboard.writeText(ctx.hash)),
-      vscode.commands.registerCommand('unintellij.git.checkoutRevision', (ctx: CommitContext) => this.run(`Checking out ${short(ctx.hash)}`, ['checkout', ctx.hash])),
+      vscode.commands.registerCommand('unintellij.git.checkoutRevision', (ctx: CommitContext) => this.checkoutRevision(ctx.hash)),
+      vscode.commands.registerCommand('unintellij.git.checkoutThisRevision', (ctx: CommitContext) => this.checkoutRevision(ctx.hash)),
+      vscode.commands.registerCommand('unintellij.git.checkoutBranch', (ctx: CommitContext) => this.checkoutBranch(ctx.branches)),
       vscode.commands.registerCommand('unintellij.git.newBranchHere', (ctx: CommitContext) => this.newBranch(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.newTag', (ctx: CommitContext) => this.newTag(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.cherryPick', (ctx: CommitContext) => this.run(`Cherry-picking ${short(ctx.hash)}`, ['cherry-pick', ...[...ctx.hashes].reverse()])),
@@ -119,7 +122,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     let commits: LogCommit[];
     try {
-      commits = parseLog(await this.vcs.git(logArgs(filters, limit + 1), false));
+      commits = parseLog(await this.vcs.git(logArgs(filters, limit + 1, this.vcs.isDetached), false));
     } catch (error) {
       // An empty repository has no HEAD yet.
       this.log.warn(`Git log: ${String(error)}`);
@@ -148,7 +151,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       branches: branches.split('\n').filter(Boolean),
       // origin/HEAD is shown as "origin" by refname:short: an alias, not a branch.
       remoteBranches: remoteBranches.split('\n').filter((b) => b && b.includes('/') && !b.endsWith('/HEAD')),
-      current: repository.state.HEAD?.name,
+      current: this.vcs.branch,
       authors: [...new Set(authors.split('\n').filter(Boolean))].sort((a, b) => a.localeCompare(b)),
       filters,
       hasMore,
@@ -228,6 +231,18 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       }
     }
     await this.refresh();
+  }
+
+  private checkoutRevision(hash: string): Promise<void> {
+    return this.run(t('Checking out {0}', short(hash)), ['checkout', hash]);
+  }
+
+  /** Asks which one only when the commit has several. */
+  private async checkoutBranch(branches: readonly string[]): Promise<void> {
+    // `--`: a branch can have the name of a folder.
+    const items = branches.map((name) => ({ label: name, icon: 'git-branch', run: () => this.run(t('Checking out {0}', name), ['checkout', name, '--']) }));
+    const item = items.length === 1 ? items[0] : await chooseInMenu(this.windows, { title: t('Checkout'), placeholder: t('Type to filter'), groups: [{ items }] });
+    await item?.run?.();
   }
 
   private async newBranch(hash: string): Promise<void> {
@@ -348,7 +363,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
   }
 
   private async reset(hash: string): Promise<void> {
-    const branch = this.vcs.repository?.state.HEAD?.name ?? 'HEAD';
+    const branch = this.vcs.branch ?? 'HEAD';
     const modes = [
       { label: t('Soft'), description: t('Files are not changed, differences are staged for commit'), mode: '--soft' },
       { label: t('Mixed'), description: t('Files are not changed, differences are not staged'), mode: '--mixed' },

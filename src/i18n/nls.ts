@@ -41,6 +41,9 @@ export function localizeContributions(contributes: Json): Localized<Json> {
       view.name = key(`view.${view.id as string}`, view.name as string);
     }
   }
+  for (const submenu of (value.submenus as Json[] | undefined) ?? []) {
+    submenu.label = key(`submenu.${submenu.id as string}`, submenu.label as string);
+  }
   for (const editor of (value.customEditors as Json[] | undefined) ?? []) {
     editor.displayName = key(`customEditor.${editor.viewType as string}`, editor.displayName as string);
   }

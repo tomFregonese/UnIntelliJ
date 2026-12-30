@@ -41,12 +41,20 @@ const commitMenu = (section: string, entries: [string, string][], extraWhen = ''
   entries.map(([command, group]) => ({ command, group, when: `webviewId == 'unintellij.commit' && webviewSection == '${section}'${extraWhen}` }));
 const CHANGELISTS_ON = ' && config.unintellij.vcs.changelists.enabled';
 
-const logMenu = (entries: [string, string][], sections = 'commit') => entries.map(([command, group]) => ({ command, group, when: `webviewId == 'unintellij.gitLog' && webviewSection =~ /^${sections}$/` }));
+const logMenu = (entries: [string, string][], sections = 'commit', extraWhen = '') => entries.map(([command, group]) => ({ command, group, when: `webviewId == 'unintellij.gitLog' && webviewSection =~ /^${sections}$/${extraWhen}` }));
 
 const PROJECT_ITEM = "webviewId == 'unintellij.project' && webviewSection =~ /^(file|folder)$/";
 const PROJECT_TESTS = "webviewId == 'unintellij.project' && mayHaveTests";
 
+const LOG_CHECKOUT = 'unintellij.gitLog.checkout';
+
+export const SUBMENUS = [{ id: LOG_CHECKOUT, label: 'Checkout' }];
+
 export const MENUS = {
+  [LOG_CHECKOUT]: [
+    { command: 'unintellij.git.checkoutThisRevision', group: '1_checkout@1' },
+    { command: 'unintellij.git.checkoutBranch', group: '1_checkout@2' },
+  ],
   'webview/context': [
     { command: 'unintellij.project.newFile', when: PROJECT_ITEM, group: '1_new@1' },
     { command: 'unintellij.project.newFolder', when: PROJECT_ITEM, group: '1_new@2' },
@@ -75,7 +83,6 @@ export const MENUS = {
     { command: 'unintellij.database.removeFolder', when: "webviewId == 'unintellij.database' && webviewSection == 'group'", group: '4_folder@4' },
     ...logMenu([
       ['unintellij.git.copyRevision', '1_copy@1'],
-      ['unintellij.git.checkoutRevision', '2_branch@1'],
       ['unintellij.git.newBranchHere', '2_branch@2'],
       ['unintellij.git.newTag', '2_branch@3'],
       ['unintellij.git.revertCommit', '3_change@2'],
@@ -84,6 +91,8 @@ export const MENUS = {
       ['unintellij.git.editCommitMessage', '4_history@2'],
       ['unintellij.git.dropCommit', '4_history@4'],
     ]),
+    ...logMenu([['unintellij.git.checkoutRevision', '2_branch@1']], 'commit', ' && !hasBranches'),
+    { submenu: LOG_CHECKOUT, group: '2_branch@1', when: "webviewId == 'unintellij.gitLog' && webviewSection == 'commit' && hasBranches" },
     ...logMenu([['unintellij.git.cherryPick', '3_change@1']], 'commits?'),
     ...logMenu([['unintellij.git.squashCommits', '4_history@3']], 'commits'),
     ...commitMenu('file', [

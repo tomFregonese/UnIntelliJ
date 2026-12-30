@@ -148,10 +148,13 @@ const isSelected = (hash: string): boolean => hash === selected || alsoSelected.
 
 function commitContext(commit: CommitRow): string {
   const several = alsoSelected.size > 0 && isSelected(commit.hash);
+  const branches = commit.refs.filter((ref) => ref.kind === 'local').map((ref) => ref.name);
   const context: CommitContext = {
     webviewSection: several ? 'commits' : 'commit',
     hash: commit.hash,
     hashes: several ? commits.map((c) => c.hash).filter(isSelected) : [commit.hash],
+    branches,
+    hasBranches: branches.length > 0,
     preventDefaultContextMenuItems: true,
   };
   return JSON.stringify(context);
@@ -256,7 +259,7 @@ function renderBranches(): HTMLElement {
   const local = filterBranchTree(buildBranchTree(branches), branchQuery);
   const remote = filterBranchTree(buildBranchTree(remoteBranches), branchQuery);
   const rows: HTMLElement[] = [
-    ...(searching ? [] : [h('div', { className: `branch-row head${filters?.branch === 'HEAD' ? ' selected' : ''}`, title: t('The commits of the checked-out branch'), onClick: () => pickBranch('HEAD') }, h('span', { className: 'chevron-space' }), icon('git-commit'), h('span', { className: 'branch-name' }, t('HEAD (Current Branch)')))]),
+    ...(searching ? [] : [h('div', { className: `branch-row head${filters?.branch === 'HEAD' ? ' selected' : ''}`, title: current ? t('The commits of the checked-out branch') : t('No branch is checked out: the commits of HEAD and of the local branches'), onClick: () => pickBranch('HEAD') }, h('span', { className: 'chevron-space' }), icon('git-commit'), h('span', { className: 'branch-name' }, current ? t('HEAD (Current Branch)') : t('HEAD (No Branch)')))]),
     ...branchSection(LOCAL, t('Local'), local, true),
     ...branchSection(REMOTE, t('Remote'), remote, false),
   ];

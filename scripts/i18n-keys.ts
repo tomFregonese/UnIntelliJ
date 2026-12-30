@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildCommandContribution } from '../src/commands/catalog';
-import { VIEW_CONTAINERS, VIEWS } from '../src/commands/contributions';
+import { SUBMENUS, VIEW_CONTAINERS, VIEWS } from '../src/commands/contributions';
 import { buildConfigurationContribution } from '../src/config/schema';
 import { FR } from '../src/i18n/fr';
 import { localizeContributions } from '../src/i18n/nls';
@@ -34,6 +34,7 @@ for (const file of walk(join(root, 'src'))) {
 const contributes = localizeContributions({
   commands: buildCommandContribution(),
   configuration: buildConfigurationContribution(),
+  submenus: SUBMENUS,
   viewsContainers: VIEW_CONTAINERS,
   views: VIEWS,
   colors: buildColorContribution(ISLANDS_DARK, ISLANDS_LIGHT),

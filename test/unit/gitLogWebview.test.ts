@@ -52,7 +52,18 @@ describe('Git log webview', () => {
 
   it('exposes the commit to the native context menu', () => {
     const context = JSON.parse(document.querySelector<HTMLElement>('.commit')!.dataset.vscodeContext!);
-    expect(context).toMatchObject({ webviewSection: 'commit', hash: commits[0].hash });
+    // The checked-out branch is not one to check out.
+    expect(context).toMatchObject({ webviewSection: 'commit', hash: commits[0].hash, branches: [], hasBranches: false });
+  });
+
+  it('gives the local branches of a commit to the menu, and says when no branch is checked out', async () => {
+    const refs = [{ name: 'HEAD', kind: 'head' }, { name: 'main', kind: 'local' }, { name: 'fix/a', kind: 'local' }, { name: 'origin/main', kind: 'remote' }, { name: 'v1', kind: 'tag' }];
+    const headRow = () => document.querySelector('.branch-row.head')?.textContent;
+    expect(headRow()).toBe('HEAD (Current Branch)');
+    await deliver({ ...log, commits: [{ ...commits[0], refs }, ...commits.slice(1)], current: undefined });
+    expect(JSON.parse(document.querySelector<HTMLElement>('.commit')!.dataset.vscodeContext!)).toMatchObject({ branches: ['main', 'fix/a'], hasBranches: true });
+    expect(headRow()).toBe('HEAD (No Branch)');
+    await deliver(log);
   });
 
   it('selects several commits with Ctrl and Shift, for the menu', async () => {

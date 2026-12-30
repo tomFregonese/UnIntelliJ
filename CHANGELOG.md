@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Git log: try an old commit, then go back to the branch. After Checkout Revision, the log keeps the newer commits of your local branches, with HEAD on the commit you are on. On a commit with local branches, the right-click menu has a Checkout submenu: Revision, or Branch…, which asks which one only when there are several. The status bar says "On commit abc12345" (or "On tag v1.0") when no branch is checked out.
 - Commit: VS Code's Changes view no longer opens over the Commit tool window when a merge is completed during a rebase, a merge or a cherry-pick, nor with Show Changes in the messages of Git. "Show VS Code's Source Control Views Again" shows the Changes view again too, not only the Graph.
 - Push Commits tells how many commits there really are, also above 300 (after a rebase, for example), and lists all of them, 200 at a time. The files of all the commits of a new branch are complete too.
 - Notifications: with Islands+, all of them, also those of VS Code and of the other extensions, look like IntelliJ's: rounded frame, filled icons, bold title when the text has several sentences, actions as links under the text. For everybody, "installed" and "already installed" for extension packs are now short messages in the status bar.

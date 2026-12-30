@@ -70,6 +70,14 @@ describe('logArgs', () => {
     expect(args.slice(-2)).toEqual(['--', 'src/a.ts']);
     expect(args).not.toContain('--all');
   });
+
+  it('keeps the local branches in the log of a HEAD without branch, not in the history of a file', () => {
+    const head = { ...base, branch: 'HEAD' };
+    expect(logArgs(head, 5, true).slice(-3)).toEqual(['HEAD', '--branches', '--']);
+    expect(logArgs(head, 5).slice(-2)).toEqual(['HEAD', '--']);
+    expect(logArgs({ ...head, path: 'a.ts' }, 5, true)).not.toContain('--branches');
+    expect(logArgs({ ...base, branch: 'main' }, 5, true)).not.toContain('--branches');
+  });
 });
 
 describe('classifyRef', () => {

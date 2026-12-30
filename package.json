@@ -881,6 +881,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.checkoutThisRevision",
+        "title": "%command.unintellij.git.checkoutThisRevision%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.checkoutBranch",
+        "title": "%command.unintellij.git.checkoutBranch%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.newBranchHere",
         "title": "%command.unintellij.git.newBranchHere%",
         "category": "%command.category%"
@@ -1190,6 +1200,14 @@
           "when": "false"
         },
         {
+          "command": "unintellij.git.checkoutThisRevision",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.git.checkoutBranch",
+          "when": "false"
+        },
+        {
           "command": "unintellij.git.newBranchHere",
           "when": "false"
         },
@@ -1224,6 +1242,16 @@
         {
           "command": "unintellij.change.close",
           "when": "false"
+        }
+      ],
+      "unintellij.gitLog.checkout": [
+        {
+          "command": "unintellij.git.checkoutThisRevision",
+          "group": "1_checkout@1"
+        },
+        {
+          "command": "unintellij.git.checkoutBranch",
+          "group": "1_checkout@2"
         }
       ],
       "webview/context": [
@@ -1358,11 +1386,6 @@
           "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
         },
         {
-          "command": "unintellij.git.checkoutRevision",
-          "group": "2_branch@1",
-          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
-        },
-        {
           "command": "unintellij.git.newBranchHere",
           "group": "2_branch@2",
           "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
@@ -1396,6 +1419,16 @@
           "command": "unintellij.git.dropCommit",
           "group": "4_history@4",
           "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/"
+        },
+        {
+          "command": "unintellij.git.checkoutRevision",
+          "group": "2_branch@1",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection =~ /^commit$/ && !hasBranches"
+        },
+        {
+          "submenu": "unintellij.gitLog.checkout",
+          "group": "2_branch@1",
+          "when": "webviewId == 'unintellij.gitLog' && webviewSection == 'commit' && hasBranches"
         },
         {
           "command": "unintellij.git.cherryPick",
@@ -3790,7 +3823,13 @@
           "fontCharacter": "\\E05A"
         }
       }
-    }
+    },
+    "submenus": [
+      {
+        "id": "unintellij.gitLog.checkout",
+        "label": "%submenu.unintellij.gitLog.checkout%"
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",
