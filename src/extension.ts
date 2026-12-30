@@ -56,6 +56,8 @@ export interface UnIntelliJApi {
   project: ProjectView;
   /** Tests tool window (used by tests). */
   tests: TestsView;
+  /** Run widget (used by tests). */
+  run: RunWidget;
   /** User keybindings written for reassigned shortcuts (used by tests). */
   keymap: { file: string; sync(): Promise<void> };
   /** Settings window operations (used by tests). */
@@ -143,6 +145,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   const packs = new ExtensionPacks();
   const database = registerDatabase(context, windows);
   const maven = new MavenView(context.workspaceState, windows);
+  const run = new RunWidget(context.workspaceState, context.extensionUri, database.scripts, windows);
   context.subscriptions.push(
     javaServer,
     windows,
@@ -153,7 +156,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     ...vcs.disposables,
     syncDisabledActions(),
     userKeybindings,
-    new RunWidget(context.workspaceState, context.extensionUri, database.scripts),
+    run,
     tests,
     new GutterRunner(log, project, tests),
     registerLaunchFileActions(),
@@ -196,6 +199,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
     vcs: { service: vcs.service, commitState: () => vcs.commitView.state(), commitView: vcs.commitView, gitLog: vcs.gitLog, changePopup: vcs.changePopup, restoreNativeViews: () => vcs.restoreNativeViews() },
     project,
     tests,
+    run,
     keymap: { file: userKeybindings.file, sync: () => userKeybindings.sync() },
     settings: {
       applyChanges,

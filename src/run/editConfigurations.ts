@@ -31,6 +31,14 @@ export class SavedConfigurations {
   }
 }
 
+/** Opens launch.json of the configuration's folder (VS Code's own editor for it). */
+export async function openLaunchJson(folder = vscode.workspace.workspaceFolders?.[0]): Promise<void> {
+  if (folder) {
+    const uri = vscode.Uri.joinPath(folder.uri, '.vscode', 'launch.json');
+    await vscode.window.showTextDocument(uri).then(undefined, () => vscode.commands.executeCommand('workbench.action.debug.configure'));
+  }
+}
+
 /** IntelliJ's "Run/Debug Configurations" dialog, as a webview editor tab. */
 export class EditConfigurationsPanel implements vscode.Disposable {
   private panel: vscode.WebviewPanel | undefined;
@@ -51,11 +59,19 @@ export class EditConfigurationsPanel implements vscode.Disposable {
     }
     this.panel = vscode.window.createWebviewPanel('unintellij.runConfigurations', 'Run/Debug Configurations', vscode.ViewColumn.Active, {
       enableScripts: true,
+      // Changes not saved yet are only in the page.
+      retainContextWhenHidden: true,
       localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'dist'), vscode.Uri.joinPath(this.extensionUri, 'media'), vscode.Uri.joinPath(this.extensionUri, 'icons')],
     });
     this.panel.webview.html = this.html(this.panel.webview);
     this.panel.webview.onDidReceiveMessage((message: FromRunWebview) => void this.onMessage(message));
     this.panel.onDidDispose(() => (this.panel = undefined));
+  }
+
+  /** Deletes a saved configuration, here too: unsaved changes of the others stay. */
+  async remove(id: string): Promise<void> {
+    void this.panel?.webview.postMessage({ type: 'removed', id } satisfies ToRunWebview);
+    await this.saved.set(this.saved.all.filter((c) => c.id !== id));
   }
 
   private async model(): Promise<RunConfigsModel> {
@@ -101,13 +117,8 @@ export class EditConfigurationsPanel implements vscode.Disposable {
         this.panel?.dispose();
         break;
       case 'openLaunch': {
-        // Opens launch.json of the configuration's folder (VS Code's own editor for it).
         const launch = (await collectRunConfigurations()).find((c) => c.id === message.id);
-        const folder = (launch?.kind === 'launch' ? launch.folder : undefined) ?? vscode.workspace.workspaceFolders?.[0];
-        if (folder) {
-          const uri = vscode.Uri.joinPath(folder.uri, '.vscode', 'launch.json');
-          await vscode.window.showTextDocument(uri).then(undefined, () => vscode.commands.executeCommand('workbench.action.debug.configure'));
-        }
+        await openLaunchJson(launch?.kind === 'launch' ? launch.folder : undefined);
         break;
       }
     }

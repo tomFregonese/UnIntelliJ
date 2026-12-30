@@ -30,8 +30,8 @@ export class SqlScripts {
     return source && inDatabase(source, config.database || source.database);
   }
 
-  /** Resolves when the script is over, whatever its outcome: errors are shown here. */
-  async run(config: SqlConfigData, token: vscode.CancellationToken): Promise<void> {
+  /** Resolves when the script is over, whatever its outcome: errors are shown here. `started`: nothing stops it from running any more. */
+  async run(config: SqlConfigData, token: vscode.CancellationToken, started: () => void): Promise<void> {
     if (!config.file) {
       return this.misconfigured(t('{0}: no SQL file is chosen.', config.name));
     }
@@ -74,6 +74,7 @@ export class SqlScripts {
     if (token.isCancellationRequested) {
       return;
     }
+    started();
     const schema = config.schema.trim();
     await this.results.runScript({
       key: config.id,

@@ -40,6 +40,66 @@ body {
   color: var(--vscode-icon-foreground);
 }
 
+/* IntelliJ's icons in colors, not part of the icon font. */
+.image {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: center / contain no-repeat;
+}
+
+.image-application {
+  background-image: url('run/application-dark.svg');
+}
+
+.vscode-light .image-application {
+  background-image: url('run/application-light.svg');
+}
+
+.image-junit {
+  background-image: url('run/junit-dark.svg');
+}
+
+.vscode-light .image-junit {
+  background-image: url('run/junit-light.svg');
+}
+
+.image-maven {
+  background-image: url('run/maven-dark.svg');
+}
+
+.vscode-light .image-maven {
+  background-image: url('run/maven-light.svg');
+}
+
+.image-remote {
+  background-image: url('run/remote-dark.svg');
+}
+
+.vscode-light .image-remote {
+  background-image: url('run/remote-light.svg');
+}
+
+.image-npm {
+  background-image: url('../icons/symbols/package.svg');
+}
+
+.vscode-light .image-npm {
+  background-image: url('../icons/symbols/package_light.svg');
+}
+
+.image-database {
+  background-image: url('database/database-dark.svg');
+}
+
+.vscode-light .image-database {
+  background-image: url('database/database-light.svg');
+}
+
+.image-warning {
+  background-image: url('warning.svg');
+}
+
 /* IntelliJ's generated project icon: 20 px, in the column of the icons. */
 .avatar {
   flex: none;
@@ -129,6 +189,36 @@ body {
   color: var(--vscode-descriptionForeground);
 }
 
+.caption {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 0.92em;
+  color: var(--vscode-descriptionForeground);
+}
+
+.count {
+  color: var(--vscode-descriptionForeground);
+}
+
+/* A line above, in the middle of 13 px like between two groups. */
+.line.separated {
+  margin-top: 13px;
+  overflow: visible;
+  content-visibility: visible;
+  position: relative;
+}
+
+.line.separated::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  left: -6px;
+  right: -6px;
+  border-top: 1px solid var(--vscode-editorWidget-border);
+}
+
 .line.inert {
   cursor: default;
 }
@@ -161,21 +251,45 @@ body {
   color: var(--vscode-descriptionForeground);
 }
 
-/* Always takes its place: the texts do not move under the mouse. */
+/* Only under the mouse or on the selected row: the label has the whole width of the others. */
 .button {
-  visibility: hidden;
+  display: none;
   border-radius: 4px;
   text-align: center;
   cursor: pointer;
 }
 
+/* Next to a detail, it always takes its place: the texts do not move under the mouse. */
+.aligned .button {
+  display: inline-block;
+  visibility: hidden;
+}
+
 .line:hover .button,
-.line.selected .button {
+.line.selected .button,
+.line.open .button {
+  display: inline-block;
   visibility: visible;
 }
 
-.button:hover {
+.button:hover,
+.button.current {
   background: var(--vscode-toolbar-hoverBackground);
+}
+
+/* The arrows went to it. */
+.button.current {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+/* IntelliJ's red. */
+.button.icon-debug-stop {
+  color: var(--vscode-errorForeground);
+}
+
+.button.icon-play,
+.button.icon-debug-alt {
+  color: var(--vscode-debugIcon-startForeground);
 }
 
 .match {
