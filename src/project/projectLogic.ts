@@ -3,6 +3,8 @@
  * excluded folders, Java packages. Pure: no `vscode` import. Paths use '/' separators.
  */
 
+import { t } from '../i18n/i18n';
+
 export type ProjectMode = 'project' | 'packages' | 'files' | 'openFiles' | 'changedFiles';
 
 export const PROJECT_MODES: { id: ProjectMode; label: string; description: string }[] = [
@@ -102,12 +104,18 @@ export function groupPackages(relativeFiles: readonly string[]): Map<string, str
 /** Rejects names that cannot be created (IntelliJ shows the same kind of inline error). */
 export function validateFileName(name: string): string | undefined {
   if (!name.trim()) {
-    return 'Name cannot be empty';
+    return t('Name cannot be empty');
   }
   if (/[<>:"|?*\\]/.test(name) || name.split('/').some((part) => part === '..')) {
-    return 'Invalid characters in name';
+    return t('Invalid characters in name');
   }
   return undefined;
+}
+
+/** What a rename selects: the name without its extension. */
+export function stemRange(name: string): [number, number] {
+  const dot = name.lastIndexOf('.');
+  return [0, dot > 0 ? dot : name.length];
 }
 
 /**

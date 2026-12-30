@@ -1,0 +1,159 @@
+/** Dialogs (run in the webview): IntelliJ's, a message, fields and buttons. */
+import type { DialogContent, DialogValues, FieldContent, FromDialogPage, RadioContent, TextFieldContent, ToDialogPage } from '../dialog/dialogProtocol';
+import { setLanguage, t, type Language } from '../i18n/i18n';
+import type { PageMessage } from '../window/pageMessage';
+import { h } from './results/dom';
+
+setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
+
+declare function acquireVsCodeApi(): { postMessage(message: FromDialogPage | PageMessage): void };
+const vscode = acquireVsCodeApi();
+
+const app = document.getElementById('app')!;
+/** Already in the page when the dialog has a text field, to take the letters typed before this script runs. */
+const early = app.querySelector<HTMLInputElement>('input');
+const errors = new Map<string, HTMLElement>();
+/** What each field holds, by name. */
+const readers = new Map<string, () => string | boolean>();
+let rendered = false;
+/** Enter came before the dialog: it is for what will be there. */
+let hurried = false;
+
+function submit(button: number): void {
+  if (rendered) {
+    const values: DialogValues = Object.fromEntries([...readers].map(([name, read]) => [name, read()]));
+    vscode.postMessage({ type: 'submit', button, values });
+  } else {
+    hurried = true;
+  }
+}
+
+function textField(field: TextFieldContent, input: HTMLInputElement): HTMLElement {
+  const { name, label, value, selection = [0, value.length] } = field;
+  const since = input.value;
+  const error = h('div', { className: 'error', id: `error-${name}`, role: 'alert' });
+  const row = input.parentElement ?? h('div', { className: 'field' }, input);
+  input.id = name;
+  input.setAttribute('aria-describedby', error.id);
+  // Around the field, which keeps the focus: it would lose it if it moved.
+  input.before(h('label', { for: name }, label));
+  input.after(error);
+  input.value = value;
+  input.setSelectionRange(...selection);
+  input.addEventListener('input', () => vscode.postMessage({ type: 'change', name, value: input.value }));
+  if (since !== '') {
+    input.setRangeText(since, ...selection, 'end');
+    vscode.postMessage({ type: 'change', name, value: input.value });
+  }
+  errors.set(name, error);
+  readers.set(name, () => input.value);
+  return row;
+}
+
+function radioField({ name, value, choices }: RadioContent): HTMLElement {
+  const rows = choices.map((choice) => {
+    const input = h('input', { type: 'radio', name, value: choice.value, checked: choice.value === value });
+    return { input, element: h('div', { className: 'choice' }, h('label', {}, input, choice.label), choice.detail && h('div', { className: 'detail' }, choice.detail)) };
+  });
+  readers.set(name, () => rows.find(({ input }) => input.checked)?.input.value ?? value);
+  return h('div', { className: 'choices', role: 'radiogroup' }, ...rows.map(({ element }) => element));
+}
+
+function fieldElement(field: FieldContent, first: FieldContent | undefined): HTMLElement {
+  switch (field.type) {
+    case 'text':
+      return textField(field, (field === first && early) || h('input', { type: 'text', spellcheck: 'false' }));
+    case 'checkbox': {
+      const input = h('input', { type: 'checkbox', checked: field.value });
+      readers.set(field.name, () => input.checked);
+      return h('label', {}, input, field.label);
+    }
+    case 'radio':
+      return radioField(field);
+  }
+}
+
+/** One stop for the choices, as with Tab. */
+const STOPS = 'input:not([type="radio"]), input[type="radio"]:checked';
+const focusFirst = (): void => app.querySelector<HTMLElement>(`${STOPS}, .default`)?.focus();
+
+function render({ message, fields, buttons }: DialogContent): void {
+  const body = app.querySelector('.body') ?? app.appendChild(h('div', { className: 'body' }));
+  const kept = early?.parentElement ?? null;
+  const first = fields.find((field) => field.type === 'text');
+  let before = kept;
+  if (message) {
+    body.insertBefore(
+      h('div', { className: 'message' }, message.icon && h('span', { className: `icon icon-${message.icon}` }), h('div', {}, h('div', { className: 'text' }, message.text), message.detail && h('div', { className: 'detail' }, message.detail))),
+      before,
+    );
+  }
+  for (const field of fields) {
+    const element = fieldElement(field, first);
+    if (element === kept) {
+      before = null; // already in its place: the next ones go after it
+    } else {
+      body.insertBefore(element, before);
+    }
+  }
+  app.append(
+    h(
+      'div',
+      { className: 'buttons' },
+      h('button', { className: 'secondary', onClick: () => vscode.postMessage({ type: 'close' }) }, t('Cancel')),
+      ...buttons.map((label, index) => h('button', { className: index === 0 ? 'default' : 'secondary', onClick: () => submit(index) }, label)).reverse(),
+    ),
+  );
+  if (!early) {
+    focusFirst();
+  }
+}
+
+window.addEventListener('message', ({ data }: MessageEvent<ToDialogPage>) => {
+  if (data.type === 'dialog') {
+    render(data);
+    rendered = true;
+    if (hurried) {
+      submit(0);
+    }
+  } else {
+    const error = errors.get(data.name);
+    error?.replaceChildren(data.error ?? '');
+    error?.parentElement!.classList.toggle('invalid', data.error !== undefined);
+  }
+});
+
+/** Tab stays in the dialog: the next element after its last one is in VS Code, behind. */
+function cycle(event: KeyboardEvent): boolean {
+  const all = [...app.querySelectorAll<HTMLElement>(`${STOPS}, button`)];
+  const [from, to] = event.shiftKey ? [all[0], all.at(-1)] : [all.at(-1), all[0]];
+  if (document.activeElement !== from) {
+    return false;
+  }
+  to?.focus();
+  return true;
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
+    return;
+  }
+  const actions: Record<string, () => boolean | void> = {
+    // A focused button takes Enter itself.
+    Enter: () => (document.activeElement instanceof HTMLButtonElement ? false : submit(0)),
+    Escape: () => vscode.postMessage({ type: 'close' }),
+    Tab: () => cycle(event),
+  };
+  // `false`: the key keeps its meaning.
+  if (actions[event.key] && actions[event.key]() !== false) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+});
+
+// The focus stays where it is when nothing that takes it is clicked.
+document.addEventListener('mousedown', (event) => !(event.target as Element).closest('input, label, button') && event.preventDefault());
+window.addEventListener('focus', () => document.activeElement === document.body && focusFirst());
+
+early?.focus();
+vscode.postMessage({ type: 'ready' });

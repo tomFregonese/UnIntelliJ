@@ -12,6 +12,8 @@ import { analyze, hasFindings, Problem } from './commitAnalysis';
 import { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from './commitProtocol';
 import { VcsService } from './vcsService';
 import { rememberSideView } from '../appearance/sideView';
+import { askText } from '../dialog/dialog';
+import type { ModalWindows } from '../window/modalWindows';
 
 export const COMMIT_VIEW = 'unintellij.commit';
 
@@ -29,7 +31,8 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     private readonly vcs: VcsService,
     private readonly log: vscode.LogOutputChannel,
     /** Called each time the tool window becomes visible. */
-    private readonly onVisible: () => void = () => undefined,
+    private readonly onVisible: () => void,
+    private readonly windows: ModalWindows,
   ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(COMMIT_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -405,7 +408,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     if (!list) {
       return;
     }
-    const name = await vscode.window.showInputBox({ title: t('Rename Changelist'), value: list.name, validateInput: (v) => (v.trim() ? undefined : 'Name is required') });
+    const name = (await askText(this.windows, { title: t('Rename Changelist'), label: t('New name'), value: list.name, validate: (v) => (v.trim() ? undefined : t('Name is required')), button: t('Rename') }))?.text;
     if (name) {
       await this.vcs.renameChangelist(list.id, name.trim());
     }

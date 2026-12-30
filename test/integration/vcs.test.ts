@@ -434,6 +434,26 @@ suite('Version control', function () {
       assert.strictEqual(vscode.window.activeTextEditor?.document.fileName, vscode.Uri.file(file('a.txt')).fsPath);
     });
 
+    test('a menu closed gives its answer even if VS Code never tells that it was open', async function () {
+      if (!isSupported()) {
+        this.skip();
+      }
+      const target = windows();
+      const { open } = target;
+      target.open = async (...args) => {
+        await open.apply(target, args);
+        await new Promise(() => undefined);
+      };
+      try {
+        const choice = chooseInMenu(target, menu);
+        await eventually('the menu is open', () => pages().length === 1);
+        await vscode.window.tabGroups.close(pages());
+        assert.strictEqual(await choice, undefined);
+      } finally {
+        delete (target as unknown as { open?: unknown }).open;
+      }
+    });
+
     test('a Quick Pick takes the place of a menu that does not open', async () => {
       const target = windows();
       target.open = () => Promise.reject(new Error('no such command'));

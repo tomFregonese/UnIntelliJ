@@ -1,11 +1,10 @@
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
 import { closePanel, isSupported, ModalWindows, pageHtml, pageOptions, Size, startTimer, windowUri } from '../window/modalWindows';
-import { TypedText } from './typedText';
+import { EarlyTyping } from '../window/earlyTyping';
 import type { SearchItem } from './searchEverywhere';
 import type { FromSearchPage, SearchChrome, SearchRow, ToSearchPage } from './searchProtocol';
 
-const OPENING_CONTEXT_KEY = 'unintellij.searchEverywhereOpening';
 const SIZE_KEY = 'searchEverywhere.size';
 const DEFAULT_SIZE: Size = { width: 720, height: 600 };
 
@@ -77,8 +76,7 @@ export class SearchWindow implements SearchPopup {
   private closed = false;
   private starting: vscode.Disposable | undefined;
   private version = 0;
-  private readonly fields: vscode.QuickInput[] = [];
-  private typed = new TypedText('');
+  private typing: EarlyTyping | undefined;
   private flushing = false;
   private rows: readonly SearchItem[] = [];
   private active: SearchItem | undefined;
@@ -149,57 +147,23 @@ export class SearchWindow implements SearchPopup {
   }
 
   show(): void {
-    this.typed = new TypedText(this.value);
-    void vscode.commands.executeCommand('setContext', OPENING_CONTEXT_KEY, true);
-    this.showField();
+    this.typing = new EarlyTyping(this.value, this.chromeShown?.placeholder, {
+      change: (text) => {
+        this.value = text;
+        this.changeValue.fire(text);
+      },
+      accept: () => this.active && this.accept.fire(),
+      cancel: () => void this.hide(),
+    });
+    this.typing.start();
     this.starting = startTimer(() => void this.fail('the page did not start'));
     this.windows.open(this).catch((error: unknown) => this.fail(String(error)));
-  }
-
-  /**
-   * A field of VS Code takes what is typed until the page has the focus. Called again each time VS Code gives the focus
-   * to the window it is opening, whose page does not take letters yet.
-   */
-  private showField(): void {
-    // Not an input box, which writes a line of help below. Its selection exists at runtime, not yet in the typings.
-    const field = vscode.window.createQuickPick() as vscode.QuickPick<vscode.QuickPickItem> & { valueSelection: [number, number] };
-    this.fields.push(field);
-    const part = this.typed.part();
-    field.ignoreFocusOut = true;
-    field.placeholder = this.chromeShown?.placeholder;
-    field.value = part.initial;
-    field.valueSelection = [part.selected ? 0 : part.initial.length, part.initial.length];
-    field.onDidChangeValue((value) => {
-      if (value !== part.value) { // else the text put there above
-        this.typed.change(part, value);
-        this.typedMore();
-      }
-    });
-    field.onDidAccept(() => this.active && this.accept.fire());
-    field.onDidHide(() => field === this.fields.at(-1) && void this.hide()); // Escape
-    field.show();
-  }
-
-  /** A letter typed while nothing has the focus, just when VS Code opens the window: see the keybindings. */
-  type(letter: string): void {
-    this.typed.type(letter);
-    this.typedMore();
-  }
-
-  private typedMore(): void {
-    this.value = this.typed.text;
-    this.changeValue.fire(this.value);
-  }
-
-  private closeFields(): void {
-    void vscode.commands.executeCommand('setContext', OPENING_CONTEXT_KEY, false);
-    this.fields.splice(0).forEach((field) => field.dispose());
   }
 
   private async fail(reason: string): Promise<void> {
     if (!this.closed && !this.ready) {
       this.starting?.dispose();
-      this.closeFields();
+      this.typing?.stop();
       await this.windows.giveUp(reason).catch(() => undefined);
       this.onFailure(this.value);
     }
@@ -220,7 +184,7 @@ export class SearchWindow implements SearchPopup {
     });
     const field = `<input type="text" class="query" autofocus spellcheck="false" aria-label="${t('Search Everywhere')}">`;
     panel.webview.html = pageHtml(panel.webview, this.extensionUri, { title: panel.title, page: 'search', body: field });
-    this.showField();
+    this.typing?.showField();
   }
 
   async hide(): Promise<void> {
@@ -241,7 +205,7 @@ export class SearchWindow implements SearchPopup {
     }
     this.closed = true;
     this.starting?.dispose();
-    this.closeFields();
+    this.typing?.stop();
     if (this.size) {
       this.windows.saveSize(this.size);
     }
@@ -256,8 +220,8 @@ export class SearchWindow implements SearchPopup {
         this.ready = true;
         this.windows.started();
         this.starting?.dispose();
-        this.closeFields();
-        this.post({ type: 'open', value: this.value, typed: this.typed.any, chrome: this.chromeShown! });
+        this.typing?.stop();
+        this.post({ type: 'open', value: this.value, typed: this.typing!.any, chrome: this.chromeShown! });
         this.post({ type: 'busy', busy: this.isBusy });
         this.flush();
         break;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, validateBranchName, widgetBranchName } from '../../src/vcs/branchesLogic';
+import { listRefsSkippingBroken, localNameForRemote, newBranchArgs, parseCommits, parseRefs, validateBranchName, widgetBranchName } from '../../src/vcs/branchesLogic';
 
 const row = (...fields: string[]) => fields.join('\0');
 
@@ -75,5 +75,12 @@ describe('widgetBranchName', () => {
     const long = 'feature/MCE-1234-some-very-long-branch-name';
     expect(widgetBranchName(long)).toBe('feature/MCE-1234-some-very-…');
     expect(widgetBranchName(long).length).toBe(28);
+  });
+});
+
+describe('newBranchArgs', () => {
+  it('only creates the branch when it is not to be checked out', () => {
+    expect(newBranchArgs('fix', true)).toEqual(['checkout', '-b', 'fix']);
+    expect(newBranchArgs('fix', false, 'origin/main')).toEqual(['branch', 'fix', 'origin/main']);
   });
 });

@@ -4,7 +4,9 @@ import * as vscode from 'vscode';
 import { showGitError } from './gitErrors';
 import { language, t } from '../i18n/i18n';
 import { CommitContext, CommitDetails, CommitRow, classifyRef, DEFAULT_FILTERS, FromGitLog, LogFilters, ToGitLog } from './gitLogProtocol';
-import { validateBranchName } from './branchesLogic';
+import { askText } from '../dialog/dialog';
+import { askNewBranch } from './newBranch';
+import type { ModalWindows } from '../window/modalWindows';
 import { layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
 import { openCommitDiff } from './commitDiff';
 import { VcsService } from './vcsService';
@@ -44,6 +46,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     private readonly log: vscode.LogOutputChannel,
     /** Puts a message in the Commit box. */
     private readonly offerMessage: (message: string) => void,
+    private readonly windows: ModalWindows,
   ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(GIT_LOG_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -226,14 +229,16 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
   }
 
   private async newBranch(hash: string): Promise<void> {
-    const name = await vscode.window.showInputBox({ title: t('New Branch from {0}', short(hash)), prompt: t('Branch name'), validateInput: validateBranchName });
-    if (name) {
-      await this.run(t('Creating branch {0}', name), ['checkout', '-b', name, hash]);
+    const branch = await askNewBranch(this.windows, t('New Branch from {0}', short(hash)), hash);
+    if (branch) {
+      await this.run(t('Creating branch {0}', branch.name), branch.args);
     }
   }
 
   private async newTag(hash: string): Promise<void> {
-    const name = await vscode.window.showInputBox({ title: t('New Tag on {0}', short(hash)), prompt: t('Tag name'), validateInput: (v) => (/^[^\s~^:?*[\\]+$/.test(v) ? undefined : 'Invalid tag name') });
+    const name = (
+      await askText(this.windows, { title: t('New Tag on {0}', short(hash)), label: t('Tag name'), validate: (v) => (/^[^\s~^:?*[\\]+$/.test(v) ? undefined : t('Invalid tag name')), button: t('Create') })
+    )?.text;
     if (name) {
       await this.run(t('Creating tag {0}', name), ['tag', name, hash]);
     }

@@ -25,9 +25,9 @@ export interface Vcs {
 export function registerVcsCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, windows: ModalWindows): Vcs {
   const service = new VcsService(context.workspaceState);
   const nativeScmViews = new NativeScmViews(context.globalState, log);
-  const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible());
+  const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible(), windows);
   const branches = new Branches(service, context.workspaceState, log, windows);
-  const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message));
+  const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message), windows);
   const changePopup = new ChangePopup(service, context.extensionUri);
   return {
     service,

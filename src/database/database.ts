@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
+import { askText } from '../dialog/dialog';
 import { t } from '../i18n/i18n';
+import type { ModalWindows } from '../window/modalWindows';
 import { Connections, DataSourceStore } from './connections';
 import { DataSourcesPanel } from './dataSourcesPanel';
 import { H2Drivers } from './h2Driver';
@@ -12,7 +14,7 @@ import { DataSource, shownDatabases, visibleSchemas, withDatabases, withSchemas 
 import { allFolders, folderOf, FolderPath, formatFolder, moveFolder, moveSources, parseFolder, removeFolder, renameFolder, samePath } from './folderLogic';
 
 /** PostgreSQL and H2 support (IntelliJ's Database tool window, data sources, SQL consoles, results). */
-export function registerDatabase(context: vscode.ExtensionContext): { scripts: SqlScripts; disposables: vscode.Disposable[] } {
+export function registerDatabase(context: vscode.ExtensionContext, windows: ModalWindows): { scripts: SqlScripts; disposables: vscode.Disposable[] } {
   const store = new DataSourceStore(context.globalState, context.secrets);
   const h2 = new H2Drivers(context.extensionUri);
   const connections = new Connections(store, h2);
@@ -124,7 +126,7 @@ export function registerDatabase(context: vscode.ExtensionContext): { scripts: S
     // Data source folders (IntelliJ's groups), any depth: also by drag and drop in the tree.
     onNode('unintellij.database.newFolder', async (node) => {
       const parent = node?.kind === 'group' ? node.path : [];
-      const path = await askFolderName(parent);
+      const path = await askFolderName(windows, parent);
       if (!path) {
         return;
       }
@@ -153,7 +155,7 @@ export function registerDatabase(context: vscode.ExtensionContext): { scripts: S
         { label: `$(new-folder) ${t('New Folder…')}` },
       ];
       const choice = await vscode.window.showQuickPick(choices, { title: t('Move {0} to', moved.kind === 'group' ? formatFolder(moved.path) : moved.source.name), matchOnDescription: true });
-      const destination = choice && (choice.path ?? (await askFolderName([])));
+      const destination = choice && (choice.path ?? (await askFolderName(windows, [])));
       const sources = destination && apply(destination);
       if (sources) {
         await store.save(sources, {});
@@ -163,12 +165,14 @@ export function registerDatabase(context: vscode.ExtensionContext): { scripts: S
       if (node?.kind !== 'group') {
         return;
       }
-      const name = await vscode.window.showInputBox({
+      const answer = await askText(windows, {
         title: t('Rename Folder'),
+        label: t('New name'),
         value: node.path[node.path.length - 1],
-        validateInput: (value) => (renameFolder(store.all, node.path, value) ? undefined : t('Enter a name without /')),
+        validate: (value) => (renameFolder(store.all, node.path, value) ? undefined : t('Enter a name without /')),
+        button: t('Rename'),
       });
-      const sources = name === undefined ? undefined : renameFolder(store.all, node.path, name);
+      const sources = answer && renameFolder(store.all, node.path, answer.text);
       if (sources) {
         await store.save(sources, {});
       }
@@ -189,13 +193,14 @@ export function registerDatabase(context: vscode.ExtensionContext): { scripts: S
 }
 
 /** Asks a folder name (`a/b` for sub-folders), created under `parent`. */
-async function askFolderName(parent: FolderPath): Promise<string[] | undefined> {
-  const text = await vscode.window.showInputBox({
+async function askFolderName(windows: ModalWindows, parent: FolderPath): Promise<string[] | undefined> {
+  const answer = await askText(windows, {
     title: parent.length ? t('New folder in {0}', formatFolder(parent)) : t('New Folder'),
-    prompt: t('Folder name; a/b creates a folder b in a folder a'),
-    validateInput: (value) => (parseFolder(value).length ? undefined : t('Enter a folder name')),
+    label: t('Folder name; a/b creates a folder b in a folder a'),
+    validate: (value) => (parseFolder(value).length ? undefined : t('Enter a folder name')),
+    button: t('Create'),
   });
-  const path = text === undefined ? [] : parseFolder(text);
+  const path = answer ? parseFolder(answer.text) : [];
   return path.length ? [...parent, ...path] : undefined;
 }
 

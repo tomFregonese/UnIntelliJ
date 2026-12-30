@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DialogContent, FromDialogPage, ToDialogPage } from '../../src/dialog/dialogProtocol';
+import type { PageMessage } from '../../src/window/pageMessage';
+
+const sent: (FromDialogPage | PageMessage)[] = [];
+(globalThis as unknown as { acquireVsCodeApi: unknown }).acquireVsCodeApi = () => ({ postMessage: (m: FromDialogPage | PageMessage) => sent.push(m) });
+
+const rename: DialogContent = {
+  fields: [
+    { type: 'text', name: 'text', label: 'New name', value: 'Order.java', selection: [0, 5] },
+    { type: 'checkbox', name: 'checked', label: 'Checkout', value: true },
+  ],
+  buttons: ['Rename'],
+};
+const confirm: DialogContent = {
+  message: { icon: 'question', text: 'Reset <b>main</b>?' },
+  fields: [
+    {
+      type: 'radio',
+      name: 'mode',
+      value: 'mixed',
+      choices: [
+        { value: 'soft', label: 'Soft', detail: 'Files stay' },
+        { value: 'mixed', label: 'Mixed' },
+      ],
+    },
+  ],
+  buttons: ['Reset', 'Look'],
+};
+
+let forget: (() => void)[] = [];
+const deliver = (data: ToDialogPage) => window.dispatchEvent(new MessageEvent('message', { data }));
+const press = (key: string, options: KeyboardEventInit = {}) => (document.activeElement ?? document).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }));
+const input = () => document.querySelector<HTMLInputElement>('input[type="text"]')!;
+const errorText = () => document.querySelector('.error')!.textContent;
+const button = (label: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === label)!;
+
+/** Each test has a page of its own: the listeners of the one before are removed. */
+async function open(withField: boolean): Promise<void> {
+  forget.splice(0).forEach((remove) => remove());
+  document.body.innerHTML = `<div id="app">${withField ? '<div class="body"><div class="field"><input type="text"></div></div>' : ''}</div>`;
+  sent.length = 0;
+  vi.resetModules();
+  const targets = [window, document].map((target) => vi.spyOn(target, 'addEventListener'));
+  await import('../../src/webview/dialog');
+  forget = targets.flatMap((spy, i) => spy.mock.calls.map(([type, listener]) => () => [window, document][i].removeEventListener(type, listener as EventListener)));
+  targets.forEach((spy) => spy.mockRestore());
+}
+
+describe('Dialog page', () => {
+  describe('with a text field', () => {
+    beforeEach(() => open(true));
+
+    it('has the focus at once, and selects the name without its extension', () => {
+      expect(document.activeElement).toBe(input());
+      deliver({ type: 'dialog', ...rename });
+      expect(document.activeElement).toBe(input());
+      expect([input().value, input().selectionStart, input().selectionEnd]).toEqual(['Order.java', 0, 5]);
+      expect(document.querySelectorAll('input[type="text"]')).toHaveLength(1);
+    });
+
+    it('keeps the letters typed before the dialog came, in place of the selection', () => {
+      input().value = 'Cart';
+      deliver({ type: 'dialog', ...rename });
+      expect([input().value, input().selectionStart]).toEqual(['Cart.java', 4]);
+      expect(sent.at(-1)).toEqual({ type: 'change', name: 'text', value: 'Cart.java' });
+    });
+
+    it('waits for the dialog when Enter comes before it', () => {
+      input().value = 'Cart';
+      press('Enter');
+      expect(sent.some((m) => m.type === 'submit')).toBe(false);
+      deliver({ type: 'dialog', ...rename });
+      expect(sent.at(-1)).toEqual({ type: 'submit', button: 0, values: { text: 'Cart.java', checked: true } });
+    });
+
+    it('shows an error as text under the field, until it is valid again', () => {
+      deliver({ type: 'dialog', ...rename });
+      deliver({ type: 'error', name: 'text', error: '<b>bad</b>' });
+      expect(errorText()).toBe('<b>bad</b>');
+      expect(input().closest('.invalid')).not.toBeNull();
+      deliver({ type: 'error', name: 'text' });
+      expect(errorText()).toBe('');
+      expect(input().closest('.invalid')).toBeNull();
+    });
+
+    it('sends every value with Enter, and closes with Escape', () => {
+      deliver({ type: 'dialog', ...rename });
+      document.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+      press('Enter');
+      expect(sent.at(-1)).toEqual({ type: 'submit', button: 0, values: { text: 'Order.java', checked: false } });
+      press('Escape');
+      expect(sent.at(-1)).toEqual({ type: 'close' });
+    });
+
+    it('leaves Enter to a focused button, and keeps Tab inside', () => {
+      deliver({ type: 'dialog', ...rename });
+      sent.length = 0;
+      button('Cancel').focus();
+      press('Enter');
+      expect(sent).toEqual([]);
+      button('Rename').focus();
+      press('Tab');
+      expect(document.activeElement).toBe(input());
+      press('Tab', { shiftKey: true });
+      expect(document.activeElement).toBe(button('Rename'));
+    });
+  });
+
+  it('shows a message as text, choices and several buttons', async () => {
+    await open(false);
+    deliver({ type: 'dialog', ...confirm });
+    expect(document.querySelector('.message .text')!.textContent).toBe('Reset <b>main</b>?');
+    expect((document.activeElement as HTMLInputElement).value).toBe('mixed');
+    document.querySelector<HTMLInputElement>('input[value="soft"]')!.click();
+    button('Look').click();
+    expect(sent.at(-1)).toEqual({ type: 'submit', button: 1, values: { mode: 'soft' } });
+  });
+});

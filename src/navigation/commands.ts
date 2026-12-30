@@ -9,6 +9,7 @@ import { SearchEverywhere, TabId } from '../search/searchEverywhere';
 import { SearchWindows } from '../search/searchWindow';
 import { JavaServer } from '../settings/javaServer';
 import { AngularNavigation } from './angular';
+import { EarlyTyping } from '../window/earlyTyping';
 import { ModalWindows } from '../window/modalWindows';
 import { PopupBridge } from './popupBridge';
 import { Usages } from './usages';
@@ -47,7 +48,7 @@ export function registerNavigationCommands(context: vscode.ExtensionContext, log
       vscode.commands.registerCommand('unintellij.gotoSymbol', open('symbols')),
       vscode.commands.registerCommand('unintellij.findAction', open('actions')),
       vscode.commands.registerCommand('unintellij.searchEverywhere.text', open('text')),
-      vscode.commands.registerCommand('unintellij.searchEverywhere.type', (letter: string) => searchEverywhere.type(letter)),
+      vscode.commands.registerCommand('unintellij.searchEverywhere.type', (letter: string) => EarlyTyping.type(letter)),
       vscode.commands.registerCommand('unintellij.searchEverywhere.nextTab', () => searchEverywhere.cycleTab(1)),
       vscode.commands.registerCommand('unintellij.searchEverywhere.previousTab', () => searchEverywhere.cycleTab(-1)),
       vscode.commands.registerCommand('unintellij.recentFiles', () => recent.showRecentFiles()),
