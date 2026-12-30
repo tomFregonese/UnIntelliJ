@@ -253,6 +253,7 @@
 }
 
 .unintellij-titlebar-widgets .statusbar-item {
+  position: relative;
   display: flex;
   align-items: center;
   height: 28px;
@@ -269,6 +270,13 @@
 .unintellij-titlebar-widgets .statusbar-item a {
   color: inherit !important;
   text-decoration: none !important;
+}
+
+/* VS Code listens to the clicks of the link only: it covers the whole surface that lights up. */
+.unintellij-titlebar-widgets .statusbar-item a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 /* Continue and Abort of a merge or rebase under way: IntelliJ's green and red squares. */

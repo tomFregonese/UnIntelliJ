@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Islands+: no button of the title bar and no entry of the status bar is missing after a start or a reload any more, and the buttons of the title bar can be clicked up to their edges.
+
 ## 0.14.2
 
 - Islands+: a click on the project, the branch or the run buttons of the title bar is no longer lost, and Islands+ no longer uses the processor when nothing happens.
