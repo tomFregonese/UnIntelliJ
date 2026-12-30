@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Push Commits tells how many commits there really are, also above 300 (after a rebase, for example), and lists all of them, 200 at a time. The files of all the commits of a new branch are complete too.
 - Compare with (in the actions of a branch) opens IntelliJ's comparison in an editor tab: the commits of each branch that the other does not have, the files and message of the commit selected, the diff of a file in a tab with a click, and the total difference between the two branches. All the commits can be reached, 200 at a time, and the tab follows the branches when they move.
 - Diffs stay side by side in a narrow editor, like IntelliJ: VS Code put both versions in one column below 900 pixels, so on a small screen or next to an open tool window. The setting `diffEditor.useInlineViewWhenSpaceIsLimited` brings that back.
 - Git log: the diff of a file opens as a tab of the current editor, and no longer splits the window in two.

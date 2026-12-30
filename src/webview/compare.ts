@@ -2,7 +2,7 @@
 import { setLanguage, t, type Language } from '../i18n/i18n';
 import type { PaneCommit } from '../vcs/commitPaneProtocol';
 import type { CompareState, FromComparePage, ToComparePage } from '../vcs/compareProtocol';
-import { CommitPane } from './commitPane';
+import { CommitPane, listed } from './commitPane';
 import { h } from './results/dom';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
@@ -30,22 +30,13 @@ function commitRow(commit: PaneCommit): HTMLElement {
   );
 }
 
-function moreButton(side: 0 | 1): HTMLElement {
-  const button = h('button', { className: 'more', onClick: () => {
-    button.disabled = true;
-    vscode.postMessage({ type: 'more', side });
-  } }, t('Load more commits'));
-  return button;
-}
-
 function render(s: CompareState): void {
   const [branch, current] = s.sides.map((side) => side.branch);
   total.replaceChildren(h('span', { className: 'icon icon-git-branch' }), h('span', { className: 'subject' }, h('b', {}, t('Total difference')), ` ${current} → ${branch}`));
   for (const { side, title, rows } of sides) {
     const { commits, total: all } = s.sides[side];
-    const listed = commits.length < all ? t('{0} of {1} commits', commits.length, all) : all === 1 ? t('1 commit') : t('{0} commits', all);
-    title.textContent = `${t('In \'{0}\' but not in \'{1}\'', s.sides[side].branch, s.sides[1 - side].branch)} · ${listed}`;
-    rows.replaceChildren(...commits.map(commitRow), ...(commits.length < all ? [moreButton(side)] : []));
+    title.textContent = `${t('In \'{0}\' but not in \'{1}\'', s.sides[side].branch, s.sides[1 - side].branch)} · ${listed(commits.length, all)}`;
+    rows.replaceChildren(...commits.map(commitRow), ...(commits.length < all ? [pane.moreButton(side)] : []));
   }
   pane.update(s.sides.flatMap(({ commits }) => commits));
 }
