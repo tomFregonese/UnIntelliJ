@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Commit: the buttons of the toolbar (Refresh, Rollback, Show Diff, New Changelist) keep their width and the space between them when the name of the branch is long. They were squeezed against each other.
+- Icons: the round parts, such as the circles of the branch icon, are round. They were drawn almost square.
+
 ## 0.14.0
 
 - Conflicts: Merge… opens IntelliJ's merge tool: yours on the left, theirs on the right, and the result, which can be edited, in the middle. The changed blocks are colored and linked, and the three columns scroll together. Each block takes a side, both, or none, by its buttons or IntelliJ's shortcuts (F7 for the next one, Ctrl+Alt+R takes yours, Ctrl+Alt+A theirs), and the changes without conflict are applied in one go. Apply warns about what is left, writes the file and marks it as resolved, without VS Code's Source Control view. Versions of VS Code without such windows keep its merge editor. When the conflicts were resolved elsewhere, the Conflicts window has Continue and Abort.

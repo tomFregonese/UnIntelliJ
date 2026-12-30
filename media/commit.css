@@ -27,6 +27,7 @@ body {
 }
 
 .tool {
+  flex: none;
   background: transparent;
   color: var(--vscode-icon-foreground);
   border: none;
