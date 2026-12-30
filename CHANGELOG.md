@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Conflicts: Merge… opens IntelliJ's merge tool: yours on the left, theirs on the right, and the result, which can be edited, in the middle. The changed blocks are colored and linked, and the three columns scroll together. Each block takes a side, both, or none, by its buttons or the keyboard (F7, then Ctrl+Shift+arrow on macOS, Alt+Shift+arrow elsewhere), and the changes without conflict are applied in one go. Apply warns about what is left, writes the file and marks it as resolved, without VS Code's Source Control view. Versions of VS Code without such windows keep its merge editor.
 - Commit: VS Code's Changes view no longer opens over the Commit tool window when a merge is completed during a rebase, a merge or a cherry-pick, nor with Show Changes in the messages of Git. "Show VS Code's Source Control Views Again" shows the Changes view again too, not only the Graph.
 - Push Commits tells how many commits there really are, also above 300 (after a rebase, for example), and lists all of them, 200 at a time. The files of all the commits of a new branch are complete too.
 - Notifications: with Islands+, all of them, also those of VS Code and of the other extensions, look like IntelliJ's: rounded frame, filled icons, bold title when the text has several sentences, actions as links under the text. For everybody, "installed" and "already installed" for extension packs are now short messages in the status bar.

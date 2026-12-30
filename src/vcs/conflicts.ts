@@ -3,6 +3,7 @@ import { confirm } from '../dialog/confirm';
 import type { ModalWindows } from '../window/modalWindows';
 import { ConflictsPanel } from './conflictsPanel';
 import { showGitError } from './gitErrors';
+import { MergeWindow } from './mergeWindow';
 import { canSkip, OperationAction, OperationKind, Side } from './operationLogic';
 import { VcsService } from './vcsService';
 import { t } from '../i18n/i18n';
@@ -27,6 +28,7 @@ export function operationLabel(kind: OperationKind): string {
 export class Conflicts implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly panel: ConflictsPanel;
+  private readonly mergeWindow: MergeWindow;
   private lastCount = 0;
   private lastOperation: OperationKind | undefined;
 
@@ -40,8 +42,10 @@ export class Conflicts implements vscode.Disposable {
       accept: (side, paths) => this.accept(side, paths),
       merge: (path) => this.merge(path),
     });
+    this.mergeWindow = new MergeWindow(vcs, windows);
     this.disposables.push(
       this.panel,
+      this.mergeWindow,
       vcs.onDidChange(() => this.onChange()),
       vscode.commands.registerCommand('unintellij.git.resolveConflicts', (path?: unknown) => this.show(typeof path === 'string' ? path : undefined)),
       vscode.commands.registerCommand('unintellij.git.continueOperation', () => this.run('continue')),
@@ -88,7 +92,16 @@ export class Conflicts implements vscode.Disposable {
   }
 
   private async merge(path: string): Promise<void> {
-    await vscode.commands.executeCommand('git.openMergeEditor', vscode.Uri.file(path));
+    try {
+      const outcome = await this.mergeWindow.merge(path);
+      if (outcome === 'unsupported') {
+        await vscode.commands.executeCommand('git.openMergeEditor', vscode.Uri.file(path));
+      } else if (outcome === 'resolved' && this.vcs.conflicts().length === 0) {
+        await this.resolved();
+      }
+    } catch (error) {
+      void showGitError(error, this.log);
+    }
   }
 
   private async accept(side: Side, paths: string[]): Promise<void> {

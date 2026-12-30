@@ -25,12 +25,22 @@ import {
   IgnoreRule, parseCheckIgnore,
 } from './changesLogic';
 import { getGitApi, GitApi, Repository } from './gitApi';
-import { runGit } from './gitCli';
+import { readGit, runGit } from './gitCli';
 import { acceptAction, detectOperation, gitSide, OPERATION_MARKERS, OperationAction, OperationKind, operationArgs, rebasedBranch, Side } from './operationLogic';
 import { pickRepository } from './repositoryLogic';
 import { t } from '../i18n/i18n';
 
 const CHANGELISTS_KEY = 'vcs.changelists';
+
+/** The versions of a file in conflict, as a checkout would write them. */
+export interface ConflictStages {
+  /** Those of another conflict have another one. */
+  id: string;
+  /** None when both sides added the file. */
+  base: Buffer | undefined;
+  yours: Buffer;
+  theirs: Buffer;
+}
 
 export interface ChangelistView extends Changelist {
   active: boolean;
@@ -221,6 +231,63 @@ export class VcsService implements vscode.Disposable {
       await this.repository?.status();
       await this.refreshOperation();
     }
+  }
+
+  /** Undefined unless both sides have the file, as a regular one (not a link nor a submodule). */
+  async conflictStages(file: string): Promise<ConflictStages | undefined> {
+    const read = (args: string[]) => readGit(this.api!.git.path, this.requireRepository().rootUri.fsPath, args);
+    const id = await this.conflictId(file);
+    const oids = new Map(id.split('\0').filter(Boolean).map((entry) => /^(\d+) (\w+) (\d)\t/.exec(entry)!).map(([, mode, oid, stage]) => [stage, mode.startsWith('100') ? oid : undefined]));
+    const [base, yours, theirs] = ['1', '2', '3'].map((stage) => oids.get(stage));
+    if (!yours || !theirs || (oids.has('1') && !base)) {
+      return undefined;
+    }
+    const content = (oid: string) => read(['cat-file', '--filters', `--path=${this.gitPath(file)}`, oid]);
+    const [ofBase, ofYours, ofTheirs] = await Promise.all([base === undefined ? undefined : content(base), content(yours), content(theirs)]);
+    return { id, base: ofBase, yours: ofYours, theirs: ofTheirs };
+  }
+
+  /** What Git has of the conflict of a file: empty once it is resolved, another one for another conflict. */
+  async conflictId(file: string): Promise<string> {
+    return this.git(['--literal-pathspecs', 'ls-files', '--unmerged', '-z', '--', this.gitPath(file)], false);
+  }
+
+  /**
+   * The files with markers that Git may have written for a conflict. A merge compares lines with the `histogram`
+   * algorithm, which versions of Git before 2.44 cannot be asked for here.
+   */
+  async conflictFiles({ base, yours, theirs }: ConflictStages): Promise<Buffer[]> {
+    const root = this.requireRepository().rootUri.fsPath;
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'unintellij-merge-'));
+    try {
+      const files = await Promise.all(
+        [yours, base ?? Buffer.alloc(0), theirs].map(async (content, i) => {
+          const file = path.join(dir, String(i));
+          await writeFile(file, content, { mode: 0o600 });
+          return file;
+        }),
+      );
+      const written = await Promise.all([['--diff-algorithm=histogram'], []].map((options) => readGit(this.api!.git.path, root, ['merge-file', '-p', ...options, ...files]).catch(() => undefined)));
+      return written.filter((content) => content !== undefined);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+
+  /** Writes the result of a merge, then stages it: the conflict of this file is resolved. */
+  async resolveWith(file: string, content: Uint8Array): Promise<void> {
+    try {
+      await vscode.workspace.fs.writeFile(vscode.Uri.file(file), content);
+      await this.git(['--literal-pathspecs', 'add', '--', this.gitPath(file)], false);
+    } finally {
+      await this.repository?.status();
+      await this.refreshOperation();
+    }
+  }
+
+  /** As Git names a file, from the root of the repository. */
+  private gitPath(file: string): string {
+    return path.relative(this.requireRepository().rootUri.fsPath, file).split(path.sep).join('/');
   }
 
   /** Whether a failed git command left an operation stopped on conflicts: not an error to report, files to resolve. */
