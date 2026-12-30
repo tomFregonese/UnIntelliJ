@@ -13,10 +13,12 @@ import { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } f
 import { VcsService } from './vcsService';
 import { rememberSideView } from '../appearance/sideView';
 import { choose, confirm } from '../dialog/confirm';
-import { askText } from '../dialog/dialog';
+import { askText, showDialog } from '../dialog/dialog';
 import type { ModalWindows } from '../window/modalWindows';
 
 export const COMMIT_VIEW = 'unintellij.commit';
+
+const nameError = (name: string): string | undefined => (name.trim() ? undefined : t('Name is required'));
 
 /** IntelliJ's Commit tool window (Alt+0 / Ctrl+K). */
 export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable {
@@ -390,12 +392,16 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
   }
 
   private async newChangelist(): Promise<void> {
-    const name = await vscode.window.showInputBox({ title: t('New Changelist'), prompt: t('Name'), validateInput: (v) => (v.trim() ? undefined : 'Name is required') });
-    if (!name) {
-      return;
+    const answer = await askText(this.windows, {
+      title: t('New Changelist'),
+      label: t('Name'),
+      validate: nameError,
+      button: t('Create'),
+      checkbox: { label: t('Set active'), checked: false, question: t('Set as active changelist?') },
+    });
+    if (answer) {
+      await this.vcs.newChangelist(answer.text.trim(), answer.checked);
     }
-    const active = await vscode.window.showQuickPick([t('Yes'), t('No')], { title: t('Set as active changelist?') });
-    await this.vcs.newChangelist(name.trim(), active === t('Yes'));
   }
 
   private async renameChangelist(id: string | undefined): Promise<void> {
@@ -403,31 +409,52 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     if (!list) {
       return;
     }
-    const name = (await askText(this.windows, { title: t('Rename Changelist'), label: t('New name'), value: list.name, validate: (v) => (v.trim() ? undefined : t('Name is required')), button: t('Rename') }))?.text;
+    const name = (await askText(this.windows, { title: t('Rename Changelist'), label: t('New name'), value: list.name, validate: nameError, button: t('Rename') }))?.text;
     if (name) {
       await this.vcs.renameChangelist(list.id, name.trim());
     }
   }
 
   private async moveToChangelist(paths: string[]): Promise<void> {
-    const NEW = t('$(add) New Changelist…');
-    const lists = this.vcs.changelistNames();
-    const picked = await vscode.window.showQuickPick([...lists.map((l) => ({ label: l.name, id: l.id })), { label: NEW, id: '' }], { title: t('Move to Another Changelist') });
-    if (!picked) {
+    const target = await this.askChangelist(paths);
+    if (!target) {
       return;
     }
-    if (picked.id) {
-      await this.vcs.moveToChangelist(paths, picked.id);
-      return;
+    if ('name' in target) {
+      await this.vcs.newChangelist(target.name.trim(), false);
     }
-    const name = await vscode.window.showInputBox({ title: t('New Changelist'), prompt: t('Name') });
-    if (name?.trim()) {
-      await this.vcs.newChangelist(name.trim(), false);
-      const created = this.vcs.changelistNames().at(-1);
-      if (created) {
-        await this.vcs.moveToChangelist(paths, created.id);
-      }
+    const id = 'id' in target ? target.id : this.vcs.changelistNames().at(-1)!.id;
+    await this.vcs.moveToChangelist(paths, id);
+  }
+
+  /** An existing changelist, or the name of a new one. */
+  private async askChangelist(paths: string[]): Promise<{ id: string } | { name: string } | undefined> {
+    const title = t('Move to Another Changelist');
+    const others = this.vcs.otherChangelists(paths);
+    if (others.length === 0) {
+      const answer = await askText(this.windows, { title, label: t('New changelist'), validate: nameError, button: t('Move') });
+      return answer && { name: answer.text };
     }
+    const NEW = '';
+    const answer = await showDialog(
+      this.windows,
+      {
+        title,
+        fields: [{ type: 'radio', name: 'id', value: others[0].id, choices: [...others.map(({ id, name }) => ({ value: id, label: name })), { value: NEW, label: t('New changelist'), text: 'name' }] }],
+        validate: { name: (name, { id }) => (id === NEW ? nameError(name) : undefined) },
+        buttons: [t('Move')],
+      },
+      async (values) => {
+        const picked = await vscode.window.showQuickPick([...others.map(({ id, name }) => ({ label: name, id })), { label: t('$(add) New Changelist…'), id: NEW }], { title });
+        const name = picked?.id === NEW ? await vscode.window.showInputBox({ title: t('New Changelist'), prompt: t('Name'), validateInput: nameError }) : '';
+        return picked && name !== undefined ? { button: 0, values: { ...values, id: picked.id, name } } : undefined;
+      },
+    );
+    if (!answer) {
+      return undefined;
+    }
+    const { id, name } = answer.values;
+    return id === NEW ? { name: String(name) } : { id: String(id) };
   }
 
   private async forPaths(ctx: RowContext | undefined, action: (paths: string[]) => Thenable<unknown>): Promise<void> {

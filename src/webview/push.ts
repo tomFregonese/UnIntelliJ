@@ -52,8 +52,17 @@ function commitRow(commit: PushCommit, known: string): HTMLElement {
   );
 }
 
+function remoteChoice(remote: string, remotes: string[]): HTMLElement {
+  const onChange = ({ target }: Event): void => {
+    // What is shown is about the former remote: nothing is pushed until the new state comes.
+    buttons.querySelectorAll<HTMLButtonElement>('.push, .force').forEach((button) => (button.disabled = true));
+    vscode.postMessage({ type: 'remote', remote: (target as HTMLSelectElement).value });
+  };
+  return h('select', { title: t('Push to remote'), 'aria-label': t('Push to remote'), onChange }, ...remotes.map((name) => h('option', { value: name, selected: name === remote }, name)));
+}
+
 function renderState(s: PushState): void {
-  const target = h('span', { className: 'target' }, `${s.remote} : ${s.branch}`);
+  const target = h('span', { className: 'target' }, s.choices ? remoteChoice(s.remote, s.choices.map((c) => c.remote)) : s.remote, ` : ${s.branch}`);
   const mine = s.outgoing.filter((c) => !c.known).length;
   list.replaceChildren(
     h('div', { className: 'row branch', role: 'option', 'data-hash': '', onClick: () => select(undefined) }, h('span', { className: 'icon icon-git-branch' }), h('b', {}, s.branch), ' → ', target, s.isNew && h('span', { className: 'tag new' }, t('New'))),
@@ -130,6 +139,9 @@ window.addEventListener('message', ({ data }: MessageEvent<ToPushPage>) => {
 document.addEventListener('keydown', (event) => {
   if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey) {
     return;
+  }
+  if (document.activeElement instanceof HTMLSelectElement && event.key !== 'Escape') {
+    return; // its own keys
   }
   const rows = [...list.querySelectorAll<HTMLElement>('.row')];
   const at = rows.findIndex((r) => r.classList.contains('selected'));

@@ -16,6 +16,7 @@ import {
   initialChangelists,
   mergeChanges,
   moveToChangelist,
+  otherChangelists,
   planCommit,
   RawChange,
   renameChangelist,
@@ -274,6 +275,10 @@ export class VcsService implements vscode.Disposable {
 
   moveToChangelist(paths: string[], id: string): Promise<void> {
     return this.saveChangelists(moveToChangelist(this.changelists, paths, id));
+  }
+
+  otherChangelists(paths: readonly string[]): Changelist[] {
+    return otherChangelists(this.changelists, paths);
   }
 
   changelistNames(): Changelist[] {

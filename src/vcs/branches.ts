@@ -3,7 +3,7 @@ import { showGitError } from './gitErrors';
 import { getSetting } from '../config/settings';
 import { shortcutFor } from '../search/actions';
 import { BranchInfo, COMMIT_FORMAT, listRefsSkippingBroken, localNameForRemote, parseCommits, parseRefs, REF_FORMAT, validateBranchName } from './branchesLogic';
-import { pushTarget } from './pushProtocol';
+import { firstPushTarget, pushTarget, type PushTarget } from './pushProtocol';
 import { PushWindow, pushState } from './pushWindow';
 import { VcsService } from './vcsService';
 import { ModalWindows } from '../window/modalWindows';
@@ -291,33 +291,34 @@ export class Branches implements vscode.Disposable {
       return;
     }
     const branches = await this.branches();
-    let remote = branches.find((b) => !b.remote && b.name === branch)?.upstream?.split('/')[0];
-    if (!remote) {
-      const remotes = repository.state.remotes.map((r) => r.name);
-      if (remotes.length === 0) {
-        void vscode.window.showWarningMessage(t('No remote configured for this repository.'));
-        return;
-      }
-      remote = remotes.length === 1 ? remotes[0] : (await chooseInMenu(this.windows, { title: t('Push to remote'), placeholder: t('Type to filter'), groups: [{ items: remotes.map((label) => ({ label, run: () => undefined })) }], entry: BRANCH_ENTRY }))?.label;
-      if (!remote) {
-        return;
-      }
+    const followed = branches.find((b) => !b.remote && b.name === branch)?.upstream?.split('/')[0];
+    const remotes = followed ? [followed] : repository.state.remotes.map((r) => r.name);
+    if (remotes.length === 0) {
+      void vscode.window.showWarningMessage(t('No remote configured for this repository.'));
+      return;
     }
-    const state = await pushState(this.vcs, pushTarget(branch, remote, branches));
-    const push = (force: boolean) =>
+    let state = await pushState(this.vcs, firstPushTarget(branch, remotes, branches));
+    const push = (force: boolean, { remote, setUpstream }: PushTarget) =>
       force
-        ? this.operation(t('Force pushing {0}', branch), () => repository.push(remote, branch, state.setUpstream, FORCE_WITH_LEASE))
-        : this.operation(t('Pushing {0}', branch), () => repository.push(remote, branch, state.setUpstream));
-    const confirmForce = () =>
+        ? this.operation(t('Force pushing {0}', branch), () => repository.push(remote, branch, setUpstream, FORCE_WITH_LEASE))
+        : this.operation(t('Pushing {0}', branch), () => repository.push(remote, branch, setUpstream));
+    const confirmForce = ({ remote }: PushTarget) =>
       confirm(this.windows, { title: t('Force Push'), question: t('Force push \'{0}\' to \'{1}\'?', branch, remote), detail: t('Remote commits not in your branch will be lost.'), button: t('Force Push'), irreversible: true });
     if (await new PushWindow(this.vcs, this.windows, state, push, confirmForce, (error) => void showGitError(error, this.log)).open()) {
       return;
     }
-    const target = `${remote}/${branch}`;
+    if (state.choices) {
+      const chosen = await chooseInMenu(this.windows, { title: t('Push to remote'), placeholder: t('Type to filter'), groups: [{ items: remotes.map((label) => ({ label, run: () => undefined })) }], entry: BRANCH_ENTRY });
+      if (!chosen) {
+        return;
+      }
+      state = await pushState(this.vcs, pushTarget(branch, chosen.label, branches));
+    }
+    const target = `${state.remote}/${branch}`;
     const { outgoing } = state;
     const items: Action[] = [
-      { label: t('$(repo-push) Push'), description: `${branch} → ${target}${state.isNew ? ' (new)' : ''}`, run: () => push(false) },
-      { label: t('$(warning) Force Push'), description: t('with lease'), run: async () => (await confirmForce()) && push(true) },
+      { label: t('$(repo-push) Push'), description: `${branch} → ${target}${state.isNew ? ' (new)' : ''}`, run: () => push(false, state) },
+      { label: t('$(warning) Force Push'), description: t('with lease'), run: async () => (await confirmForce(state)) && push(true, state) },
       separator(outgoing.length === 0 ? t('Nothing to push') : outgoing.length === 1 ? t('1 commit to push') : t('{0} commits to push', outgoing.length)),
       ...outgoing.map((c) => ({ label: `$(git-commit) ${c.subject}`, description: `${c.hash.slice(0, 8)} · ${c.author} · ${c.relativeDate}` })),
     ];

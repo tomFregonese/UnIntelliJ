@@ -379,6 +379,12 @@ export class ModalPage<To, From extends { type: string }> {
     }
   }
 
+  rename(title: string): void {
+    if (this.panel) {
+      this.panel.title = title;
+    }
+  }
+
   post(message: To): void {
     if (this.ready) {
       void this.panel?.webview.postMessage(message);

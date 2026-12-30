@@ -28,6 +28,12 @@ function submit(button: number): void {
   }
 }
 
+function showError(name: string, text?: string): void {
+  const error = errors.get(name);
+  error?.replaceChildren(text ?? '');
+  error?.parentElement!.classList.toggle('invalid', text !== undefined);
+}
+
 function textField(field: TextFieldContent, input: HTMLInputElement): HTMLElement {
   const { name, label, value, selection = [0, value.length] } = field;
   const since = input.value;
@@ -36,7 +42,9 @@ function textField(field: TextFieldContent, input: HTMLInputElement): HTMLElemen
   input.id = name;
   input.setAttribute('aria-describedby', error.id);
   // Around the field, which keeps the focus: it would lose it if it moved.
-  input.before(h('label', { for: name }, label));
+  if (label) {
+    input.before(h('label', { for: name }, label));
+  }
   input.after(error);
   input.value = value;
   input.setSelectionRange(...selection);
@@ -53,8 +61,26 @@ function textField(field: TextFieldContent, input: HTMLInputElement): HTMLElemen
 function radioField({ name, value, choices }: RadioContent): HTMLElement {
   const rows = choices.map((choice) => {
     const input = h('input', { type: 'radio', name, value: choice.value, checked: choice.value === value });
-    return { input, element: h('div', { className: 'choice' }, h('label', {}, input, choice.label), choice.detail && h('div', { className: 'detail' }, choice.detail)) };
+    const text = choice.text && h('input', { type: 'text', spellcheck: 'false', 'aria-label': choice.label });
+    if (text) {
+      text.addEventListener('input', () => (input.checked = true));
+      text.addEventListener('mousedown', () => (input.checked = true));
+    }
+    // Not with the arrow keys, which go on to the next choice. Once the label has given the focus to its button.
+    const onClick = ({ detail }: MouseEvent): unknown => text && detail > 0 && setTimeout(() => text.focus());
+    return {
+      input,
+      element: h(
+        'div',
+        { className: 'choice' },
+        h('label', { onClick }, input, choice.label),
+        choice.detail && h('div', { className: 'detail' }, choice.detail),
+        text && textField({ type: 'text', name: choice.text!, label: '', value: '' }, text),
+      ),
+    };
   });
+  const texts = choices.flatMap(({ text }) => text ?? []);
+  rows.forEach(({ input }) => input.addEventListener('change', () => texts.forEach((text) => showError(text))));
   readers.set(name, () => rows.find(({ input }) => input.checked)?.input.value ?? value);
   return h('div', { className: 'choices', role: 'radiogroup' }, ...rows.map(({ element }) => element));
 }
@@ -117,9 +143,7 @@ window.addEventListener('message', ({ data }: MessageEvent<ToDialogPage>) => {
       submit(0);
     }
   } else {
-    const error = errors.get(data.name);
-    error?.replaceChildren(data.error ?? '');
-    error?.parentElement!.classList.toggle('invalid', data.error !== undefined);
+    showError(data.name, data.error);
   }
 });
 

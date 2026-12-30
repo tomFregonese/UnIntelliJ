@@ -43,15 +43,17 @@ export async function pushState(vcs: VcsService, target: PushTarget): Promise<Pu
 export class PushWindow {
   private page: ModalPage<ToPushPage, FromPushPage>;
   private readonly head: string;
+  /** Remotes chosen so far: only the last one is shown. */
+  private chosen = 0;
 
   constructor(
     private readonly vcs: VcsService,
     private readonly windows: ModalWindows,
     private state: PushState,
     /** Runs the push, once the window is closed. */
-    private readonly push: (force: boolean) => Promise<unknown>,
+    private readonly push: (force: boolean, target: PushTarget) => Promise<unknown>,
     /** Asks before a force push. */
-    private readonly confirmForce: () => Promise<boolean>,
+    private readonly confirmForce: (target: PushTarget) => Promise<boolean>,
     private readonly onError: (error: unknown) => void,
   ) {
     this.head = `refs/heads/${state.branch}`;
@@ -65,7 +67,11 @@ export class PushWindow {
   /** False where VS Code has no such window. */
   open(): Promise<boolean> {
     this.page.post(this.state);
-    return this.page.open(t('Push Commits to {0}', `${this.state.remote}/${this.state.branch}`));
+    return this.page.open(this.title);
+  }
+
+  private get title(): string {
+    return t('Push Commits to {0}', `${this.state.remote}/${this.state.branch}`);
   }
 
   private async receive(message: FromPushPage): Promise<void> {
@@ -77,13 +83,36 @@ export class PushWindow {
       case 'openDiff':
         await this.openDiff(message.hash, message.file);
         break;
+      case 'remote':
+        await this.changeRemote(message.remote);
+        break;
       case 'push':
         await this.page.close();
-        await this.push(false);
+        await this.push(false, this.state);
         break;
       case 'force':
         await this.force();
         break;
+    }
+  }
+
+  /** The page does not push until it is given a state: the former one when the new one cannot be read. */
+  private async changeRemote(remote: string): Promise<void> {
+    const { choices, selected } = this.state;
+    const target = choices?.find((choice) => choice.remote === remote);
+    if (!target) {
+      return;
+    }
+    const chosen = ++this.chosen;
+    let next = this.state;
+    try {
+      next = { ...(await pushState(this.vcs, { ...target, choices })), selected };
+    } finally {
+      if (chosen === this.chosen) {
+        this.state = next;
+        this.page.post(next);
+        this.page.rename(this.title);
+      }
     }
   }
 
@@ -123,7 +152,7 @@ export class PushWindow {
    */
   private async force(): Promise<void> {
     await this.page.close();
-    if (!(await this.confirmForce())) {
+    if (!(await this.confirmForce(this.state))) {
       await this.reopen();
       return;
     }
@@ -135,7 +164,7 @@ export class PushWindow {
       void vscode.window.showWarningMessage(t('The branch has changed since this window was opened: check the commits again. Nothing was pushed.'));
       return;
     }
-    await this.push(true);
+    await this.push(true, this.state);
   }
 
   /** The commit that the outgoing ones start from. */

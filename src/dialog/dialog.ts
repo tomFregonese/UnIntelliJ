@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { t } from '../i18n/i18n';
 import { EarlyTyping } from '../window/earlyTyping';
 import { ModalPage, ModalWindows } from '../window/modalWindows';
 import { contentHeight, typeOver, type DialogContent, type DialogValues, type FromDialogPage, type ToDialogPage } from './dialogProtocol';
@@ -9,7 +10,7 @@ const SIZE = { width: 480, height: 700 };
 const FIELD = '<div class="body"><div class="field"><input type="text" autofocus spellcheck="false"></div></div>';
 
 /** What is wrong with a text, shown under its field. */
-export type Validate = (value: string) => string | undefined | Promise<string | undefined>;
+export type Validate = (value: string, values: DialogValues) => string | undefined | Promise<string | undefined>;
 
 export interface Dialog extends DialogContent {
   title: string;
@@ -28,14 +29,16 @@ export interface DialogAnswer {
  * `fallback` asks the same where VS Code cannot open our pages, starting from the values so far.
  */
 export async function showDialog(windows: ModalWindows, { title, validate, ...content }: Dialog, fallback: (values: DialogValues) => Promise<DialogAnswer | undefined>): Promise<DialogAnswer | undefined> {
-  const values: DialogValues = Object.fromEntries(content.fields.map(({ name, value }) => [name, value]));
+  const values: DialogValues = Object.fromEntries(
+    content.fields.flatMap((field) => [[field.name, field.value], ...(field.type === 'radio' ? field.choices.flatMap(({ text }) => (text ? [[text, '']] : [])) : [])]),
+  );
   let answer: DialogAnswer | undefined;
   /** Enter came before the page: its errors are still to be shown. */
   let hurried = false;
 
   const check = async (name: string): Promise<boolean> => {
     const value = values[name];
-    const error = await validate?.[name]?.(String(value));
+    const error = await validate?.[name]?.(String(value), values);
     if (values[name] === value) { // else typed since: the answer is about another text
       page.post({ type: 'error', name, error });
     }
@@ -94,10 +97,10 @@ export interface TextQuestion {
   validate?: Validate;
   /** The button, named after what it does. */
   button: string;
-  checkbox?: { label: string; checked: boolean };
+  checkbox?: { label: string; checked: boolean; /** Asked by Yes or No after VS Code's input box; the box keeps its value when absent. */ question?: string };
 }
 
-/** Asks for a name or another short text. VS Code's input box, without the checkbox, takes its place in older versions. */
+/** Asks for a name or another short text. VS Code's input box takes its place in older versions. */
 export async function askText(windows: ModalWindows, { title, label, value = '', selection, validate, button, checkbox }: TextQuestion): Promise<{ text: string; checked: boolean } | undefined> {
   const answer = await showDialog(
     windows,
@@ -109,8 +112,12 @@ export async function askText(windows: ModalWindows, { title, label, value = '',
     },
     async (values) => {
       const typed = String(values.text);
-      const text = await vscode.window.showInputBox({ title, prompt: label, value: typed, valueSelection: typed === value ? selection : [typed.length, typed.length], validateInput: validate });
-      return text === undefined ? undefined : { button: 0, values: { ...values, text } };
+      const text = await vscode.window.showInputBox({ title, prompt: label, value: typed, valueSelection: typed === value ? selection : [typed.length, typed.length], validateInput: validate && ((v) => validate(v, values)) });
+      if (text === undefined) {
+        return undefined;
+      }
+      const checked = checkbox?.question ? (await vscode.window.showQuickPick([t('Yes'), t('No')], { title: checkbox.question })) === t('Yes') : values.checked;
+      return { button: 0, values: { ...values, text, checked } };
     },
   );
   return answer && { text: String(answer.values.text), checked: answer.values.checked === true };
