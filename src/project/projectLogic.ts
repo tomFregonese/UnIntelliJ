@@ -210,3 +210,13 @@ export function oneAtATime(task: () => Promise<void>): () => Promise<void> {
     return running;
   };
 }
+
+/** The top row that Collapse All leaves open, like IntelliJ: the only one of the tree, when it is open. */
+export function topLeftOpen(tops: readonly string[], open: ReadonlySet<string>): string | undefined {
+  return tops.length === 1 && open.has(tops[0]) ? tops[0] : undefined;
+}
+
+/** The row still shown after Collapse All for a selected one, given the rows from the top of the tree down to it. */
+export function rowAfterCollapse(path: readonly string[], topOpen: string | undefined): string {
+  return path[0] === topOpen && path.length > 1 ? path[1] : path[0];
+}

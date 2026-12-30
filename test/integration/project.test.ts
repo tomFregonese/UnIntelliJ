@@ -118,17 +118,57 @@ suite('Project view', function () {
     }
   });
 
-  test('Collapse All closes every folder and Expand All opens them, but not dependencies or build output', async () => {
-    // Both act on the selected folders. The project root is selected: the scope is then the whole tree. The view
-    // may still send its own selection, the file opened above, when its page is slow: then once more.
-    const onRoot = (command: string, done: (open: string[]) => boolean) =>
-      eventually(command, async () => {
-        await api.project['onMessage']({ type: 'select', ids: [rootId] });
-        await vscode.commands.executeCommand(`unintellij.project.${command}`);
-        return done((await snapshot()).open);
-      });
-    await onRoot('collapseAll', (open) => !open.some((id) => id.startsWith(rootId)));
-    await onRoot('expandAll', (open) => open.includes(uriOf('docs')));
+  test('Collapse All closes every folder under the project whatever is selected, and forgets what was open', async () => {
+    const workspaceId = vscode.workspace.workspaceFolders![0].uri.toString();
+    // Called directly: it reads the selection at once, before the view can send its own.
+    const collapse = (...selection: string[]): Promise<void> => {
+      api.project['selection'] = selection;
+      return api.project['collapseAll']();
+    };
+    await vscode.commands.executeCommand('unintellij.project.selectOpenedFile');
+    await collapse(uriOf('src/main/java/com/acme/App.java'), uriOf('docs'));
+    assert.deepStrictEqual((await snapshot()).open, [workspaceId]);
+    await eventually('the folder just under the project is selected', () => api.project['selection'].join() === rootId);
+
+    await api.project['onMessage']({ type: 'expand', id: rootId, open: true });
+    assert.deepStrictEqual((await snapshot()).open, [workspaceId, rootId], 'the folders inside stay closed');
+
+    await api.project['onMessage']({ type: 'expand', id: workspaceId, open: false });
+    await collapse(workspaceId);
+    assert.deepStrictEqual((await snapshot()).open, [], 'a closed project stays closed');
+    await api.project['onMessage']({ type: 'expand', id: workspaceId, open: true });
+  });
+
+  test('Collapse All leaves a single package open, and closes several', async () => {
+    const app = uriOf('src/main/java/com/acme/App.java');
+    const collapse = async (): Promise<string[]> => {
+      await api.project['onMessage']({ type: 'expand', id: 'package:com.acme', open: true });
+      api.project['selection'] = [app];
+      await api.project['collapseAll']();
+      return (await snapshot()).open;
+    };
+    await api.project.setMode('packages');
+    try {
+      assert.deepStrictEqual(await collapse(), ['package:com.acme']);
+      await eventually('the file is still selected', () => api.project['selection'].join() === app);
+      write('src/main/java/com/other/Other.java', 'class Other {}\n');
+      await eventually('a second package', async () => (await snapshot()).roots.length === 2);
+      assert.deepStrictEqual(await collapse(), []);
+      await eventually('the package is selected', () => api.project['selection'].join() === 'package:com.acme');
+    } finally {
+      rmSync(file('src/main/java/com/other'), { recursive: true, force: true });
+      await api.project.setMode('project');
+    }
+  });
+
+  test('Expand All opens the folders of the selected one, but not dependencies or build output', async () => {
+    await vscode.commands.executeCommand('unintellij.project.selectOpenedFile');
+    // The view may still send its own selection, the file opened above, when its page is slow: then once more.
+    await eventually('expandAll', async () => {
+      await api.project['onMessage']({ type: 'select', ids: [rootId] });
+      await vscode.commands.executeCommand('unintellij.project.expandAll');
+      return (await snapshot()).open.includes(uriOf('docs'));
+    });
     const { open, children } = await snapshot();
     assert.ok(open.includes(uriOf('docs')) && open.includes(uriOf('src/test/java/com/acme')));
     assert.ok(!open.includes(uriOf('node_modules')) && !open.includes(uriOf('target')), 'dependencies and build output stay closed');
