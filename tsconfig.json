@@ -43,6 +43,7 @@
     "test/unit/pushWebview.test.ts",
     "test/unit/compareWebview.test.ts",
     "test/unit/menuWebview.test.ts",
+    "test/unit/islandsWebview.test.ts",
     "test/unit/dialogWebview.test.ts"
   ]
 }

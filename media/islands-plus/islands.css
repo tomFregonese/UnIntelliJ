@@ -65,10 +65,146 @@
 .monaco-workbench .monaco-menu-container,
 .monaco-workbench .suggest-widget,
 .monaco-workbench .monaco-hover,
-.monaco-workbench .notification-toast-container,
 .monaco-workbench .editor-widget.find-widget {
   border-radius: 10px !important;
   overflow: hidden;
+}
+
+/*
+ * Notifications (toasts and notification center) like IntelliJ's balloons. VS Code computes their height: a row
+ * of 42px (34px in its modern look) for one line and another for the actions, plus what it measures in
+ * .notification-offset-helper for longer texts. The sizes below fit in it, so nothing is cut.
+ */
+.monaco-workbench {
+  --unintellij-balloon-padding: 12px;
+}
+.monaco-workbench.modern-ui-notifications-dialogs {
+  --unintellij-balloon-padding: 8px;
+}
+
+.monaco-workbench > .notifications-toasts,
+.monaco-workbench > .notifications-toasts .notification-toast-container {
+  overflow: visible !important;
+}
+
+.monaco-workbench > .notifications-toasts .notification-toast-container > .notification-toast,
+.monaco-workbench > .notifications-center {
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: 0 6px 20px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.2)) !important;
+}
+
+.monaco-workbench > .notifications-center > .notifications-center-header {
+  padding-left: 12px;
+}
+
+.monaco-workbench > .notifications-center > .notifications-center-header > .notifications-center-header-title {
+  text-transform: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item {
+  padding: 0 !important;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item > .notification-list-item-main-row {
+  padding: var(--unintellij-balloon-padding) 8px 0 12px;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item .notification-list-item-message {
+  line-height: 18px;
+}
+
+/* Measured as if all the text were as wide as a title: never too short. */
+.monaco-workbench .notifications-list-container .notification-offset-helper {
+  box-sizing: border-box;
+  padding: 0 8px 4px 0;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+/* The title found by islands.js. */
+.monaco-workbench .notifications-list-container .unintellij-notification-title {
+  font-weight: 600;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item .notification-list-item-toolbar-container {
+  margin-top: -2px;
+}
+
+/* IntelliJ's filled icons, in the colors of the theme. */
+.monaco-workbench .notifications-list-container .notification-list-item .notification-list-item-icon {
+  flex: 0 0 16px;
+  height: 18px;
+  margin: 0 8px 0 0 !important;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item-icon.codicon::before {
+  content: '' !important;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  mask: var(--unintellij-balloon-icon) center / 16px no-repeat;
+}
+
+.monaco-workbench .notification-list-item-icon.codicon-info {
+  --unintellij-balloon-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='M1 8a7 7 0 1 0 14 0 7 7 0 1 0-14 0zM7.25 7h1.5v4.5h-1.5zM7.1 4.9a.9.9 0 1 0 1.8 0 .9.9 0 1 0-1.8 0z'/></svg>");
+}
+.monaco-workbench .notification-list-item-icon.codicon-warning {
+  --unintellij-balloon-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='M8 1.5c.53 0 1.02.28 1.28.74l5.5 9.55A1.47 1.47 0 0 1 13.5 14h-11a1.47 1.47 0 0 1-1.28-2.21l5.5-9.55C6.98 1.78 7.47 1.5 8 1.5zM7.25 5.2h1.5v4.3h-1.5zM7.1 11.5a.9.9 0 1 0 1.8 0 .9.9 0 1 0-1.8 0z'/></svg>");
+}
+.monaco-workbench .notification-list-item-icon.codicon-error {
+  --unintellij-balloon-icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='M1 8a7 7 0 1 0 14 0 7 7 0 1 0-14 0zM7.25 4h1.5v5h-1.5zM7.1 11.1a.9.9 0 1 0 1.8 0 .9.9 0 1 0-1.8 0z'/></svg>");
+}
+
+/* Actions: links under the text; the source is on the right and gives way first. */
+.monaco-workbench .notifications-list-container .notification-list-item > .notification-list-item-details-row {
+  gap: 16px;
+  padding: 0 12px var(--unintellij-balloon-padding) 36px;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item .notification-list-item-source {
+  order: 2;
+  flex: 0 1000 auto;
+  min-width: 0;
+  margin-left: auto !important;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--vscode-descriptionForeground);
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item .notification-list-item-buttons-container {
+  gap: 16px;
+  min-width: 0;
+  /* Room for the focus outline of the links. */
+  margin: -2px;
+  padding: 2px;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item-buttons-container > .monaco-button,
+.monaco-workbench .notifications-list-container .notification-list-item-buttons-container > .monaco-button-dropdown {
+  min-width: 0;
+  margin: 0 !important;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item-buttons-container .monaco-button {
+  padding: 0 !important;
+  border: none !important;
+  outline-offset: 1px !important;
+  background: none !important;
+  color: var(--vscode-textLink-foreground) !important;
+  font-size: 13px !important;
+  line-height: 18px !important;
+  white-space: nowrap;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item-buttons-container .monaco-text-button:hover {
+  text-decoration: underline !important;
+}
+
+.monaco-workbench .notifications-list-container .notification-list-item-buttons-container .monaco-button-dropdown-separator {
+  display: none;
 }
 
 /* Title bar widgets (project, branch, run) moved here by islands.js. */
