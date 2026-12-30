@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Commit: VS Code's Changes view no longer opens over the Commit tool window when a merge is completed during a rebase, a merge or a cherry-pick, nor with Show Changes in the messages of Git. "Show VS Code's Source Control Views Again" shows the Changes view again too, not only the Graph.
 - Run/Debug Configurations: the menu of the Run widget is now IntelliJ's, in one window above the status bar (under the widget with Islands+): pinned and recent configurations, then all of them by type, folded, and a search in everything. The row under the mouse has Run, Debug (not for a database script), Stop when it runs, and ⋮ with Edit…, Delete… and Pin (also right-click, → and Enter, F4, Delete). Versions of VS Code without such windows keep the previous list.
 - Project: the menu of the project name is now IntelliJ's, in one window above the status bar (under the name with Islands+): search, foldable Open Projects and Recent Projects with the colored initials of each project, and a button (or the Delete key) that takes a project out of the recent ones. Versions of VS Code without such windows keep the previous list.
 - Run/Debug Configurations: changes not saved yet stay when another tab is shown, or when Edit… is chosen in the menu for another configuration.

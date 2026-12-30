@@ -841,6 +841,17 @@ suite('Version control', function () {
       assert.strictEqual(service().operation, undefined);
     });
 
+    test('the view that Git opens after a merge is the Commit tool window', async () => {
+      const view = () => api.vcs.commitView['view'];
+      await vscode.commands.executeCommand('workbench.view.explorer');
+      await eventually('Commit out of sight', () => !view()?.visible);
+      await vscode.commands.executeCommand('workbench.scm.focus'); // VS Code's own view, over a hidden one
+      await vscode.commands.executeCommand('unintellij.commit.toggleVisibility');
+      await eventually('Commit hidden', () => !view()?.visible);
+      await vscode.commands.executeCommand('workbench.view.scm');
+      await eventually('Commit shown', () => view()?.visible === true);
+    });
+
     test('nothing is reported when no operation is under way', async () => {
       await stoppedOn(undefined, []);
       assert.strictEqual(service().operation, undefined);
