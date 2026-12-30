@@ -45,23 +45,57 @@
     return element;
   }
 
+  /*
+   * VS Code adds a status bar entry with `insertBefore(entry, next entry)`: when the next one is in the
+   * title bar, the browser refuses and the new entry never shows. Each moved entry leaves an empty node at
+   * its place, and the insertion happens before that node instead.
+   */
+  var places = new Map();
+
+  function leavePlace(item) {
+    var list = item.parentElement;
+    if (!list || !list.classList.contains('items-container')) {
+      return;
+    }
+    if (!Object.prototype.hasOwnProperty.call(list, 'insertBefore')) {
+      list.insertBefore = function (node, next) {
+        var place = next && next.parentNode !== list ? places.get(next) : undefined;
+        return window.Node.prototype.insertBefore.call(list, node, place && place.parentNode === list ? place : next);
+      };
+    }
+    var place = places.get(item) || document.createComment('');
+    places.set(item, place);
+    list.insertBefore(place, item);
+  }
+
+  /** VS Code removed the entry (extension disabled, item disposed): its place goes too. */
+  function forgetRemoved() {
+    places.forEach(function (place, item) {
+      if (!item.isConnected) {
+        place.remove();
+        places.delete(item);
+      }
+    });
+  }
+
   function place(ids, side) {
     var target = container(side);
     if (!target) {
       return;
     }
-    ids.forEach(function (id) {
-      var item = findItem(id);
-      if (item && item.parentElement !== target) {
-        target.appendChild(item);
-      }
+    var items = ids.map(findItem).filter(Boolean);
+    // Only when something is out of place: every change made here wakes the observer up again.
+    var ordered = items.every(function (item, index) {
+      return target.children[index] === item;
     });
-    // Keep the declared order.
-    ids.forEach(function (id) {
-      var item = findItem(id);
-      if (item && item.parentElement === target) {
-        target.appendChild(item);
+    if (ordered) {
+      return;
+    }
+    items.forEach(function (item) {
+      if (item.parentElement !== target) {
+        leavePlace(item);
       }
+      target.appendChild(item);
     });
   }
 
@@ -547,6 +581,7 @@
     if (!checkAlive()) {
       return;
     }
+    forgetRemoved();
     place(LEFT, 'left');
     place(RIGHT, 'right');
     colorCounts();
