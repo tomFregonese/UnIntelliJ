@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareEntries, displayPath, folderIcon, globToRegExp, groupPackages, isHiddenPath, pathSegments, rootKind, sameName, stemRange, validateFileName, oneAtATime } from '../../src/project/projectLogic';
+import { compareEntries, displayPath, folderIcon, globToRegExp, groupPackages, isHiddenPath, pathSegments, rootKind, sameName, stemRange, validateFileName, oneAtATime, topLeftOpen, rowAfterCollapse } from '../../src/project/projectLogic';
 
 describe('projectLogic', () => {
   it('recognizes Maven roots and excluded folders', () => {
@@ -92,5 +92,19 @@ describe('one snapshot at a time', () => {
 describe('stemRange', () => {
   it('leaves the extension out, but not the whole name of a dot file', () => {
     expect(['Order.java', 'a.test.ts', '.gitignore', 'Makefile'].map((name) => name.slice(...stemRange(name)))).toEqual(['Order', 'a.test', '.gitignore', 'Makefile']);
+  });
+});
+
+describe('Collapse All', () => {
+  it('leaves a single top row as it is, and closes them all when there are several', () => {
+    expect(topLeftOpen(['a'], new Set(['a', 'a/src']))).toBe('a');
+    expect(topLeftOpen(['a'], new Set(['a/src']))).toBeUndefined();
+    expect(topLeftOpen(['a', 'b'], new Set(['a', 'b']))).toBeUndefined();
+  });
+
+  it('moves the selection to the row still shown', () => {
+    const path = ['a', 'a/src', 'a/src/main'];
+    expect([1, 2, 3].map((length) => rowAfterCollapse(path.slice(0, length), 'a'))).toEqual(['a', 'a/src', 'a/src']);
+    expect([1, 2, 3].map((length) => rowAfterCollapse(path.slice(0, length), undefined))).toEqual(['a', 'a', 'a']);
   });
 });
