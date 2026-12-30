@@ -72,3 +72,11 @@
   opacity: 0.5;
   cursor: default;
 }
+
+/* The message first: the author and the hash also show at the side, with the message of the commit selected. */
+@media (max-width: 900px) {
+  .author,
+  .hash {
+    display: none;
+  }
+}
