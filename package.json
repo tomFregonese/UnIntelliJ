@@ -3774,7 +3774,23 @@
         ],
         "priority": "option"
       }
-    ]
+    ],
+    "icons": {
+      "unintellij-continue": {
+        "description": "Continue a merge, rebase, cherry-pick or revert",
+        "default": {
+          "fontPath": "./icons/product-icons.woff",
+          "fontCharacter": "\\E000"
+        }
+      },
+      "unintellij-abort": {
+        "description": "Abort a merge, rebase, cherry-pick or revert",
+        "default": {
+          "fontPath": "./icons/product-icons.woff",
+          "fontCharacter": "\\E05A"
+        }
+      }
+    }
   },
   "scripts": {
     "build": "node esbuild.mjs",
