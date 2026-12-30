@@ -28,7 +28,18 @@ export interface RadioContent {
   choices: { value: string; label: string; /** Explains the choice, below it. */ detail?: string; /** Name of a text field below the choice: typing in it chooses it. */ text?: string }[];
 }
 
-export type FieldContent = TextFieldContent | CheckboxContent | RadioContent;
+/** Check boxes in a frame, which scrolls when there are many. */
+export interface ChecklistContent {
+  type: 'checklist';
+  /** Of the whole, for its error. */
+  name: string;
+  /** Above the frame. */
+  label: string;
+  /** Each has a value of its own, by its name. */
+  items: { name: string; label: string; /** Dimmed, on the right. */ detail?: string; value: boolean }[];
+}
+
+export type FieldContent = TextFieldContent | CheckboxContent | RadioContent | ChecklistContent;
 
 /** `media/<icon>.svg`. */
 export type DialogIcon = 'warning' | 'question';
@@ -42,7 +53,7 @@ export interface DialogContent {
   cancelByDefault?: boolean;
 }
 
-/** An error goes under its text field; without one, the field is valid again. */
+/** An error goes under its field; without one, the field is valid again. */
 export type ToDialogPage = ({ type: 'dialog' } & DialogContent) | { type: 'error'; name: string; error?: string };
 
 export type FromDialogPage = { type: 'change'; name: string; value: string } | { type: 'submit'; button: number; values: DialogValues };
@@ -52,6 +63,9 @@ const PADDING = 28;
 const LINE = 18;
 const GAP = 12;
 const BUTTONS = 52;
+const ITEM = 24;
+/** Then the frame scrolls. */
+const MAX_ITEMS = 10;
 /** Characters of a message on a line, at least. */
 const LINE_LENGTH = 56;
 
@@ -65,8 +79,25 @@ function fieldHeight(field: FieldContent): number {
       return LINE;
     case 'radio':
       return field.choices.reduce((height, { detail, text }) => height + 24 + linesOf(detail) * LINE + (text ? 50 : 0), 0);
+    case 'checklist':
+      return Math.min(field.items.length, MAX_ITEMS) * ITEM + 54; // label, borders, error
   }
 }
+
+/** What the fields hold at first. */
+export const valuesOf = (fields: readonly FieldContent[]): DialogValues =>
+  Object.fromEntries(
+    fields.flatMap((field): [string, DialogValue][] => {
+      switch (field.type) {
+        case 'checklist':
+          return field.items.map(({ name, value }) => [name, value]);
+        case 'radio':
+          return [[field.name, field.value], ...field.choices.flatMap(({ text }): [string, DialogValue][] => (text ? [[text, '']] : []))];
+        default:
+          return [[field.name, field.value]];
+      }
+    }),
+  );
 
 /** The window opens as high as this: VS Code cannot change it afterwards. */
 export function contentHeight({ message, fields }: DialogContent): number {
