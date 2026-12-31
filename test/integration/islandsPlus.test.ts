@@ -61,7 +61,7 @@ suite('Islands+ patcher', () => {
 suite('Islands+ bridge', () => {
   test('asks the window where an entry is, and does not wait for a script that never answers', async () => {
     const bridge = new PopupBridge();
-    const [port, token] = (await bridge.address).split(' ');
+    const [port, token] = (await new Promise<string>((resolve) => bridge.open(resolve))).split(' ');
     const script = new WebSocket(`ws://127.0.0.1:${port}/?token=${token}`, { origin: 'vscode-file://vscode-app' });
     try {
       assert.strictEqual(await bridge.locate('entry'), undefined, 'no script yet');
@@ -79,6 +79,29 @@ suite('Islands+ bridge', () => {
       assert.strictEqual(await bridge.locate('unknown'), undefined);
     } finally {
       script.close();
+      bridge.dispose();
+    }
+  });
+
+  test('listens only between open and close', async () => {
+    const bridge = new PopupBridge();
+    const connect = (address: string): Promise<WebSocket | undefined> => {
+      const [port, token] = address.split(' ');
+      const socket = new WebSocket(`ws://127.0.0.1:${port}/?token=${token}`, { origin: 'vscode-file://vscode-app' });
+      return new Promise((resolve) => socket.once('open', () => resolve(socket)).once('error', () => resolve(undefined)));
+    };
+    try {
+      const first = await new Promise<string>((resolve) => bridge.open(resolve));
+      const socket = await connect(first);
+      assert.ok(socket, 'open');
+      const ended = new Promise((resolve) => socket.once('close', resolve));
+      bridge.close();
+      await ended;
+      assert.strictEqual(await connect(first), undefined, 'nothing listens any more');
+      const second = await new Promise<string>((resolve) => bridge.open(resolve));
+      assert.notStrictEqual(second.split(' ')[1], first.split(' ')[1], 'a new secret each time');
+      assert.ok(await connect(second), 'open again');
+    } finally {
       bridge.dispose();
     }
   });

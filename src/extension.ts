@@ -170,9 +170,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<UnInte
   );
   // The Maven view exists only once the pom.xml files are found.
   void reopenSideView(context.workspaceState, { 'unintellij.maven': () => maven.load() }).then(undefined, (error) => log.warn(`Cannot reopen the side bar view: ${String(error)}`));
-  const islandsPlus = IslandsPlus.create(context, log);
+  const islandsPlus = IslandsPlus.create(context, log, popupBridge);
   context.subscriptions.push(islandsPlus);
-  void popupBridge?.address.then((address) => islandsPlus.publishBridge(address));
   // Not awaited: patching may prompt the user and must not delay activation. Extension tests never
   // patch the VS Code installation running them.
   if (context.extensionMode !== vscode.ExtensionMode.Test) {

@@ -2,10 +2,8 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import * as os from 'node:os';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
-import { ASSET_CSS, ASSET_JS, assetsStamp, checksum, checksumKey, injectBlock, PATCH_VERSION, patchedVersion, removeBlock, updateChecksum, WORKBENCH_CANDIDATES } from './patchLogic';
+import { ASSET_CSS, ASSET_JS, assetsStamp, checksum, checksumKey, injectBlock, PATCH_VERSION, patchedVersion, type PatchStatus, removeBlock, updateChecksum, WORKBENCH_CANDIDATES } from './patchLogic';
 import { t } from '../i18n/i18n';
-
-export type PatchStatus = 'clean' | 'patched' | 'outdated' | 'unsupported';
 
 /** Thrown when VS Code's installation files are not writable (e.g. "system" install without admin rights). */
 export class NotWritableError extends Error {
