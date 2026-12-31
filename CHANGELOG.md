@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: `ws`, the library that Islands+ uses to talk to its window on this computer, is updated for four vulnerabilities published on it.
 - Git: the two search fields, of the commits and of the branches, have a cross that empties them, like IntelliJ's. Escape does the same.
 
 ## 0.14.3
