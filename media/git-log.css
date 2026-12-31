@@ -57,6 +57,11 @@ select:hover {
   padding-right: 24px;
 }
 
+.search-box input:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
 .toolbar .search-box {
   width: 180px;
 }
@@ -156,11 +161,6 @@ input[type='search']::-webkit-search-cancel-button {
 input.branch-search {
   padding: 3px 24px 3px 26px;
   border-radius: 6px;
-}
-
-input.branch-search:focus {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: -1px;
 }
 
 .branch-tree {
