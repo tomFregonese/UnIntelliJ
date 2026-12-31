@@ -11,6 +11,13 @@ const END = '<!-- UNINTELLIJ-ISLANDS-END -->';
 /** Status bar entry UnIntelliJ shows while it runs: without it, the injected script turns Islands+ off. */
 export const ALIVE_ITEM = 'unintellij.alive';
 
+export type PatchStatus = 'clean' | 'patched' | 'outdated' | 'unsupported';
+
+/** Whether the injected script needs its local connection to UnIntelliJ: only when Islands+ is on, and in the window. */
+export function usesBridge(enabled: boolean, status: PatchStatus): boolean {
+  return enabled && (status === 'patched' || status === 'outdated');
+}
+
 /** Locations of workbench.html relative to VS Code's `appRoot`, newest layout first. */
 export const WORKBENCH_CANDIDATES = [
   'out/vs/code/electron-browser/workbench/workbench.html',

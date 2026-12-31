@@ -2,8 +2,9 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { getSetting, onSettingsChanged, setSetting } from '../config/settings';
 import { NotWritableError, recordPatchedRoot, WorkbenchPatcher } from './patcher';
-import { ALIVE_ITEM } from './patchLogic';
+import { ALIVE_ITEM, usesBridge } from './patchLogic';
 import { t } from '../i18n/i18n';
+import type { PopupBridge } from '../navigation/popupBridge';
 
 /** Title bar settings written by Islands+ up to 0.3 (now VS Code defaults); restored on disable. */
 const SETTINGS_BACKUP_KEY = 'islandsPlus.settingsBackup';
@@ -30,19 +31,19 @@ export class IslandsPlus implements vscode.Disposable {
     private readonly state: vscode.Memento,
     private readonly patcher: WorkbenchPatcher,
     private readonly log: vscode.LogOutputChannel,
+    private readonly bridge?: PopupBridge,
   ) {
     this.aliveItem = vscode.window.createStatusBarItem(ALIVE_ITEM, vscode.StatusBarAlignment.Right, -100000);
     this.aliveItem.name = 'UnIntelliJ Islands+';
     this.aliveItem.text = 'UnIntelliJ';
     this.disposables.push(
       this.aliveItem,
-      onSettingsChanged(['appearance.islandsPlus.enabled'], () => void this.reconcile(true)),
+      onSettingsChanged(['appearance.islandsPlus.enabled'], () => {
+        // At once: reconciling waits for the answer to its messages.
+        void this.updateAliveItem();
+        void this.reconcile(true);
+      }),
     );
-  }
-
-  /** Tells this window's Islands+ script where UnIntelliJ's popup bridge listens (see PopupBridge). */
-  publishBridge(address: string): void {
-    this.aliveItem.accessibilityInformation = { label: `unintellij-bridge ${address}` };
   }
 
   /** Whether patching applies here: a local desktop window (not remote, not web). */
@@ -50,9 +51,9 @@ export class IslandsPlus implements vscode.Disposable {
     return vscode.env.uiKind === vscode.UIKind.Desktop && vscode.env.remoteName === undefined;
   }
 
-  static create(context: vscode.ExtensionContext, log: vscode.LogOutputChannel): IslandsPlus {
+  static create(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, bridge?: PopupBridge): IslandsPlus {
     const assets = path.join(context.extensionUri.fsPath, 'media', 'islands-plus');
-    return new IslandsPlus(context.globalState, new WorkbenchPatcher(vscode.env.appRoot, assets), log);
+    return new IslandsPlus(context.globalState, new WorkbenchPatcher(vscode.env.appRoot, assets), log, bridge);
   }
 
   /** On activation: marks a patched workbench as live now, patches or reverts once VS Code's integrity check is done. */
@@ -78,11 +79,22 @@ export class IslandsPlus implements vscode.Disposable {
 
   /** The marker exists only in a patched workbench, where islands.css hides it. */
   private async updateAliveItem(): Promise<void> {
-    const patched = IslandsPlus.supported() && (await this.patcher.status().catch(() => 'clean')) !== 'clean';
-    if (patched) {
+    const status = IslandsPlus.supported() ? await this.patcher.status().catch(() => 'clean' as const) : 'clean';
+    this.updateBridge(usesBridge(getSetting('appearance.islandsPlus.enabled'), status));
+    if (status !== 'clean') {
       this.aliveItem.show();
     } else {
       this.aliveItem.hide();
+    }
+  }
+
+  /** The local connection to the window exists only for Islands+: without it, no port is open. */
+  private updateBridge(used: boolean): void {
+    if (used) {
+      this.bridge?.open((address) => (this.aliveItem.accessibilityInformation = { label: `unintellij-bridge ${address}` }));
+    } else {
+      this.bridge?.close();
+      this.aliveItem.accessibilityInformation = undefined;
     }
   }
 
