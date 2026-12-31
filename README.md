@@ -127,7 +127,7 @@ Tests tab.
 Data sources for **PostgreSQL** and **H2**, a tree of schemas, tables, views and routines, SQL files and consoles with a
 results panel, and a table editor: filter with `WHERE`, sort with `ORDER BY`, edit cells, then **Submit** everything in
 one transaction. Passwords stay in the system keychain. H2 needs a Java runtime and its driver, which can be downloaded
-from Maven Central. `UPDATE` and `DELETE` without `WHERE` are confirmed first.
+from Maven Central. The partitions of a PostgreSQL table are under it, in their own folder. `UPDATE` and `DELETE` without `WHERE` are confirmed first.
 
 ![Database tool window, table editor, WHERE and ORDER BY](docs/images/database.gif)
 

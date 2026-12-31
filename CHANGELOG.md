@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Database: a partitioned table of PostgreSQL is shown once. Its partitions, listed until now like any other table, are under it in a **partitions** folder, with the values each one holds. Opening or querying the table reads all of them.
+- Database: when the tree is narrow, the names are cut last, after their details.
+- Database: SQL completion no longer proposes the partitions, only their table.
+- Database: in a partitioned table without a primary key, the table editor finds a row by its partition too. Submit was refused when two partitions had a row at the same place, and in rare cases could have changed the wrong one.
+
 ## 0.14.4
 
 - Security: `ws`, the library that Islands+ uses to talk to its window on this computer, is updated for four vulnerabilities published on it.

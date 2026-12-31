@@ -8,7 +8,7 @@ import { dialectOf } from './dialect';
 import { folderContent, folderOf, FolderPath, formatFolder, moveFolder, moveSources, sourcesUnder } from './folderLogic';
 import { rememberSideView } from '../appearance/sideView';
 
-type Folder = 'tables' | 'views' | 'functions' | 'sequences' | 'keys' | 'indexes';
+type Folder = 'tables' | 'views' | 'functions' | 'sequences' | 'keys' | 'indexes' | 'partitions';
 
 /** Nodes under a database carry the source moved to that database (`inDatabase`). */
 export type DbNode =
@@ -18,11 +18,12 @@ export type DbNode =
   | { kind: 'database'; source: DataSource }
   | { kind: 'schema'; source: DataSource; schema: string }
   | { kind: 'folder'; source: DataSource; schema: string; folder: Folder; table?: string }
-  | { kind: 'table'; source: DataSource; schema: string; name: string; view: boolean }
+  /** `bounds`: the values a partition holds. */
+  | { kind: 'table'; source: DataSource; schema: string; name: string; view: boolean; partitioned?: boolean; bounds?: string }
   | { kind: 'leaf'; source: DataSource; label: string; description?: string; icon: string; tooltip?: string; schema?: string; name?: string }
   | { kind: 'error'; message: string };
 
-const FOLDER_LABELS: Record<Folder, string> = { tables: 'tables', views: 'views', functions: 'routines', sequences: 'sequences', keys: 'keys', indexes: 'indexes' };
+const FOLDER_LABELS: Record<Folder, string> = { tables: 'tables', views: 'views', functions: 'routines', sequences: 'sequences', keys: 'keys', indexes: 'indexes', partitions: 'partitions' };
 
 /** Stable identity of a node: also its tree item id (columns and routines: under their parent's). */
 function ownKey(node: DbNode, parentKey: string): string {
@@ -281,7 +282,7 @@ export class DatabaseView implements vscode.WebviewViewProvider, vscode.Disposab
       case 'folder':
         return { ...base, label: t(FOLDER_LABELS[node.folder]), icon: node.folder === 'functions' ? 'function' : node.folder === 'sequences' ? 'sequence' : node.folder === 'keys' ? 'key' : node.folder === 'indexes' ? 'index' : 'dataTables', section: 'folder' };
       case 'table':
-        return { ...base, label: node.name, icon: node.view ? 'view' : 'table', section: 'table' };
+        return { ...base, label: node.name, description: node.bounds, icon: node.view ? 'view' : 'table', tooltip: node.bounds && `${node.name}\n${node.bounds}`, section: 'table' };
       case 'leaf':
         return { ...base, label: node.label, description: node.description, icon: node.icon, tooltip: node.tooltip, section: node.icon };
       case 'error':
@@ -358,6 +359,9 @@ export class DatabaseView implements vscode.WebviewViewProvider, vscode.Disposab
         if (!node.view) {
           leaves.push({ kind: 'folder', source: node.source, schema: node.schema, folder: 'keys', table: node.name }, { kind: 'folder', source: node.source, schema: node.schema, folder: 'indexes', table: node.name });
         }
+        if (node.partitioned) {
+          leaves.push({ kind: 'folder', source: node.source, schema: node.schema, folder: 'partitions', table: node.name });
+        }
         return leaves;
       }
       default:
@@ -373,7 +377,7 @@ export class DatabaseView implements vscode.WebviewViewProvider, vscode.Disposab
         const dialect = dialectOf(source);
         const rows = await this.rows(source, dialect.tablesSql(node.folder === 'views'), [schema]);
         const matviews = node.folder === 'views' && dialect.materializedViewsSql ? await this.rows(source, dialect.materializedViewsSql, [schema]) : [];
-        return [...rows, ...matviews].map((r) => ({ kind: 'table', source, schema, name: String(r[0]), view: node.folder === 'views' }));
+        return [...rows, ...matviews].map((r) => ({ kind: 'table', source, schema, name: String(r[0]), view: node.folder === 'views', partitioned: Boolean(r[1]) }));
       }
       case 'functions': {
         const rows = await this.rows(source, dialectOf(source).routinesSql, [schema]);
@@ -389,7 +393,14 @@ export class DatabaseView implements vscode.WebviewViewProvider, vscode.Disposab
       }
       case 'indexes': {
         const rows = await this.rows(source, dialectOf(source).indexesSql, [schema, node.table]);
-        return rows.map((r) => ({ kind: 'leaf', source, label: String(r[0]), description: String(r[1]).replace(/^CREATE (UNIQUE )?INDEX \S+ ON \S+ USING /, '$1'), icon: 'index', tooltip: String(r[1]) }));
+        return rows.map((r) => ({ kind: 'leaf', source, label: String(r[0]), description: String(r[1]).replace(/^CREATE (UNIQUE )?INDEX \S+ ON (?:ONLY )?\S+ USING /, '$1'), icon: 'index', tooltip: String(r[1]) }));
+      }
+      case 'partitions': {
+        const rows = await this.rows(source, dialectOf(source).partitionsSql!, [schema, node.table]);
+        // By name, `p2` before `p10`. A partition can be in another schema than its table.
+        return rows
+          .map((r): DbNode & { kind: 'table' } => ({ kind: 'table', source, schema: String(r[0]), name: String(r[1]), view: false, partitioned: Boolean(r[3]), bounds: String(r[2]).replace(/^FOR VALUES /, '') }))
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
       }
     }
   }

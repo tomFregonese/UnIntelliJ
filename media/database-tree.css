@@ -97,6 +97,11 @@ html:not(.keyboard) .row:hover:not(.selected) {
   margin-left: 4px;
 }
 
+/* Only the room left by the name, which is the last to be cut. */
+.description {
+  flex: 1 1 0;
+}
+
 .row.selected .description {
   color: inherit;
   opacity: 0.8;
