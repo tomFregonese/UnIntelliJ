@@ -4,7 +4,7 @@
 
 - Security: `ws`, the library that Islands+ uses to talk to its window on this computer, is updated for four vulnerabilities published on it.
 - Security: this local connection is open only while Islands+ is on and installed. Without Islands+, UnIntelliJ opens no port for it.
-- Git: the two search fields, of the commits and of the branches, have a cross that empties them, like IntelliJ's. Escape does the same.
+- Git: the two search fields, of the commits and of the branches, have a cross that empties them, like IntelliJ's. Escape does the same. Both have the same outline when the keyboard is in them.
 
 ## 0.14.3
 
