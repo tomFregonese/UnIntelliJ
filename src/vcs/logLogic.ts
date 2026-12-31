@@ -147,18 +147,15 @@ export function parseNameStatus(output: string): ChangedFile[] {
 }
 
 /**
- * Arguments of `git log` for the given filters. With HEAD on a commit and not on a branch (`detached`), its log has the
- * local branches too: the newer commits of the branch left stay in the list, to come back to it.
+ * Arguments of `git log` for the given filters. HEAD is where it stands, like in IntelliJ: on an old commit, its log
+ * starts there, and the newer commits are in the log of their branch.
  */
-export function logArgs(filters: LogFilters, limit: number, detached = false): string[] {
+export function logArgs(filters: LogFilters, limit: number): string[] {
   const args = ['log', `--format=${LOG_FORMAT}`, '--date-order', `-n${limit}`];
   if (filters.branch === 'all') {
     args.push('--all');
   } else {
     args.push(filters.branch);
-    if (filters.branch === 'HEAD' && detached && !filters.path) {
-      args.push('--branches');
-    }
   }
   if (filters.author !== 'all') {
     args.push(`--author=${filters.author}`);

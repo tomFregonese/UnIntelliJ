@@ -124,7 +124,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     }
     let commits: LogCommit[];
     try {
-      commits = parseLog(await this.vcs.git(logArgs(filters, limit + 1, this.vcs.isDetached), false));
+      commits = parseLog(await this.vcs.git(logArgs(filters, limit + 1), false));
     } catch (error) {
       // An empty repository has no HEAD yet.
       this.log.warn(`Git log: ${String(error)}`);
