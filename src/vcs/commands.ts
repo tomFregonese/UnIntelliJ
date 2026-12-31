@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { Branches } from './branches';
+import { BranchSwitch } from './branchSwitch';
 import { BranchWidget } from './branchWidget';
 import { ChangePopup } from './changePopup';
 import { CommitView } from './commitView';
@@ -27,8 +28,9 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
   const nativeScmViews = new NativeScmViews(context.globalState, log);
   const shownDiff = new ShownDiff();
   const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible(), windows, shownDiff);
-  const branches = new Branches(service, context.workspaceState, log, windows);
-  const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message), windows, shownDiff);
+  const branchSwitch = new BranchSwitch(service, windows);
+  const branches = new Branches(service, context.workspaceState, log, windows, branchSwitch);
+  const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message), windows, shownDiff, branchSwitch);
   const changePopup = new ChangePopup(service, context.extensionUri);
   return {
     service,

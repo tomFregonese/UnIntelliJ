@@ -5,6 +5,7 @@ import { shortcutFor } from '../search/actions';
 import { BranchInfo, listRefsSkippingBroken, localNameForRemote, parseRefs, REF_FORMAT, validateBranchName } from './branchesLogic';
 import { firstPushTarget, pushTarget, type PushTarget } from './pushProtocol';
 import { PushWindow, pushContent } from './pushWindow';
+import type { BranchSwitch } from './branchSwitch';
 import { CompareTab } from './compareTab';
 import { VcsService } from './vcsService';
 import { ModalWindows } from '../window/modalWindows';
@@ -40,6 +41,7 @@ export class Branches implements vscode.Disposable {
     private readonly state: vscode.Memento,
     private readonly log: vscode.LogOutputChannel,
     private readonly windows: ModalWindows,
+    private readonly branchSwitch: BranchSwitch,
   ) {
     this.disposables.push(vcs.onDidChange(() => this.onChange()));
     this.onChange();
@@ -52,6 +54,9 @@ export class Branches implements vscode.Disposable {
       this.lastHead = head.name;
       const recent = [head.name, ...this.state.get<string[]>(RECENT_KEY, []).filter((b) => b !== head.name)].slice(0, 10);
       void this.state.update(RECENT_KEY, recent);
+      if (this.vcs.branch) {
+        this.branchSwitch.offer(head.name).catch((error) => this.log.warn(`Changes left on ${head.name}: ${String(error)}`));
+      }
     }
   }
 
@@ -109,6 +114,10 @@ export class Branches implements vscode.Disposable {
       }
       return false;
     }
+  }
+
+  private checkout(title: string, args: readonly string[]): Promise<void> {
+    return this.branchSwitch.checkout(args, (go) => this.operation(title, go));
   }
 
   // --- Branches popup ----------------------------------------------------------------------------
@@ -180,7 +189,7 @@ export class Branches implements vscode.Disposable {
     return [
       {
         items: [
-          git(t('Checkout'), t('Checking out {0}', name), 'checkout', name),
+          { label: t('Checkout'), run: () => this.checkout(t('Checking out {0}', name), ['checkout', name]) },
           newBranch,
           ...(current ? [git(t('Checkout and Rebase onto \'{0}\'', current), t('Rebasing {0}', name), 'rebase', current, name)] : []),
         ],
@@ -203,7 +212,8 @@ export class Branches implements vscode.Disposable {
     }
     const branch = await askNewBranch(this.windows, from ? t('Create New Branch from \'{0}\'', from) : t('Create New Branch'), from);
     if (branch) {
-      await this.operation(t('Creating branch {0}', branch.name), () => this.vcs.git(branch.args));
+      const title = t('Creating branch {0}', branch.name);
+      await (branch.args[0] === 'checkout' ? this.checkout(title, branch.args) : this.operation(title, () => this.vcs.git(branch.args)));
     }
   }
 
@@ -211,10 +221,10 @@ export class Branches implements vscode.Disposable {
     const local = localNameForRemote(branch.name);
     const exists = (await this.branches()).some((b) => !b.remote && b.name === local);
     if (exists) {
-      await this.operation(t('Checking out {0}', local), () => this.vcs.git(['checkout', local]));
+      await this.checkout(t('Checking out {0}', local), ['checkout', local]);
       return;
     }
-    await this.operation(t('Checking out {0}', branch.name), () => this.vcs.git(['checkout', '--track', '-b', local, branch.name]));
+    await this.checkout(t('Checking out {0}', branch.name), ['checkout', '--track', '-b', local, branch.name]);
   }
 
   private async checkoutRevision(): Promise<void> {
@@ -227,7 +237,7 @@ export class Branches implements vscode.Disposable {
       })
     )?.text;
     if (ref) {
-      await this.operation(t('Checking out {0}', ref), () => this.vcs.git(['checkout', ref]));
+      await this.checkout(t('Checking out {0}', ref), ['checkout', ref]);
     }
   }
 
