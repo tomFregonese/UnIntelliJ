@@ -23,8 +23,8 @@ interface TabState {
   panel?: vscode.WebviewPanel;
   /** Table editor: columns and how rows are identified. */
   info?: TableInfo;
-  /** Table editor without primary key: row id of each shown row (ctid, _ROWID_). */
-  rowIds: string[];
+  /** Table editor without primary key: row id of each shown row (Dialect.rowId). */
+  rowIds: string[][];
   /** Tab of a file or of a run configuration (see runScript). */
   script?: { key: string; sets: ResultSet[]; stop(): void; rerun(): void };
 }
@@ -171,7 +171,7 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     const table = state.tab.table!;
     const name = `${quoteIdent(state.table!.schema)}.${quoteIdent(state.table!.name)}`;
     // Tables without a primary key: rows are found again by their row id (physical address).
-    const rowId = state.info?.identity === 'rowId' && !state.tab.edit?.readOnlyReason ? `${dialectOf(state.source).rowId.column}, ` : '';
+    const rowId = state.info?.identity === 'rowId' && !state.tab.edit?.readOnlyReason ? rowIdSelection(state.source) : '';
     return `SELECT ${rowId}* FROM ${name}${table.where.trim() ? ` WHERE ${table.where}` : ''}${table.orderBy.trim() ? ` ORDER BY ${table.orderBy}` : ''} LIMIT ${table.pageSize + 1} OFFSET ${table.page * table.pageSize}`;
   }
 
@@ -221,11 +221,12 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     try {
       const result = await this.connections.query(state.source, tab.sql, state.schema, undefined, true);
       const limit = tab.table ? tab.table.pageSize : MAX_ROWS;
-      const withRowId = Boolean(state.table) && tab.sql.startsWith(`SELECT ${dialectOf(state.source).rowId.column}, `);
+      const withRowId = Boolean(state.table) && tab.sql.startsWith(`SELECT ${rowIdSelection(state.source)}`);
+      const hidden = withRowId ? dialectOf(state.source).rowId.length : 0;
       const rows = result.rows.slice(0, limit) as TextRows;
-      state.rowIds = withRowId ? rows.map((r) => String(r[0])) : [];
-      tab.columns = withRowId ? result.columns.slice(1) : result.columns;
-      tab.rows = withRowId ? rows.map((r) => r.slice(1)) : rows;
+      state.rowIds = withRowId ? rows.map((r) => r.slice(0, hidden).map(String)) : [];
+      tab.columns = result.columns.slice(hidden);
+      tab.rows = withRowId ? rows.map((r) => r.slice(hidden)) : rows;
       if (tab.edit) {
         tab.edit = { ...tab.edit, version: tab.edit.version + 1, submitError: undefined };
       }
@@ -485,6 +486,11 @@ export class ResultsView implements vscode.WebviewViewProvider, vscode.Disposabl
     [...this.tables.values()].forEach((s) => s.panel?.dispose());
     this.disposables.forEach((d) => d.dispose());
   }
+}
+
+/** The row id's columns, at the start of a table editor's SELECT. */
+function rowIdSelection(source: DataSource): string {
+  return dialectOf(source).rowId.map(({ column }) => `${column}, `).join('');
 }
 
 function firstLine(sql: string): string {

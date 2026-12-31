@@ -903,6 +903,7 @@ export const FR: Record<string, string> = {
   "procedure": "procédure",
   "read-only": "lecture seule",
   "red": "rouge",
+  "partitions": "partitions",
   "routines": "routines",
   "sequences": "séquences",
   "table": "table",

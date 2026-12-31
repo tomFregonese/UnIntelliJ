@@ -75,11 +75,11 @@ describe('changeStatements', () => {
     expect(statements[2].expectOneRow).toBe(false);
   });
 
-  it('finds rows by ctid without a primary key', () => {
+  it('finds rows by table and place without a primary key', () => {
     const info = tableInfo([column('label', 'text', 'text')]);
-    const [statement] = changeStatements('s', 't', info, [['a']], ['(0,1)'], [{ kind: 'update', row: 0, values: { 0: 'b' } }]);
-    expect(statement.text).toBe('UPDATE s.t SET label = $1::text WHERE ctid = $2::tid');
-    expect(statement.values).toEqual(['b', '(0,1)']);
+    const [statement] = changeStatements('s', 't', info, [['a']], [['16400', '(0,1)']], [{ kind: 'update', row: 0, values: { 0: 'b' } }]);
+    expect(statement.text).toBe('UPDATE s.t SET label = $1::text WHERE tableoid = $2::oid AND ctid = $3::tid');
+    expect(statement.values).toEqual(['b', '16400', '(0,1)']);
   });
 
   it('skips updates without values', () => {

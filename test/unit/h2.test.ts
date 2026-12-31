@@ -106,8 +106,8 @@ describe.skipIf(!jar || !java || !existsSync(path.join(classes, 'JdbcBridge.clas
     const noKeyMeta = await query(H2.editColumnsSql, ['PUBLIC', 'NOKEY']);
     const noKeyInfo = tableInfo(noKeyMeta.rows.map((r) => Object.fromEntries(noKeyMeta.columns.map((c, i) => [c, r[i]])) as unknown as ColumnRow));
     expect(noKeyInfo.identity).toBe('rowId');
-    const noKey = (await query(`SELECT ${H2.rowId.column}, * FROM PUBLIC.NOKEY ORDER BY LABEL`, [], true)).rows as string[][];
-    await apply(changeStatements('PUBLIC', 'NOKEY', noKeyInfo, noKey.map((r) => r.slice(1)), noKey.map((r) => r[0]), [{ kind: 'update', row: 1, values: { 0: 'B' } }], H2));
+    const noKey = (await query(`SELECT ${H2.rowId[0].column}, * FROM PUBLIC.NOKEY ORDER BY LABEL`, [], true)).rows as string[][];
+    await apply(changeStatements('PUBLIC', 'NOKEY', noKeyInfo, noKey.map((r) => r.slice(1)), noKey.map((r) => r.slice(0, 1)), [{ kind: 'update', row: 1, values: { 0: 'B' } }], H2));
     expect((await query('SELECT LABEL FROM NOKEY ORDER BY LABEL')).rows).toEqual([['B'], ['a']]);
   });
 

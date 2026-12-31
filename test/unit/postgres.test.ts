@@ -124,8 +124,37 @@ insert into ed.nokey values ('a'), ('b');`);
     await client.query('ROLLBACK');
 
     const noKeyInfo = tableInfo((await client.query<ColumnRow>(COLUMNS_SQL, ['ed', 'nokey'])).rows);
-    const noKey = (await client.query({ text: 'SELECT ctid, * FROM ed.nokey ORDER BY label', rowMode: 'array', types: RAW_TEXT })).rows as string[][];
-    await apply(changeStatements('ed', 'nokey', noKeyInfo, noKey.map((r) => r.slice(1)), noKey.map((r) => r[0]), [{ kind: 'update', row: 1, values: { 0: 'B' } }]));
+    const noKey = (await client.query({ text: 'SELECT tableoid, ctid, * FROM ed.nokey ORDER BY label', rowMode: 'array', types: RAW_TEXT })).rows as string[][];
+    await apply(changeStatements('ed', 'nokey', noKeyInfo, noKey.map((r) => r.slice(2)), noKey.map((r) => r.slice(0, 2)), [{ kind: 'update', row: 1, values: { 0: 'B' } }]));
     expect((await client.query('SELECT label FROM ed.nokey ORDER BY label')).rows.map((r) => r.label)).toEqual(['B', 'a']);
+  });
+
+  it('partitions: listed under their table only, and a row changed in its own partition', async () => {
+    await client.query(`drop schema if exists pa cascade; drop schema if exists pb cascade; create schema pa; create schema pb;
+create table pa.plain (id int primary key);
+create table pa.log (day date, label text) partition by range (day);
+create table pa.log_2 partition of pa.log for values from ('2024-02-01') to ('2024-03-01');
+create table pb.log_rest partition of pa.log default partition by list (label);
+create table pb.log_rest_a partition of pb.log_rest for values in ('a', 'c');
+create index log_day on pa.log (day);
+insert into pa.log values ('2024-02-10', 'b'), ('2025-01-01', 'a');`);
+    const list = async (sql: string, ...values: string[]) => (await client.query({ text: sql, values, rowMode: 'array' })).rows;
+    expect(await list(POSTGRESQL.tablesSql(false), 'pa')).toEqual([['log', true], ['plain', false]]);
+    expect(await list(POSTGRESQL.tablesSql(false), 'pb')).toEqual([]);
+    expect((await list(POSTGRESQL.partitionsSql!, 'pa', 'log')).sort()).toEqual([
+      ['pa', 'log_2', "FOR VALUES FROM ('2024-02-01') TO ('2024-03-01')", false],
+      ['pb', 'log_rest', 'DEFAULT', true],
+    ]);
+    expect(await list(POSTGRESQL.partitionsSql!, 'pb', 'log_rest')).toEqual([['pb', 'log_rest_a', "FOR VALUES IN ('a', 'c')", false]]);
+    expect((await list(POSTGRESQL.completionSql, 'pa')).map(([table, column]) => `${table}.${column}`)).toEqual(['log.day', 'log.label', 'plain.id']);
+
+    // Both rows are at the same place, each in its partition.
+    const rows = (await client.query({ text: 'SELECT tableoid, ctid, * FROM pa.log ORDER BY day', rowMode: 'array', types: RAW_TEXT })).rows as string[][];
+    expect(rows.map((r) => r[1])).toEqual(['(0,1)', '(0,1)']);
+    const info = tableInfo((await client.query<ColumnRow>(COLUMNS_SQL, ['pa', 'log'])).rows);
+    expect(info).toMatchObject({ identity: 'rowId', readOnlyReason: undefined });
+    const [update] = changeStatements('pa', 'log', info, rows.map((r) => r.slice(2)), rows.map((r) => r.slice(0, 2)), [{ kind: 'update', row: 1, values: { 0: '2025-06-01' } }]);
+    expect((await client.query(update.text, update.values)).rowCount).toBe(1);
+    expect((await client.query("SELECT day::text || ' ' || label AS row FROM pa.log ORDER BY day")).rows.map((r) => r.row)).toEqual(['2024-02-10 b', '2025-06-01 a']);
   });
 });

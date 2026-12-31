@@ -47,7 +47,7 @@ export function editKind(base: string, category: string): EditKind {
 
 export interface TableInfo {
   columns: EditColumn[];
-  /** Rows are found by their primary key, else by the row id (PostgreSQL's `ctid`, H2's `_ROWID_`). */
+  /** Rows are found by their primary key, else by the row id (PostgreSQL's `tableoid` and `ctid`, H2's `_ROWID_`). */
   identity: 'key' | 'rowId';
   /** Why the table cannot be edited (a view, a read-only data source), else undefined. */
   readOnlyReason?: string;
@@ -84,14 +84,14 @@ export interface Statement {
 
 /**
  * Statements writing `changes` to `schema.table`. `rows` are the current values of the page (text
- * form), `rowIds` their row id when the table has no primary key; `dialect` writes the casts.
+ * form), `rowIds` the values of their `dialect.rowId` columns when the table has no primary key; `dialect` writes the casts.
  */
 export function changeStatements(
   schema: string,
   table: string,
   info: TableInfo,
   rows: readonly (readonly (string | null)[])[],
-  rowIds: readonly string[],
+  rowIds: readonly (readonly string[])[],
   changes: readonly RowChange[],
   dialect: Pick<Dialect, 'rowId' | 'cast'> = POSTGRESQL,
 ): Statement[] {
@@ -99,8 +99,12 @@ export function changeStatements(
   const target = `${quoteIdent(schema)}.${quoteIdent(table)}`;
   const where = (row: number, values: (string | null)[]): string => {
     if (info.identity === 'rowId') {
-      values.push(rowIds[row]);
-      return `${rowId.column} = ${cast(`$${values.length}`, rowId.type)}`;
+      return rowId
+        .map(({ column, type }, i) => {
+          values.push(rowIds[row][i]);
+          return `${column} = ${cast(`$${values.length}`, type)}`;
+        })
+        .join(' AND ');
     }
     return info.columns
       .flatMap((c, i) => (c.key ? [{ c, i }] : []))
