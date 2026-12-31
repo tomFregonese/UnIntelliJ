@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.5
 
 - Database: a partitioned table of PostgreSQL is shown once. Its partitions, listed until now like any other table, are under it in a **partitions** folder, with the values each one holds. Opening or querying the table reads all of them.
 - Database: when the tree is narrow, the names are cut last, after their details.
