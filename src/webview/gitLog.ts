@@ -275,7 +275,7 @@ function renderBranches(): HTMLElement {
   const local = filterBranchTree(buildBranchTree(branches), branchQuery);
   const remote = filterBranchTree(buildBranchTree(remoteBranches), branchQuery);
   const rows: HTMLElement[] = [
-    ...(searching ? [] : [h('div', { className: `branch-row head${filters?.branch === 'HEAD' ? ' selected' : ''}`, title: current ? t('The commits of the checked-out branch') : t('No branch is checked out: the commits of HEAD and of the local branches'), onClick: () => pickBranch('HEAD') }, h('span', { className: 'chevron-space' }), icon('git-commit'), h('span', { className: 'branch-name' }, current ? t('HEAD (Current Branch)') : t('HEAD (No Branch)')))]),
+    ...(searching ? [] : [h('div', { className: `branch-row head${filters?.branch === 'HEAD' ? ' selected' : ''}`, title: current ? t('The commits of the checked-out branch') : t('No branch is checked out: this commit and the ones before it'), onClick: () => pickBranch('HEAD') }, h('span', { className: 'chevron-space' }), icon('git-commit'), h('span', { className: 'branch-name' }, current ? t('HEAD (Current Branch)') : t('HEAD (No Branch)')))]),
     ...branchSection(LOCAL, t('Local'), local, true),
     ...branchSection(REMOTE, t('Remote'), remote, false),
   ];
