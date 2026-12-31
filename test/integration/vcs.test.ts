@@ -168,10 +168,10 @@ suite('Version control', function () {
     assert.strictEqual(state().branch, 'feature/login');
   });
 
-  test('Checkout Revision keeps the newer commits in the log, and the Checkout submenu goes back to the branch', async () => {
+  test('after Checkout Revision, HEAD shows that commit and the ones before, and the Checkout submenu goes back to the branch', async () => {
     const service = api.vcs.service;
-    const load = async () => {
-      const log = await api.vcs.gitLog.load({ text: '', branch: 'HEAD', author: 'all', since: 'all', path: '' }, 50);
+    const load = async (branch = 'HEAD') => {
+      const log = await api.vcs.gitLog.load({ text: '', branch, author: 'all', since: 'all', path: '' }, 50);
       assert.ok(log.type === 'log');
       return log;
     };
@@ -209,7 +209,8 @@ suite('Version control', function () {
     await revision(first);
     await eventually('on the old commit', () => service.isDetached && service.repository?.state.HEAD?.commit === first);
     let log = await load();
-    assert.deepStrictEqual(log.commits.map((c) => c.subject), subjects);
+    assert.deepStrictEqual(log.commits.map((c) => c.subject), subjects.slice(1));
+    assert.deepStrictEqual((await load('feature/login')).commits.map((c) => c.subject), subjects, 'the branch still has them all');
     assert.strictEqual(log.current, undefined);
     assert.deepStrictEqual(log.commits.find((c) => c.hash === first)?.refs, [{ name: 'HEAD', kind: 'head' }]);
 
