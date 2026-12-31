@@ -44,6 +44,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
   private readonly disposables: vscode.Disposable[] = [];
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private lastHead: string | undefined;
+  private consoleOpen = false;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -58,8 +59,9 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(GIT_LOG_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
       vcs.onDidChange(() => {
-        // Reload when HEAD moves (commit, checkout, pull), not on every file change.
-        const head = `${vcs.branch} ${vcs.repository?.state.HEAD?.commit}`;
+        // Reload when HEAD moves (commit, checkout, pull) or its remote branch does (push, fetch), not on every file change.
+        const { commit, ahead, behind } = vcs.repository?.state.HEAD ?? {};
+        const head = [vcs.branch, commit, ahead, behind].join(' ');
         if (head !== this.lastHead) {
           this.lastHead = head;
           this.scheduleRefresh();
@@ -67,6 +69,8 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
       }),
       vscode.commands.registerCommand('unintellij.git.showFileHistory', (uri?: vscode.Uri) => this.showFileHistory(uri)),
       vscode.commands.registerCommand('unintellij.git.showLog', () => this.show({ ...DEFAULT_FILTERS })),
+      vscode.commands.registerCommand('unintellij.git.showConsole', () => this.showConsole()),
+      vcs.console.onDidChange(() => this.consoleOpen && this.postConsole()),
       vscode.commands.registerCommand('unintellij.git.copyRevision', (ctx: CommitContext) => vscode.env.clipboard.writeText(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.checkoutRevision', (ctx: CommitContext) => this.checkoutRevision(ctx.hash)),
       vscode.commands.registerCommand('unintellij.git.checkoutThisRevision', (ctx: CommitContext) => this.checkoutRevision(ctx.hash)),
@@ -89,7 +93,10 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     view.webview.options = { enableScripts: true, localResourceRoots: roots };
     view.webview.html = this.html(view.webview);
     view.webview.onDidReceiveMessage((message: FromGitLog) => void this.onMessage(message));
-    view.onDidDispose(() => (this.view = undefined));
+    view.onDidDispose(() => {
+      this.view = undefined;
+      this.consoleOpen = false;
+    });
   }
 
   /** Opens the Git tool window with the given filters. */
@@ -98,6 +105,20 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     this.limit = PAGE;
     await vscode.commands.executeCommand(`${GIT_LOG_VIEW}.focus`);
     await this.refresh();
+  }
+
+  /** The Console tab, only there while it is of use. */
+  private async showConsole(): Promise<void> {
+    this.consoleOpen = true;
+    const ready = this.view !== undefined;
+    await vscode.commands.executeCommand(`${GIT_LOG_VIEW}.focus`);
+    if (ready) {
+      this.postConsole(true); // else once the page is there
+    }
+  }
+
+  private postConsole(open = false): void {
+    this.post({ type: 'console', actions: this.vcs.console.take(open), open });
   }
 
   private async showFileHistory(uri?: vscode.Uri): Promise<void> {
@@ -197,6 +218,11 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     return this.guard(async () => {
       switch (message.type) {
         case 'ready':
+          if (this.consoleOpen) {
+            this.postConsole(true);
+          }
+          await this.refresh();
+          break;
         case 'refresh':
           await this.refresh();
           break;
@@ -211,6 +237,12 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
           break;
         case 'select':
           this.post({ type: 'details', details: await this.details(message.hash) });
+          break;
+        case 'consoleClosed':
+          this.consoleOpen = false;
+          break;
+        case 'cancelAction':
+          this.vcs.console.cancelAction(message.id);
           break;
         case 'startEditMessage':
           await this.startEditMessage([message.hash]);
@@ -227,7 +259,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
 
   private async run(title: string, args: string[], action: () => Promise<unknown> = () => this.vcs.git(args)): Promise<void> {
     try {
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, action);
+      await this.vcs.console.action(title, action);
     } catch (error) {
       // Stopped on conflicts: the conflicts warning and the Commit tool window take it from here.
       if (!(await this.vcs.stoppedOnConflicts())) {
@@ -287,7 +319,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
         return;
       }
     }
-    const conflict = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Undoing {0}', short(hash)) }, () => this.vcs.undoCommit(hash));
+    const conflict = await this.vcs.console.action(t('Undoing {0}', short(hash)), () => this.vcs.undoCommit(hash), { undone });
     if (conflict !== undefined) {
       this.log.warn(`Undo of ${hash} undone:\n${conflict}`);
       void vscode.window.showWarningMessage(t('{0} was not undone: later commits depend on it. Nothing was changed.', short(hash)));
@@ -315,7 +347,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
 
   private async saveMessage(hashes: readonly string[], message: string): Promise<void> {
     const title = hashes.length === 1 ? t('Editing the message of {0}', short(hashes[0])) : t('Squashing {0} commits', String(hashes.length));
-    const conflict = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.vcs.squash(hashes, message));
+    const conflict = await this.vcs.console.action(title, () => this.vcs.squash(hashes, message), { undone });
     if (conflict !== undefined) {
       this.log.warn(`Rewrite of ${hashes.join(' ')} undone:\n${conflict}`);
       void vscode.window.showWarningMessage(t('Commits that stay depend on the ones that would move. Nothing was changed.'));
@@ -357,7 +389,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     });
     if (dropped) {
       try {
-        const conflict = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t('Dropping {0}', short(hash)) }, () => this.vcs.dropCommit(hash));
+        const conflict = await this.vcs.console.action(t('Dropping {0}', short(hash)), () => this.vcs.dropCommit(hash), { undone });
         if (conflict === undefined) {
           this.log.info(`Dropped ${hash} "${subject}"`);
         } else {
@@ -407,9 +439,12 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
 <link rel="stylesheet" href="${uri('media', 'product-icons.css')}">
 <link rel="stylesheet" href="${uri('media', 'controls.css')}">
 <link rel="stylesheet" href="${uri('media', 'git-log.css')}">
+<link rel="stylesheet" href="${uri('media', 'git-console.css')}">
 </head>
 <body data-vscode-context='{"preventDefaultContextMenuItems": true}' data-lang="${language()}">
+<div id="tabs" hidden></div>
 <div id="app"></div>
+<div id="console" tabindex="0" hidden></div>
 <script nonce="${nonce}" src="${uri('dist', 'webview', 'gitLog.js')}"></script>
 </body>
 </html>`;
@@ -420,6 +455,9 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     this.disposables.forEach((d) => d.dispose());
   }
 }
+
+/** The conflict for which a rewrite of the history was given up. */
+const undone = (conflict: string | undefined): boolean => conflict !== undefined;
 
 function short(hash: string): string {
   return hash.slice(0, 8);

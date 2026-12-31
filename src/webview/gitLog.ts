@@ -2,6 +2,7 @@
 import type { CommitDetails, CommitContext, CommitRow, FromGitLog, LogFilters, ToGitLog } from '../vcs/gitLogProtocol';
 import { buildBranchTree, filterBranchTree, firstBranch, matchRange, type BranchNode } from '../vcs/branchTreeLogic';
 import type { ChangedFile, GraphRow } from '../vcs/logLogic';
+import { ConsoleTab } from './gitConsole';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
@@ -24,6 +25,7 @@ const DOT = 3.5;
 const COLORS = ['#548AF7', '#5FAD65', '#E5A33B', '#C77DBB', '#2AACB8', '#DB5C5C', '#B3AE60', '#8B8EF0'];
 const SVG = 'http://www.w3.org/2000/svg';
 
+const consoleTab = new ConsoleTab((message) => vscode.postMessage(message));
 let commits: CommitRow[] = [];
 let graph: GraphRow[] = [];
 let branches: string[] = [];
@@ -575,7 +577,9 @@ function render(): void {
 
 window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
   const data = event.data;
-  if (data.type === 'log') {
+  if (data.type === 'console') {
+    consoleTab.receive(data.actions, data.open);
+  } else if (data.type === 'log') {
     unavailable = undefined;
     ({ commits, graph, branches, remoteBranches, current, authors, filters, hasMore } = data);
     if (filters.text === pendingText) {

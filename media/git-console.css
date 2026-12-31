@@ -1,0 +1,138 @@
+/* Console tab of the Git tool window. */
+body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#tabs {
+  grid-row: 1;
+  display: flex;
+  gap: 2px;
+  padding: 4px 8px 0;
+}
+
+.page-tab {
+  padding: 3px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vscode-tab-inactiveForeground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.page-tab:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.page-tab.active {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  color: var(--vscode-foreground);
+}
+
+#app,
+#console {
+  grid-row: 2;
+  grid-column: 1;
+  height: auto;
+  min-height: 0;
+}
+
+/* Still laid out: the log keeps its scroll positions. */
+#app.behind {
+  visibility: hidden;
+}
+
+#console {
+  overflow: auto;
+  padding: 6px 12px 12px;
+  outline: none;
+}
+
+.action + .action {
+  margin-top: 12px;
+}
+
+.action-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.action-title {
+  font-weight: 600;
+}
+
+.action-info {
+  color: var(--vscode-descriptionForeground);
+}
+
+.action-head.done .icon {
+  color: var(--vscode-testing-iconPassed);
+}
+
+.action-head.failed .icon {
+  color: var(--vscode-errorForeground);
+}
+
+.icon-warning {
+  width: 16px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--vscode-editorWarning-foreground);
+}
+
+.action-head.running .icon {
+  animation: turn 1.2s linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.action-cancel {
+  padding: 1px 10px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-input-border));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.action-cancel:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.lines {
+  padding-left: 22px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  line-height: 1.5;
+}
+
+.line {
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.line.command {
+  color: var(--vscode-textLink-foreground);
+}
+
+.line.info {
+  color: var(--vscode-descriptionForeground);
+}
+
+.line.error {
+  color: var(--vscode-errorForeground);
+}

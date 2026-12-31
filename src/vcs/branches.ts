@@ -102,10 +102,10 @@ export class Branches implements vscode.Disposable {
     return this.vcs.branch;
   }
 
-  /** Runs a git operation with a progress notification and reports failures. */
+  /** Runs a git operation, shown live in the status bar and the console, and reports failures. */
   private async operation(title: string, run: () => Thenable<unknown>): Promise<boolean> {
     try {
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, run);
+      await this.vcs.console.action(title, run);
       return true;
     } catch (error) {
       // Stopped on conflicts: the conflicts warning and the Commit tool window take it from here.
@@ -154,6 +154,7 @@ export class Branches implements vscode.Disposable {
             command(t('Fetch'), 'repo-fetch', 'unintellij.fetch'),
             { label: t('New Branch…'), icon: 'add', run: () => this.newBranch(current) },
             { label: t('Checkout Tag or Revision…'), icon: 'tag', run: () => this.checkoutRevision() },
+            command(t('Git Console'), 'output', 'unintellij.git.showConsole'),
           ],
         },
         { label: t('Recent'), items: recentNames.flatMap((name) => local.filter((b) => b.name === name)).map(branchItem) },
@@ -261,15 +262,19 @@ export class Branches implements vscode.Disposable {
   private async deleteRemoteBranch({ name, remoteName = '' }: BranchInfo): Promise<void> {
     const question = { title: t('Delete'), question: t('Delete the branch \'{0}\' from \'{1}\'?', localNameForRemote(name), remoteName), detail: t('It is removed for everyone.'), button: t('Delete'), irreversible: true };
     if (await confirm(this.windows, question)) {
-      // Pushing nothing to a branch deletes it; VS Code's push asks for the credentials it may need.
-      await this.operation(t('Deleting {0}', name), () => this.vcs.repository!.push(remoteName, `:refs/heads/${localNameForRemote(name)}`));
+      // Pushing nothing to a branch deletes it.
+      await this.operation(t('Deleting {0}', name), () => {
+        const ref = `:refs/heads/${localNameForRemote(name)}`;
+        return this.vcs.remote([['push', remoteName, ref]], () => this.vcs.repository!.push(remoteName, ref));
+      });
     }
   }
 
   private async updateBranch(branch: BranchInfo): Promise<void> {
     const repository = this.vcs.repository!;
     const [remote, ...rest] = (branch.upstream ?? '').split('/');
-    await this.operation(t('Updating {0}', branch.name), () => repository.fetch({ remote, ref: `${rest.join('/')}:${branch.name}` }));
+    const ref = `${rest.join('/')}:${branch.name}`;
+    await this.operation(t('Updating {0}', branch.name), () => this.vcs.remote([['fetch', remote, ref]], () => repository.fetch({ remote, ref })));
   }
 
   private compare(branch: string, current: string): void {
@@ -307,9 +312,9 @@ export class Branches implements vscode.Disposable {
     }
     let content = await pushContent(this.vcs, firstPushTarget(branch, remotes, branches));
     const push = (force: boolean, { remote, setUpstream }: PushTarget) =>
-      force
-        ? this.operation(t('Force pushing {0}', branch), () => repository.push(remote, branch, setUpstream, FORCE_WITH_LEASE))
-        : this.operation(t('Pushing {0}', branch), () => repository.push(remote, branch, setUpstream));
+      this.operation(force ? t('Force pushing {0}', branch) : t('Pushing {0}', branch), () =>
+        this.vcs.remote([['push', ...(force ? ['--force-with-lease'] : []), ...(setUpstream ? ['-u'] : []), remote, branch]], () => repository.push(remote, branch, setUpstream, force ? FORCE_WITH_LEASE : undefined)),
+      );
     const confirmForce = ({ remote }: PushTarget) =>
       confirm(this.windows, { title: t('Force Push'), question: t('Force push \'{0}\' to \'{1}\'?', branch, remote), detail: t('Remote commits not in your branch will be lost.'), button: t('Force Push'), irreversible: true });
     if (await new PushWindow(this.vcs, this.windows, content, push, confirmForce, (error) => void showGitError(error, this.log)).open()) {
@@ -341,12 +346,15 @@ export class Branches implements vscode.Disposable {
   /** Fetches all remotes; `silent` is the background fetch (no progress, errors only logged). */
   async fetch(silent = false): Promise<void> {
     const repository = this.vcs.repository;
+    const run = () => this.vcs.remote([['fetch', '--all', '--prune']], () => repository!.fetch({ all: true, prune: true }));
     if (silent) {
-      await repository?.fetch({ all: true, prune: true });
+      if (repository) {
+        await this.vcs.console.action(t('Fetching in the background'), run, { silent });
+      }
       return;
     }
     if (this.requireRepository()) {
-      await this.operation(t('Fetching'), () => repository!.fetch({ all: true, prune: true }));
+      await this.operation(t('Fetching'), run);
     }
   }
 
@@ -355,7 +363,17 @@ export class Branches implements vscode.Disposable {
       return;
     }
     const rebase = getSetting('vcs.updateMethod') === 'rebase';
-    await vscode.commands.executeCommand(rebase ? 'git.pullRebase' : 'git.pull');
+    const viaVsCode = () => vscode.commands.executeCommand(rebase ? 'git.pullRebase' : 'git.pull');
+    const { rootUri, state } = this.vcs.repository!;
+    const upstream = state.HEAD?.upstream;
+    if (!upstream) {
+      await viaVsCode(); // it says what is missing
+      return;
+    }
+    const config = vscode.workspace.getConfiguration('git', rootUri);
+    const pull = ['pull', ...(config.get('pullTags') ? ['--tags'] : []), ...(config.get('autoStash') ? ['--autostash'] : []), ...(rebase ? ['-r'] : []), upstream.remote, upstream.name];
+    // The fetch first, on its own: it is the long part, and can be stopped.
+    await this.operation(t('Updating {0}', state.HEAD?.name), () => this.vcs.remote([...(upstream.remote === '.' ? [] : [['fetch', upstream.remote]]), pull], viaVsCode));
   }
 
   async vcsOperations(): Promise<void> {
@@ -367,7 +385,7 @@ export class Branches implements vscode.Disposable {
       { label: withShortcut('$(git-commit) Commit…', 'unintellij.commit'), run: () => vscode.commands.executeCommand('unintellij.commit') },
       { label: withShortcut('$(repo-push) Push…', 'unintellij.push'), run: () => this.push() },
       { label: withShortcut('$(repo-pull) Update Project…', 'unintellij.updateProject'), run: () => this.updateProject() },
-      { label: t('$(repo-fetch) Fetch'), run: () => vscode.commands.executeCommand('git.fetch') },
+      { label: t('$(repo-fetch) Fetch'), run: () => vscode.commands.executeCommand('unintellij.fetch') },
       { label: t('$(warning) Resolve Conflicts…'), run: () => vscode.commands.executeCommand('unintellij.git.resolveConflicts') },
       ...(this.vcs.operation
         ? [
@@ -377,6 +395,7 @@ export class Branches implements vscode.Disposable {
           ]
         : []),
       { label: t('$(history) Show Git Log'), run: () => vscode.commands.executeCommand('unintellij.git.showLog') },
+      { label: t('$(output) Git Console'), run: () => vscode.commands.executeCommand('unintellij.git.showConsole') },
       separator(''),
       file && { label: t('$(discard) Rollback File…'), run: () => vscode.commands.executeCommand('unintellij.commit.rollback', { webviewSection: 'file', paths: [file.fsPath], preventDefaultContextMenuItems: true }) },
       file && { label: t('$(history) Show History'), run: () => vscode.commands.executeCommand('unintellij.git.showFileHistory', file) },

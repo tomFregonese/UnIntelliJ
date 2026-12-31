@@ -1,5 +1,7 @@
 import * as vscode from 'vscode';
 import { t } from '../i18n/i18n';
+import { GitCancelled } from './gitAction';
+import { isInConsole } from './gitConsole';
 import { describeGitFailure, GitFailureHint } from './gitErrorLogic';
 
 function hintText(hint: GitFailureHint): string {
@@ -23,16 +25,23 @@ function hintText(hint: GitFailureHint): string {
 
 /**
  * Reports a failed git operation with git's own reason (not just "Failed to execute git"), logs
- * everything in UnIntelliJ's output, and offers the details and the Git extension's output.
+ * everything in UnIntelliJ's output, and offers the details: in the console of the Git tool window when it has
+ * them, else in that output or the Git extension's.
  */
 export async function showGitError(error: unknown, log: vscode.LogOutputChannel, title?: string): Promise<void> {
+  if (error instanceof GitCancelled) {
+    return;
+  }
   const failure = describeGitFailure(error);
   log.error(`${title ?? 'Git'}: ${failure.details}`);
   const reason = title ? t('{0} failed: {1}', title, failure.summary) : failure.summary;
   const details = t('Show Details');
   const gitOutput = t('Show Git Output');
-  const answer = await vscode.window.showErrorMessage(failure.hint ? `${reason} ${hintText(failure.hint)}` : reason, details, gitOutput);
-  if (answer === details) {
+  const inConsole = isInConsole(error);
+  const answer = await vscode.window.showErrorMessage(failure.hint ? `${reason} ${hintText(failure.hint)}` : reason, ...(inConsole ? [details] : [details, gitOutput]));
+  if (answer === details && inConsole) {
+    await vscode.commands.executeCommand('unintellij.git.showConsole');
+  } else if (answer === details) {
     log.show(true);
   } else if (answer === gitOutput) {
     await vscode.commands.executeCommand('git.showOutput');

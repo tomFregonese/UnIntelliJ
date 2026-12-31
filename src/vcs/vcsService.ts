@@ -4,6 +4,9 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { AMEND_LOG_FORMAT, AMEND_TARGETS, fixupTodo, parseAmendTargets, sequenceEditor } from './amendLogic';
 import type { AmendTarget } from './commitProtocol';
+import { currentAction, GitCancelled } from './gitAction';
+import { needsSignIn } from './gitOutputLogic';
+import { GitConsole } from './gitConsole';
 import { squashTodo } from './historyRewriteLogic';
 import { getSetting } from '../config/settings';
 import {
@@ -72,6 +75,9 @@ export class VcsService implements vscode.Disposable {
   /** The branch a rebase is replaying (HEAD is detached meanwhile). */
   private currentRebasedBranch: string | undefined;
   private readonly gitDirs = new Map<string, string>();
+
+  /** What Git does for the user, live. */
+  readonly console = new GitConsole(() => this.stoppedOnConflicts());
 
   constructor(private readonly state: vscode.Memento) {
     this.changelists = state.get<ChangelistState>(CHANGELISTS_KEY) ?? initialChangelists();
@@ -405,13 +411,49 @@ export class VcsService implements vscode.Disposable {
   async commit(paths: readonly string[], message: string, amend: boolean): Promise<void> {
     await this.stage(paths);
     try {
-      await this.requireRepository().commit(message, { amend });
+      await this.commitIndex(message, amend);
     } catch (error) {
       // Refused, by a hook for instance. A merge under way keeps its resolved files in the index.
       if (!(await this.refreshOperation())) {
         await this.unstageModified();
       }
       throw error;
+    }
+  }
+
+  /** With the options of the Git extension's own commit. */
+  private async commitIndex(message: string, amend: boolean): Promise<void> {
+    const repository = this.requireRepository();
+    const requireIdentity = vscode.workspace.getConfiguration('git', repository.rootUri).get<boolean>('requireGitUserConfig', true);
+    const head = repository.state.HEAD?.commit;
+    const args = [...(requireIdentity ? ['-c', 'user.useConfigOnly=true'] : []), 'commit', ...(amend ? ['--amend'] : []), '--allow-empty-message', '--file', '-'];
+    try {
+      await runGit(this.api!.git.path, repository.rootUri.fsPath, args, 0, {}, message);
+    } catch (error) {
+      await repository.status();
+      // Stopped in a post-commit hook: the commit is made.
+      if (!(error instanceof GitCancelled) || repository.state.HEAD?.commit === head) {
+        throw error;
+      }
+    }
+    await repository.status();
+  }
+
+  /**
+   * Runs commands that talk to a remote. Git signs in by itself (credential manager, SSH agent); where it cannot, VS Code's
+   * Git extension does the whole thing: it has the accounts of VS Code and asks for passwords, but its output is not live.
+   */
+  async remote(commands: readonly (readonly string[])[], viaVsCode: () => Thenable<unknown>): Promise<void> {
+    try {
+      for (const args of commands) {
+        await this.git(args);
+      }
+    } catch (error) {
+      if (!needsSignIn(String(error))) {
+        throw error;
+      }
+      currentAction()?.note(t('Git could not sign in by itself: VS Code does it, without live output.'));
+      await viaVsCode();
     }
   }
 
@@ -737,6 +779,7 @@ export class VcsService implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.console.dispose();
     this.repositoryListeners.forEach((d) => d.dispose());
     this.disposables.forEach((d) => d.dispose());
   }
