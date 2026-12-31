@@ -11,6 +11,7 @@ import { chooseInMenu } from '../menu/menu';
 import type { ModalWindows } from '../window/modalWindows';
 import { layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
 import { openCommitDiff } from './commitDiff';
+import type { ShownDiff } from './shownDiff';
 import { VcsService } from './vcsService';
 import { squashMessage } from './historyRewriteLogic';
 import { fileIconPath } from '../search/fileIcons';
@@ -50,6 +51,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     /** Puts a message in the Commit box. */
     private readonly offerMessage: (message: string) => void,
     private readonly windows: ModalWindows,
+    private readonly shownDiff: ShownDiff,
   ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(GIT_LOG_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -215,7 +217,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
           await this.saveMessage(message.hashes, message.message);
           break;
         case 'openDiff':
-          await openCommitDiff(this.vcs, `${message.hash}^`, message.hash, message.file);
+          await this.shownDiff[message.preview ? 'follow' : 'open']((preserveFocus) => openCommitDiff(this.vcs, `${message.hash}^`, message.hash, message.file, { preserveFocus }));
           break;
       }
     });

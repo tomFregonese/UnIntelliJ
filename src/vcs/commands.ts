@@ -7,6 +7,7 @@ import { Conflicts } from './conflicts';
 import { GitLogView } from './gitLogView';
 import { NativeScmViews } from './scmViews';
 import { IgnoredFiles } from './ignoredFiles';
+import { ShownDiff } from './shownDiff';
 import { VcsService } from './vcsService';
 import { ModalWindows } from '../window/modalWindows';
 
@@ -24,9 +25,10 @@ export interface Vcs {
 export function registerVcsCommands(context: vscode.ExtensionContext, log: vscode.LogOutputChannel, windows: ModalWindows): Vcs {
   const service = new VcsService(context.workspaceState);
   const nativeScmViews = new NativeScmViews(context.globalState, log);
-  const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible(), windows);
+  const shownDiff = new ShownDiff();
+  const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible(), windows, shownDiff);
   const branches = new Branches(service, context.workspaceState, log, windows);
-  const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message), windows);
+  const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message), windows, shownDiff);
   const changePopup = new ChangePopup(service, context.extensionUri);
   return {
     service,

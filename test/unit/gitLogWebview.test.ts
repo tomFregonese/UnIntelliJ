@@ -27,6 +27,7 @@ const deliver = async (data: unknown) => {
 describe('Git log webview', () => {
   beforeAll(async () => {
     document.body.innerHTML = '<div id="app"></div>';
+    HTMLElement.prototype.scrollIntoView = () => undefined; // jsdom has none
     await import('../../src/webview/gitLog');
     await deliver(log);
   });
@@ -46,8 +47,37 @@ describe('Git log webview', () => {
     await deliver({ type: 'details', details: { hash: commits[0].hash, author: 'Tom', email: 't@x', date: 'Today', message: 'Merge feature\n\nBody', files: [{ status: 'M', path: 'src/a.ts' }], icons: { 'a.ts': { dark: 'dark.svg', light: 'light.svg' } } } });
     expect([...document.querySelectorAll<HTMLImageElement>('.details .file img')].map((i) => i.getAttribute('src'))).toEqual(['dark.svg', 'light.svg']);
     expect(document.querySelector('.details .message')!.textContent).toContain('Body');
-    document.querySelector<HTMLElement>('.details .file')!.click();
-    expect(sent.at(-1)).toEqual({ type: 'openDiff', hash: commits[0].hash, file: { status: 'M', path: 'src/a.ts' } });
+  });
+
+  it('keeps the clicked file selected, with the keyboard, and opens it on a double click or Enter', async () => {
+    const files = [{ status: 'M' as const, path: 'src/a.ts' }, { status: 'A' as const, path: 'src/b.ts' }];
+    const details = { hash: commits[0].hash, author: 'Tom', email: 't@x', date: 'Today', message: 'Merge feature', files };
+    const row = (i: number) => document.querySelectorAll<HTMLElement>('.details .file')[i];
+    const list = () => document.querySelector<HTMLElement>('.details .files')!;
+    const press = (key: string) => list().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const marked = () => [...document.querySelectorAll('.details .file.selected .name')].map((e) => e.textContent);
+    const previewed = (path: string) => vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ type: 'openDiff', file: { path }, preview: true }));
+    await deliver({ type: 'details', details });
+    expect(marked()).toEqual([]);
+    list().focus();
+    row(0).click();
+    expect(marked()).toEqual(['a.ts']);
+    await previewed('src/a.ts');
+    press('ArrowDown');
+    expect(marked()).toEqual(['b.ts']);
+    await previewed('src/b.ts');
+    await deliver(log);
+    expect(marked()).toEqual(['b.ts']);
+    expect(document.activeElement).toBe(list());
+    press('Enter');
+    expect(sent.at(-1)).toEqual({ type: 'openDiff', hash: commits[0].hash, file: files[1], preview: false });
+    row(0).click();
+    row(0).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(sent.at(-1)).toEqual({ type: 'openDiff', hash: commits[0].hash, file: files[0], preview: false });
+    document.querySelectorAll<HTMLElement>('.commit')[1].click();
+    await deliver({ type: 'details', details: { ...details, hash: commits[1].hash } });
+    expect(marked()).toEqual([]);
+    document.querySelector<HTMLElement>('.commit')!.click();
   });
 
   it('exposes the commit to the native context menu', () => {
