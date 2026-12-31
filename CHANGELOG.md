@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Security: `ws`, the library that Islands+ uses to talk to its window on this computer, is updated for four vulnerabilities published on it.
+- Security: this local connection is open only while Islands+ is on and installed. Without Islands+, UnIntelliJ opens no port for it.
 - Git: the two search fields, of the commits and of the branches, have a cross that empties them, like IntelliJ's. Escape does the same.
 - Git: in the details of a commit, the file you click stays selected, and the arrows go from one to the next. As in the Commit tool window, a diff already on screen changes to the selected file; otherwise a double click or Enter opens it. A single click always opened it.
 

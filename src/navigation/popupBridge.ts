@@ -16,33 +16,34 @@ export const POPUP_PROTOCOL = 1;
  * Link to the Islands+ script in this window, for popups VS Code's API cannot draw (IntelliJ's Show
  * Usages): a WebSocket server on 127.0.0.1, its port and a secret published in a hidden status bar
  * entry that only this window's script reads. Only connections from VS Code's own pages with the
- * secret are accepted.
+ * secret are accepted. Nothing listens until `open`: Islands+ opens it only while it is in use.
  */
 export class PopupBridge implements vscode.Disposable {
-  private readonly server: WebSocketServer;
+  private server: WebSocketServer | undefined;
   private client: WebSocket | undefined;
-  private readonly token = randomBytes(24).toString('hex');
   private readonly received = new vscode.EventEmitter<FromWindow>();
   readonly onMessage = this.received.event;
-  /** "port secret", for the hidden status bar entry the window's script reads. */
-  readonly address: Promise<string>;
 
-  constructor() {
-    let publish: (address: string) => void = () => undefined;
-    this.address = new Promise((resolve) => (publish = resolve));
-    this.server = new WebSocketServer({
+  /** Starts listening, unless it does already. `publish` gets "port secret", for the hidden status bar entry the window's script reads. */
+  open(publish: (address: string) => void): void {
+    if (this.server) {
+      return;
+    }
+    const token = randomBytes(24).toString('hex');
+    const server = new WebSocketServer({
       host: '127.0.0.1',
       port: 0,
       maxPayload: 64 * 1024,
-      verifyClient: ({ origin, req }: { origin: string; req: IncomingMessage }) => origin === 'vscode-file://vscode-app' && new URL(req.url ?? '/', 'ws://localhost').searchParams.get('token') === this.token,
+      verifyClient: ({ origin, req }: { origin: string; req: IncomingMessage }) => origin === 'vscode-file://vscode-app' && new URL(req.url ?? '/', 'ws://localhost').searchParams.get('token') === token,
     });
-    this.server.on('listening', () => {
-      const address = this.server.address();
+    this.server = server;
+    server.on('listening', () => {
+      const address = server.address();
       if (typeof address === 'object' && address) {
-        publish(`${address.port} ${this.token}`);
+        publish(`${address.port} ${token}`);
       }
     });
-    this.server.on('connection', (socket) => {
+    server.on('connection', (socket) => {
       socket.on('message', (data) => {
         let message: FromWindow;
         try {
@@ -69,7 +70,15 @@ export class PopupBridge implements vscode.Disposable {
         }
       });
     });
-    this.server.on('error', () => undefined);
+    server.on('error', () => undefined);
+  }
+
+  /** Stops listening and ends the connections. */
+  close(): void {
+    this.server?.clients.forEach((client) => client.terminate());
+    this.server?.close();
+    this.server = undefined;
+    this.client = undefined;
   }
 
   /** Whether the window's script is listening (Islands+ on, window reloaded since the update). */
@@ -103,8 +112,7 @@ export class PopupBridge implements vscode.Disposable {
   }
 
   dispose(): void {
-    this.client?.close();
-    this.server.close();
+    this.close();
     this.received.dispose();
   }
 }
