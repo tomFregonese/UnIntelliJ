@@ -128,11 +128,12 @@ function render(): void {
     h('button', { disabled: chosen.length === 0, onClick: () => vscode.postMessage({ type: 'accept', side: 'yours', paths }) }, t('Accept Yours')),
     h('button', { disabled: chosen.length === 0, onClick: () => vscode.postMessage({ type: 'accept', side: 'theirs', paths }) }, t('Accept Theirs')),
     h('button', { disabled: chosen.length !== 1 || !chosen[0].mergeable, onClick: () => vscode.postMessage({ type: 'merge', path: chosen[0].path }) }, t('Merge…')),
+    model.checkout && h('button', { className: 'abort', onClick: () => vscode.postMessage({ type: 'abort' }) }, t('Abort Checkout')),
   );
   app.replaceChildren(
     h('p', { className: 'heading' }, heading(model.operation, model.files.length)),
     h('div', { className: 'body' }, h('div', { className: 'files' }, table), buttons),
-    h('p', { className: 'hint' }, rebase ? t('During a rebase, "Yours" is the branch being rebased onto and "Theirs" your commits') : t('"Yours" is the branch you are on, "Theirs" the one being merged in')),
+    h('p', { className: 'hint' }, rebase ? t('During a rebase, "Yours" is the branch being rebased onto and "Theirs" your commits') : model.checkout ? t('"Yours" is the branch you are on, "Theirs" your changes') : t('"Yours" is the branch you are on, "Theirs" the one being merged in')),
   );
 }
 

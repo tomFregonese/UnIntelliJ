@@ -435,16 +435,18 @@ suite('Version control', function () {
     let answer: string | undefined;
     let asked: number;
     let warnings: string[];
-    const checkout = async (branch: string, choice?: string) => {
+    let branchSwitch: BranchSwitch;
+    const checkout = async (branch: string, choice?: string, args = ['checkout', branch]) => {
       answer = choice;
       asked = 0;
-      await new BranchSwitch(service(), { unavailable: true } as ModalWindows).checkout(['checkout', branch], (go) => go());
+      await branchSwitch.checkout(args, (go) => go());
       return git('rev-parse', '--abbrev-ref', 'HEAD').trim();
     };
 
     // On `left`, `right` has another version of shared.txt; both have same.txt.
     setup(async () => {
       warnings = [];
+      branchSwitch = new BranchSwitch(service(), { unavailable: true } as ModalWindows);
       Object.assign(vscode.window, {
         showInformationMessage: async (_: string, ...rest: unknown[]) => (asked++, rest.find((choice) => choice === answer)),
         showWarningMessage: async (message: string) => void warnings.push(message),
@@ -496,6 +498,54 @@ suite('Version control', function () {
       assert.deepStrictEqual(service().conflicts().map((c) => c.path.split(/[\\/]/).pop()), ['shared.txt']);
       assert.deepStrictEqual(stashes(), ['UnIntelliJ: copy of changes in conflict']);
       assert.ok(warnings.every((warning) => warning.includes('conflict')), warnings.join());
+    });
+
+    test('a checkout in conflict can be aborted: the branch, the changes and the index are as before', async () => {
+      writeFileSync(file('shared.txt'), '1\n2\n3\n4\n5\n6\n7 mine\n');
+      writeFileSync(file('same.txt'), 'staged\n');
+      git('add', 'same.txt');
+      writeFileSync(file('new.txt'), 'new\n');
+      const before = git('status', '--porcelain');
+      assert.strictEqual(await checkout('made', 'Take Them', ['checkout', '-b', 'made', 'right']), 'made');
+      assert.ok(branchSwitch.canAbort);
+      writeFileSync(file('shared.txt'), 'half resolved\n');
+      await branchSwitch.abort();
+      assert.deepStrictEqual([git('rev-parse', '--abbrev-ref', 'HEAD').trim(), git('branch', '--list', 'made'), git('status', '--porcelain')], ['left', '', before]);
+      assert.deepStrictEqual([read('shared.txt'), read('same.txt'), read('new.txt'), stashes()], ['1\n2\n3\n4\n5\n6\n7 mine\n', 'staged\n', 'new\n', []]);
+      assert.ok(!branchSwitch.canAbort);
+    });
+
+    test('aborting where the changes left on a branch are in conflict leaves them there again', async () => {
+      writeFileSync(file('shared.txt'), '1\n2\n3\n4\n5\n6\n7 mine\n');
+      writeFileSync(file('new.txt'), 'new\n');
+      await checkout('right', 'Leave Them on \'left\'');
+      const old = git('rev-parse', 'left').trim();
+      git('branch', '-f', 'left', 'right');
+      writeFileSync(file('same.txt'), 'taken\n');
+      assert.strictEqual(await checkout('left', 'Take Them'), 'left');
+      assert.ok(branchSwitch.canAbort);
+      assert.strictEqual(read('new.txt'), 'new\n');
+      await branchSwitch.abort();
+      assert.deepStrictEqual([git('rev-parse', '--abbrev-ref', 'HEAD').trim(), read('same.txt'), existsSync(file('new.txt')), stashes()], ['right', 'taken\n', false, ['UnIntelliJ: left on left']]);
+      git('branch', '-f', 'left', old);
+      assert.strictEqual(await checkout('left', 'Take Them'), 'left');
+      assert.deepStrictEqual([read('shared.txt'), read('same.txt'), read('new.txt'), stashes()], ['1\n2\n3\n4\n5\n6\n7 mine\n', 'taken\n', 'new\n', []]);
+    });
+
+    test('asks on a revision too, and the changes can be left on it', async () => {
+      const commit = git('rev-parse', 'left').trim();
+      git('checkout', '-q', commit);
+      await service().repository!.status();
+      writeFileSync(file('shared.txt'), '1 mine\n2\n3\n4\n5\n6\n7\n');
+      assert.deepStrictEqual([await checkout('right', 'Take Them'), asked], ['right', 1]);
+      assert.strictEqual(read('shared.txt'), '1 mine\n2\n3\n4\n5\n6\n7 right\n');
+      git('checkout', '-q', '-f', commit);
+      await service().repository!.status();
+      writeFileSync(file('shared.txt'), 'mine\n');
+      assert.strictEqual(await checkout('right', `Leave Them on '${commit.slice(0, 8)}'`), 'right');
+      assert.strictEqual(git('status', '--porcelain'), '');
+      await checkout(commit);
+      assert.deepStrictEqual([read('shared.txt'), stashes()], ['mine\n', []]);
     });
 
     test('leaves the changes on the branch, new files included, and brings them back with it', async () => {

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { confirm } from '../dialog/confirm';
 import type { ModalWindows } from '../window/modalWindows';
+import type { BranchSwitch } from './branchSwitch';
 import { ConflictsPanel } from './conflictsPanel';
 import { showGitError } from './gitErrors';
 import { MergeWindow } from './mergeWindow';
@@ -23,7 +24,8 @@ export function operationLabel(kind: OperationKind): string {
 
 /**
  * IntelliJ's conflict handling: the Conflicts dialog (Accept Yours, Accept Theirs, Merge…) and the
- * Continue / Skip / Abort of a merge, rebase, cherry-pick or revert that stopped on conflicts.
+ * Continue / Skip / Abort of a merge, rebase, cherry-pick or revert that stopped on conflicts. A checkout whose local
+ * changes are in conflict can be aborted too.
  */
 export class Conflicts implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
@@ -37,8 +39,9 @@ export class Conflicts implements vscode.Disposable {
     private readonly log: vscode.LogOutputChannel,
     extensionUri: vscode.Uri,
     private readonly windows: ModalWindows,
+    private readonly branchSwitch: BranchSwitch,
   ) {
-    this.panel = new ConflictsPanel(extensionUri, vcs, {
+    this.panel = new ConflictsPanel(extensionUri, vcs, branchSwitch, {
       accept: (side, paths) => this.accept(side, paths),
       merge: (path) => this.merge(path),
       run: (action) => this.run(action),
@@ -72,7 +75,7 @@ export class Conflicts implements vscode.Disposable {
 
   private warn(count: number, operation: OperationKind | undefined): void {
     const resolve = t('Resolve…');
-    const abort = operation ? t('Abort {0}', operationLabel(operation)) : undefined;
+    const abort = operation ? t('Abort {0}', operationLabel(operation)) : this.branchSwitch.canAbort ? t('Abort Checkout') : undefined;
     const message = operation ? t('{0} stopped on conflicts in {1} file{2}', operationLabel(operation), count, count === 1 ? '' : 's') : t('Merge conflicts in {0} file{1}', count, count === 1 ? '' : 's');
     void vscode.window.showWarningMessage(message, ...(abort ? [resolve, abort] : [resolve])).then((answer) => {
       if (answer === resolve) {
@@ -134,6 +137,10 @@ export class Conflicts implements vscode.Disposable {
 
   private async run(action: OperationAction): Promise<void> {
     const operation = await this.vcs.refreshOperation();
+    if (!operation && action === 'abort' && this.branchSwitch.canAbort) {
+      await this.abortCheckout();
+      return;
+    }
     if (!operation) {
       void vscode.window.showInformationMessage(t('No merge, rebase, cherry-pick or revert is under way.'));
       return;
@@ -161,6 +168,19 @@ export class Conflicts implements vscode.Disposable {
       if (!(await this.vcs.stoppedOnConflicts())) {
         void showGitError(error, this.log, title);
       }
+    }
+  }
+
+  private async abortCheckout(): Promise<void> {
+    const question = { title: t('Abort'), question: t('Abort the checkout?'), detail: t('You go back to where you were, with your changes as they were. What you did in the files since the checkout is discarded.'), button: t('Abort'), irreversible: true };
+    if (!(await confirm(this.windows, question))) {
+      return;
+    }
+    const title = t('Aborting the checkout');
+    try {
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.branchSwitch.abort());
+    } catch (error) {
+      void showGitError(error, this.log, title);
     }
   }
 

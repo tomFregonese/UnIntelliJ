@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { language, t } from '../i18n/i18n';
 import { fileIconPath } from '../search/fileIcons';
+import type { BranchSwitch } from './branchSwitch';
 import type { ConflictRow, ConflictsModel, FromConflictsView, ToConflictsView } from './conflictsProtocol';
 import { conflictSides, type OperationAction, Side } from './operationLogic';
 import type { VcsService } from './vcsService';
@@ -21,6 +22,7 @@ export class ConflictsPanel implements vscode.Disposable {
   constructor(
     private readonly extensionUri: vscode.Uri,
     private readonly vcs: VcsService,
+    private readonly branchSwitch: BranchSwitch,
     private readonly actions: Actions,
   ) {
     this.subscription = vcs.onDidChange(() => this.post());
@@ -77,7 +79,7 @@ export class ConflictsPanel implements vscode.Disposable {
         icon: icon && webview ? { dark: webview.asWebviewUri(icon.dark).toString(), light: webview.asWebviewUri(icon.light).toString() } : undefined,
       };
     });
-    return { operation: this.vcs.operation, files };
+    return { operation: this.vcs.operation, checkout: !this.vcs.operation && this.branchSwitch.canAbort, files };
   }
 
   private post(): void {

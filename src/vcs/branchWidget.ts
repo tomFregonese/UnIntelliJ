@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { getSetting, onSettingsChanged } from '../config/settings';
 import { shortcutFor } from '../search/actions';
 import { BRANCH_ENTRY, type Branches } from './branches';
+import type { BranchSwitch } from './branchSwitch';
 import { operationLabel } from './conflicts';
 import type { Branch } from './gitApi';
 import { widgetBranchName } from './branchesLogic';
@@ -28,6 +29,7 @@ export class BranchWidget implements vscode.Disposable {
     private readonly vcs: VcsService,
     private readonly branches: Branches,
     private readonly log: vscode.LogOutputChannel,
+    private readonly branchSwitch: BranchSwitch,
   ) {
     this.branch = vscode.window.createStatusBarItem(BRANCH_ENTRY, vscode.StatusBarAlignment.Left, 104.9);
     this.branch.name = t('Git Branch');
@@ -115,6 +117,11 @@ export class BranchWidget implements vscode.Disposable {
   private showOperation(name: string): void {
     const kind = this.vcs.operation;
     if (!kind) {
+      if (this.branchSwitch.canAbort) {
+        this.abort.text = '$(unintellij-abort)';
+        this.abort.tooltip = t('Abort the checkout: your changes are in conflict');
+        this.abort.show();
+      }
       return;
     }
     const branch = widgetBranchName(this.vcs.rebasedBranch ?? name);

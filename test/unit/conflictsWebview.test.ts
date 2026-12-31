@@ -52,6 +52,15 @@ describe('Conflicts dialog webview', () => {
     expect(button('Merge…').disabled).toBe(true);
   });
 
+  it('offers to abort a checkout in conflict only', async () => {
+    expect(button('Abort Checkout')).toBeUndefined();
+    await deliver({ checkout: true, files: [row('A.java'), row('B.java', { yours: 'deleted', mergeable: false })] });
+    button('Abort Checkout').click();
+    expect(sent.at(-1)).toEqual({ type: 'abort' });
+    expect(document.querySelector('.hint')!.textContent).toContain('your changes');
+    tr('B.java').click();
+  });
+
   it('drops resolved files from the selection and says so when none is left', async () => {
     await deliver({ files: [row('B.java', { yours: 'deleted', mergeable: false })] });
     expect(button('Accept Yours').disabled).toBe(false);
