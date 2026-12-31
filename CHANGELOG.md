@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Git: the two search fields, of the commits and of the branches, have a cross that empties them, like IntelliJ's. Escape does the same.
+
 ## 0.14.3
 
 - Islands+: no button of the title bar and no entry of the status bar is missing after a start or a reload any more, and the buttons of the title bar can be clicked up to their edges.

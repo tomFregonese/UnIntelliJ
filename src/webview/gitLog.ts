@@ -43,6 +43,8 @@ let editing: { hashes: string[]; message: string; pushed: boolean } | undefined;
 let details: CommitDetails | undefined;
 let unavailable: string | undefined;
 let textTimer: ReturnType<typeof setTimeout> | undefined;
+/** The searched text until its commits are there: those of an earlier search may arrive in between. */
+let pendingText: string | undefined;
 /** The Branches panel (IntelliJ's): open by default, except in the narrow side bar where it would crowd the log. */
 let branchesOpen = saved?.branchesOpen ?? !window.matchMedia?.('(max-width: 700px)').matches;
 let branchesWidth = saved?.branchesWidth ?? 220;
@@ -230,8 +232,19 @@ function branchSection(id: string, title: string, nodes: BranchNode[], local: bo
   return [h('div', { className: 'branch-row section', onClick: toggle }, icon(open ? 'chevron-down' : 'chevron-right'), h('span', { className: 'branch-name' }, title)), ...(open ? branchRows(nodes, 1, local) : [])];
 }
 
+/** A search field with IntelliJ's cross, there while the field has text (its placeholder is hidden). */
+function searchBox(field: HTMLInputElement, clear: () => void, ...before: Child[]): HTMLElement {
+  const cross = h('button', { className: 'clear', tabindex: -1, title: t('Clear'), onMousedown: (e: MouseEvent) => e.preventDefault(), onClick: clear }, icon('close'));
+  return h('div', { className: 'search-box' }, ...before, field, cross);
+}
+
 /** IntelliJ's Branches panel: search by name, HEAD, then the local and remote branches in folders. */
 function renderBranches(): HTMLElement {
+  const clear = (): void => {
+    branchQuery = '';
+    render();
+    document.querySelector<HTMLElement>('.branch-search')?.focus();
+  };
   const search = h('input', {
     type: 'text',
     className: 'branch-search',
@@ -245,8 +258,7 @@ function renderBranches(): HTMLElement {
     onKeydown: (e: KeyboardEvent) => {
       if (e.key === 'Escape' && branchQuery) {
         e.preventDefault();
-        branchQuery = '';
-        render();
+        clear();
       } else if (e.key === 'Enter') {
         const first = firstBranch([...filterBranchTree(buildBranchTree(branches), branchQuery), ...filterBranchTree(buildBranchTree(remoteBranches), branchQuery)]);
         if (first) {
@@ -287,19 +299,33 @@ function renderBranches(): HTMLElement {
       window.addEventListener('mouseup', up);
     },
   });
-  return h('div', { className: 'branches' }, h('div', { className: 'branch-search-box' }, icon('search'), search), h('div', { className: 'branch-tree' }, ...rows), resizer);
+  return h('div', { className: 'branches' }, h('div', { className: 'branch-search-box' }, searchBox(search, clear, icon('search'))), h('div', { className: 'branch-tree' }, ...rows), resizer);
 }
 
 function renderToolbar(): HTMLElement {
   const f = filters!;
+  const clear = (): void => {
+    clearTimeout(textTimer);
+    text.value = '';
+    text.focus();
+    pendingText = '';
+    setFilter({ text: '' });
+  };
   const text = h('input', {
     type: 'search',
     placeholder: t('Text or hash'),
-    value: f.text,
-    onInput: (e: Event) => {
+    value: pendingText ?? f.text,
+    onInput: () => {
       clearTimeout(textTimer);
-      const value = (e.target as HTMLInputElement).value;
+      const { value } = text;
+      pendingText = value;
       textTimer = setTimeout(() => setFilter({ text: value }), 300);
+    },
+    onKeydown: (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && text.value) {
+        e.preventDefault();
+        clear();
+      }
     },
   });
   return h(
@@ -318,7 +344,7 @@ function renderToolbar(): HTMLElement {
       },
       icon('git-branch'),
     ),
-    text,
+    searchBox(text, clear),
     dropdown(t('User'), f.author, [['all', t('All')], ...authors.map((a): [string, string] => [a, a])], (v) => setFilter({ author: v })),
     dropdown(t('Date'), f.since, [['all', t('All')], ['1', t('Last 24 hours')], ['7', t('Last 7 days')], ['30', t('Last 30 days')]], (v) => setFilter({ since: v })),
     f.branch !== 'all' && f.branch !== 'HEAD' && h('span', { className: 'path-filter', title: t('Showing the commits of this branch') }, `${t('Branch')}: ${f.branch}`, h('button', { className: 'tool', title: t('Clear'), onClick: () => setFilter({ branch: 'all' }) }, h('span', { className: 'icon icon-close' }))),
@@ -504,6 +530,9 @@ window.addEventListener('message', (event: MessageEvent<ToGitLog>) => {
   if (data.type === 'log') {
     unavailable = undefined;
     ({ commits, graph, branches, remoteBranches, current, authors, filters, hasMore } = data);
+    if (filters.text === pendingText) {
+      pendingText = undefined;
+    }
     if (selected && !commits.some((c) => c.hash === selected)) {
       selected = undefined;
       details = undefined;

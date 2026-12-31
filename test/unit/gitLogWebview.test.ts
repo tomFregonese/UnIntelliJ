@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FromGitLog, ToGitLog } from '../../src/vcs/gitLogProtocol';
 import { layoutGraph } from '../../src/vcs/logLogic';
 
@@ -114,6 +114,40 @@ describe('Git log webview', () => {
     expect(sent.at(-1)).toMatchObject({ type: 'filter', filters: { author: 'Ann' } });
   });
 
+  it('empties a search field with its cross or Escape', async () => {
+    const input = (selector: string) => document.querySelector<HTMLInputElement>(selector)!;
+    const type = (selector: string, value: string) => {
+      input(selector).value = value;
+      input(selector).dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const cross = (selector: string) => input(selector).parentElement!.querySelector<HTMLElement>('.clear')!.click();
+    const escape = (selector: string) => input(selector).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    const text = 'input[type=search]';
+    const branch = '.branch-search';
+    const searched = (value: string) => ({ ...log, filters: { ...log.filters, text: value } });
+    for (const clear of [cross, escape]) {
+      type(text, 'fix');
+      await vi.waitFor(() => expect(sent.at(-1)).toMatchObject({ type: 'filter', filters: { text: 'fix' } }));
+      clear(text);
+      expect(sent.at(-1)).toMatchObject({ type: 'filter', filters: { text: '' } });
+      expect(document.activeElement).toBe(input(text));
+      // The commits of the search that was left arrive late.
+      await deliver(searched('fix'));
+      expect(input(text).value).toBe('');
+      await deliver(searched(''));
+      await deliver(searched('other'));
+      expect(input(text).value).toBe('other');
+      await deliver(log);
+      type(branch, 'typo');
+      expect(document.querySelectorAll('.branch-row.branch').length).toBe(1);
+      clear(branch);
+      expect(input(branch).value).toBe('');
+      expect(document.activeElement).toBe(input(branch));
+      expect(document.querySelectorAll('.branch-row.branch').length).toBeGreaterThan(1);
+      input(branch).blur();
+    }
+  });
+
   it('loads more commits on demand', () => {
     document.querySelector<HTMLButtonElement>('button.more')!.click();
     expect(sent.at(-1)).toEqual({ type: 'loadMore' });
@@ -185,6 +219,7 @@ describe('Git log webview', () => {
     });
 
     it('hides and shows with its toolbar button', async () => {
+      document.querySelector<HTMLButtonElement>('.toolbar .tool')!.focus(); // as the mouse does
       document.querySelector<HTMLButtonElement>('.toolbar .tool')!.click();
       expect(document.querySelector('.branches')).toBeNull();
       document.querySelector<HTMLButtonElement>('.toolbar .tool')!.click();
