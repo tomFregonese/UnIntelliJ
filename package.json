@@ -841,6 +841,16 @@
         "category": "%command.category%"
       },
       {
+        "command": "unintellij.git.showConsole",
+        "title": "%command.unintellij.git.showConsole%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "unintellij.git.cancelAction",
+        "title": "%command.unintellij.git.cancelAction%",
+        "category": "%command.category%"
+      },
+      {
         "command": "unintellij.git.showFileHistory",
         "title": "%command.unintellij.git.showFileHistory%",
         "category": "%command.category%"
@@ -1189,6 +1199,10 @@
         },
         {
           "command": "unintellij.commit.deleteChangelist",
+          "when": "false"
+        },
+        {
+          "command": "unintellij.git.cancelAction",
           "when": "false"
         },
         {

@@ -26,7 +26,7 @@ const deliver = async (data: unknown) => {
 
 describe('Git log webview', () => {
   beforeAll(async () => {
-    document.body.innerHTML = '<div id="app"></div>';
+    document.body.innerHTML = '<div id="tabs" hidden></div><div id="app"></div><div id="console" hidden></div>';
     HTMLElement.prototype.scrollIntoView = () => undefined; // jsdom has none
     await import('../../src/webview/gitLog');
     await deliver(log);

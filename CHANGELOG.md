@@ -8,6 +8,10 @@
 - Git: after Checkout Revision, HEAD shows that commit and the ones before it, like in IntelliJ, and no longer every local branch. Click your branch on the left to see its newer commits and go back to it.
 - Git: in the details of a commit, the file you click stays selected, and the arrows go from one to the next. As in the Commit tool window, a diff already on screen changes to the selected file; otherwise a double click or Enter opens it. A single click always opened it.
 - Git: checking out a branch with changes under way asks whether to take them along or to leave them on the current branch. Taken along, they no longer have to be committed or stashed first when they are in the way; left, they come back, in their changelists, when you return to the branch. When they are in conflict with the other branch, Abort Checkout brings you back to where you were, with your changes as they were. It asks when no branch is checked out too, after Checkout Revision for instance.
+- Git: what Git does is shown live in the status bar (fetch, push, update, commit, checkout, rebase…): the step and its percentage, or the last line of a hook, then the result and how long it took. **Show Details** opens a Console tab in the Git tool window, with each command and its output as it comes. The tab goes away by itself once all went well, unless you are reading it, and stays on a failure. **Git Console**, in the branches menu, opens it again with the last actions.
+- Git: a fetch, a push and a commit can be cancelled while they run, hooks included.
+- Git: a long operation is no longer stopped after two minutes.
+- Git: the log shows where the remote branch is right after a push or a fetch.
 
 ## 0.14.3
 

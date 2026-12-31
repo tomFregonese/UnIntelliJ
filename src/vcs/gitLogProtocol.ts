@@ -1,4 +1,5 @@
 /** Messages between the Git tool window (log) webview and the extension. Pure types. */
+import type { ActionState, LineChanges } from './gitOutputLogic';
 import type { ChangedFile, GraphRow } from './logLogic';
 
 export interface LogFilters {
@@ -40,7 +41,22 @@ export interface CommitDetails {
   icons?: Record<string, { dark: string; light: string }>;
 }
 
+/** An action of the Console tab, with the lines that are new or changed. */
+export interface ConsoleAction extends LineChanges {
+  id: number;
+  title: string;
+  silent: boolean;
+  state: ActionState;
+  /** When it started. */
+  time: string;
+  /** Once it is over. */
+  duration?: string;
+  canCancel: boolean;
+}
+
 export type ToGitLog =
+  /** `open` shows the Console tab, with all there is. */
+  | { type: 'console'; actions: ConsoleAction[]; open: boolean }
   | { type: 'log'; commits: CommitRow[]; graph: GraphRow[]; branches: string[]; remoteBranches: string[]; /** The checked-out branch (none when HEAD is detached). */ current?: string; authors: string[]; filters: LogFilters; hasMore: boolean }
   | { type: 'details'; details: CommitDetails }
   /** Opens the message editor: Edit Commit Message (one commit) or Squash Commits (several, newest first). */
@@ -56,6 +72,8 @@ export type FromGitLog =
   /** As a preview, only in place of a diff already on screen. */
   | { type: 'openDiff'; hash: string; file: ChangedFile; preview: boolean }
   | { type: 'loadMore' }
+  | { type: 'consoleClosed' }
+  | { type: 'cancelAction'; id: number }
   | { type: 'startEditMessage'; hash: string }
   | { type: 'saveMessage'; hashes: string[]; message: string }
   | { type: 'refresh' };

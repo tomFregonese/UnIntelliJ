@@ -223,9 +223,9 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       if (optimizeImports) {
         await this.optimizeImports(paths);
       }
-      await this.vcs.commit(paths, message, amend);
+      const done = t('$(check) {0} file{1} committed: {2}', paths.length, paths.length === 1 ? '' : 's', message.split('\n')[0]);
+      await this.vcs.console.action(amend ? t('Amending') : t('Committing'), () => this.vcs.commit(paths, message, amend), { done });
       this.post({ type: 'committed' });
-      void vscode.window.setStatusBarMessage(t('$(check) {0} file{1} committed: {2}', paths.length, paths.length === 1 ? '' : 's', message.split('\n')[0]), 5000);
       if (push) {
         await vscode.commands.executeCommand('unintellij.push');
       }
@@ -325,14 +325,14 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
       if (optimizeImports) {
         await this.optimizeImports(paths);
       }
-      const conflict = await this.vcs.amendOlder(target, paths, message);
+      const done = t('$(check) {0} amended: {1}', short, message.split('\n')[0]);
+      const conflict = await this.vcs.console.action(t('Amending {0}', short), () => this.vcs.amendOlder(target, paths, message), { done, undone: (failure) => failure !== undefined });
       if (conflict !== undefined) {
         this.log.warn(`Amend of ${target} undone:\n${conflict}`);
         void vscode.window.showWarningMessage(t('{0} was not amended: these changes conflict with a later commit. Nothing was changed; your changes are still here.', short));
         return;
       }
       this.post({ type: 'committed' });
-      void vscode.window.setStatusBarMessage(t('$(check) {0} amended: {1}', short, message.split('\n')[0]), 5000);
       if (push) {
         await vscode.commands.executeCommand('unintellij.push');
       }

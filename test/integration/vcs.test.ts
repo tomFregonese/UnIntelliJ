@@ -426,6 +426,57 @@ suite('Version control', function () {
     });
   });
 
+  suite('console', () => {
+    const console = () => api.vcs.service.console;
+    const hook = file('.git/hooks/pre-commit');
+    const commit = () => console().action('Committing', () => api.vcs.service.commit([file('hooked.txt')], 'Hooked é', false));
+    const last = () => console().take(true).at(-1)!;
+
+    setup(async () => {
+      mkdirSync(join(root, '.git', 'hooks'), { recursive: true });
+      writeFileSync(file('hooked.txt'), 'x\n');
+      await api.vcs.service.repository!.status();
+      await eventually('new file seen', () => api.vcs.service.changes().some((c) => c.path.endsWith('hooked.txt')));
+    });
+
+    teardown(async () => {
+      rmSync(hook, { force: true });
+      rmSync(file('hooked.txt'), { force: true });
+      await api.vcs.service.repository!.status();
+    });
+
+    test('a commit shows what its hooks write as they write it, and can be stopped', async () => {
+      writeFileSync(hook, '#!/bin/sh\necho checking the files\nsleep 30\n', { mode: 0o755 });
+      const head = git('rev-parse', 'HEAD');
+      const start = Date.now();
+      const committing = commit().then(() => 'done', (error: Error) => error.message);
+      await eventually('the output of the hook', () => last().lines.some((l) => l.text === 'checking the files'));
+      await eventually('the status bar', () => console().status.includes('checking the files'));
+      assert.strictEqual(last().canCancel, true);
+      await vscode.commands.executeCommand('unintellij.git.cancelAction');
+      assert.strictEqual(await committing, 'Cancelled');
+      assert.ok(Date.now() - start < 25_000, 'stopped before the end of the hook');
+      assert.strictEqual(last().state, 'cancelled');
+      assert.strictEqual(git('rev-parse', 'HEAD'), head);
+      assert.strictEqual(existsSync(file('.git/index.lock')), false);
+    });
+
+    test('a refused commit keeps the output of the hook', async () => {
+      writeFileSync(hook, '#!/bin/sh\necho two errors found\nexit 1\n', { mode: 0o755 });
+      await assert.rejects(commit(), /two errors found/);
+      assert.strictEqual(last().state, 'failed');
+      assert.ok(last().lines.some((l) => l.text === 'two errors found'));
+    });
+
+    test('a commit keeps its message as typed, and reading Git is not listed', async () => {
+      await commit();
+      assert.strictEqual(git('log', '-1', '--format=%B').trim(), 'Hooked é');
+      const commands = last().lines.filter((l) => l.kind === 'command').map((l) => l.text);
+      assert.ok(commands.length > 0 && commands.every((c) => /^git .*(add|commit)/.test(c)), commands.join());
+      git('reset', '--hard', 'HEAD~1');
+    });
+  });
+
   suite('checkout with changes', () => {
     const service = () => api.vcs.service;
     const read = (name: string) => readFileSync(file(name), 'utf8').replace(/\r\n/g, '\n');
@@ -783,6 +834,30 @@ suite('Version control', function () {
       assert.deepStrictEqual(pushed, []);
       await window['force']();
       assert.deepStrictEqual(pushed, [true]);
+    });
+
+    test('a push is told live, with its command and its output', async () => {
+      await service().repository!.status();
+      const branches = new Branches(service(), { get: (_key: string, value: unknown) => value, update: async () => undefined } as unknown as vscode.Memento, { error: () => undefined } as unknown as vscode.LogOutputChannel, {} as ModalWindows, new BranchSwitch(service(), {} as ModalWindows));
+      try {
+        await branches['operation']('Pushing', () => service().remote([['push', '--force-with-lease', 'origin', 'mine']], () => assert.fail('no need of VS Code')));
+        assert.strictEqual(git('rev-parse', 'mine'), git('rev-parse', 'origin/mine'));
+        const { state, lines } = service().console.take(true).at(-1)!;
+        assert.strictEqual(state, 'done');
+        assert.strictEqual(lines[0].text, 'git push --force-with-lease origin mine');
+        assert.ok(lines.some((l) => l.text.startsWith('Writing objects: 100%')), JSON.stringify(lines));
+        assert.match(service().console.status, /Pushing: done in/);
+      } finally {
+        branches.dispose();
+      }
+    });
+
+    test("where Git cannot sign in, VS Code's Git extension does it", async () => {
+      let asked = 0;
+      const failing = `!f() { echo "fatal: could not read Username for 'x': terminal prompts disabled" >&2; exit 128; }; f`;
+      git('config', 'alias.signin', failing);
+      await service().console.action('Fetching', () => service().remote([['signin']], async () => asked++));
+      assert.strictEqual(asked, 1);
     });
 
     test('counts and reaches all the commits of a long branch, already pushed or new', async () => {

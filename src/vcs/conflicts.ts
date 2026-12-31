@@ -162,7 +162,7 @@ export class Conflicts implements vscode.Disposable {
     }
     const title = { continue: t('Continuing {0}', operationLabel(operation)), skip: t('Skipping a commit of the {0}', operationLabel(operation).toLowerCase()), abort: t('Aborting {0}', operationLabel(operation)) }[action];
     try {
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.vcs.runOperation(action));
+      await this.vcs.console.action(title, () => this.vcs.runOperation(action));
     } catch (error) {
       // A rebase or cherry-pick that stops again on the next commit is not a failure.
       if (!(await this.vcs.stoppedOnConflicts())) {
@@ -178,7 +178,7 @@ export class Conflicts implements vscode.Disposable {
     }
     const title = t('Aborting the checkout');
     try {
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.branchSwitch.abort());
+      await this.vcs.console.action(title, () => this.branchSwitch.abort());
     } catch (error) {
       void showGitError(error, this.log, title);
     }
