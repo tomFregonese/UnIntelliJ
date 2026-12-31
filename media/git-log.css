@@ -375,6 +375,22 @@ body:not(.vscode-light):not(.vscode-high-contrast-light) .file-icon.light {
   background: var(--vscode-list-hoverBackground);
 }
 
+.file.selected {
+  background: var(--vscode-list-inactiveSelectionBackground);
+}
+
+.files {
+  outline: none;
+}
+
+.files:focus .file.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.files:focus .file.selected .dir {
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
 .dir {
   color: var(--vscode-descriptionForeground);
   overflow: hidden;

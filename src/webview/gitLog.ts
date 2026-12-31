@@ -1,7 +1,7 @@
 /** Git tool window (log) UI: filters, commit graph, details. Runs in the webview. */
 import type { CommitDetails, CommitContext, CommitRow, FromGitLog, LogFilters, ToGitLog } from '../vcs/gitLogProtocol';
 import { buildBranchTree, filterBranchTree, firstBranch, matchRange, type BranchNode } from '../vcs/branchTreeLogic';
-import type { GraphRow } from '../vcs/logLogic';
+import type { ChangedFile, GraphRow } from '../vcs/logLogic';
 import { setLanguage, t, type Language } from '../i18n/i18n';
 
 setLanguage((document.body.dataset.lang as Language | undefined) ?? 'en');
@@ -45,6 +45,9 @@ let unavailable: string | undefined;
 let textTimer: ReturnType<typeof setTimeout> | undefined;
 /** The searched text until its commits are there: those of an earlier search may arrive in between. */
 let pendingText: string | undefined;
+/** The selected file of the commit whose details are shown. */
+let selectedFile: string | undefined;
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
 /** The Branches panel (IntelliJ's): open by default, except in the narrow side bar where it would crowd the log. */
 let branchesOpen = saved?.branchesOpen ?? !window.matchMedia?.('(max-width: 700px)').matches;
 let branchesWidth = saved?.branchesWidth ?? 220;
@@ -121,6 +124,7 @@ function select(hash: string): void {
   selected = hash;
   alsoSelected = new Set();
   details = undefined;
+  selectedFile = undefined;
   vscode.postMessage({ type: 'select', hash });
   render();
 }
@@ -443,11 +447,18 @@ function renderDetails(): HTMLElement {
     { className: 'details' },
     h(
       'div',
-      { className: 'files' },
+      { className: 'files', role: 'listbox', tabindex: 0, onKeydown: (e: KeyboardEvent) => onFileKey(e, d) },
       ...d.files.map((file) =>
         h(
           'div',
-          { className: 'file', title: file.oldPath ? `${file.oldPath} → ${file.path}` : file.path, onClick: () => vscode.postMessage({ type: 'openDiff', hash: d.hash, file }) },
+          {
+            className: `file${file.path === selectedFile ? ' selected' : ''}`,
+            role: 'option',
+            'aria-selected': String(file.path === selectedFile),
+            title: file.oldPath ? `${file.oldPath} → ${file.path}` : file.path,
+            onClick: (e: MouseEvent) => e.detail < 2 && selectFile(d, file),
+            onDblclick: () => openFile(d, file),
+          },
           ...fileIcons(d.icons?.[file.path.split('/').pop()!]),
           h('span', { className: `name status-${file.status}` }, file.path.split('/').pop()!),
           h('span', { className: 'dir' }, file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : ''),
@@ -457,6 +468,40 @@ function renderDetails(): HTMLElement {
     h('div', { className: 'message' }, d.message),
     h('div', { className: 'meta' }, `${d.hash.slice(0, 8)} ${d.author} <${d.email}> on ${d.date}`),
   );
+}
+
+/** As in the Commit tool window: a diff already on screen changes to the file, and the keyboard stays in the list. */
+function selectFile(commit: CommitDetails, file: ChangedFile): void {
+  selectedFile = file.path;
+  document.querySelectorAll<HTMLElement>('.files .file').forEach((row, i) => {
+    const on = commit.files[i] === file;
+    row.classList.toggle('selected', on);
+    row.setAttribute('aria-selected', String(on));
+  });
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => vscode.postMessage({ type: 'openDiff', hash: commit.hash, file, preview: true }), 120);
+}
+
+/** Double click, Enter. */
+function openFile(commit: CommitDetails, file: ChangedFile): void {
+  clearTimeout(previewTimer);
+  vscode.postMessage({ type: 'openDiff', hash: commit.hash, file, preview: false });
+}
+
+function onFileKey(e: KeyboardEvent, commit: CommitDetails): void {
+  const { files } = commit;
+  const at = files.findIndex((f) => f.path === selectedFile);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const next = files[Math.max(0, Math.min(files.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (next) {
+      selectFile(commit, next);
+      document.querySelector('.files .file.selected')?.scrollIntoView({ block: 'nearest' });
+    }
+  } else if (e.key === 'Enter' && files[at]) {
+    e.preventDefault();
+    openFile(commit, files[at]);
+  }
 }
 
 function onKey(e: KeyboardEvent): void {
@@ -492,7 +537,8 @@ function render(): void {
     return;
   }
   const scroll = document.querySelector('.log')?.scrollTop ?? 0;
-  const focused = document.activeElement?.classList.contains('log');
+  const focused = ['log', 'files'].find((list) => document.activeElement?.classList.contains(list));
+  const detailsScroll = document.querySelector('.details')?.scrollTop ?? 0;
   const searchFocused = document.activeElement?.getAttribute('type') === 'search';
   const branchSearchFocused = document.activeElement?.classList.contains('branch-search');
   const editor = document.querySelector<HTMLTextAreaElement>('.message-editor textarea');
@@ -516,8 +562,10 @@ function render(): void {
   }
   const log = document.querySelector<HTMLElement>('.log')!;
   log.scrollTop = scroll;
+  document.querySelector('.details')!.scrollTop = selectedFile ? detailsScroll : 0;
   if (focused) {
-    log.focus();
+    // The details of another commit have no list of files until they are there.
+    (document.querySelector<HTMLElement>(`.${focused}`) ?? log).focus({ preventScroll: true });
   } else if (searchFocused) {
     const search = document.querySelector<HTMLInputElement>('input[type=search]')!;
     search.focus();

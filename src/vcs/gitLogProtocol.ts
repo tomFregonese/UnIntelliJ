@@ -53,7 +53,8 @@ export type FromGitLog =
   | { type: 'ready' }
   | { type: 'filter'; filters: LogFilters }
   | { type: 'select'; hash: string }
-  | { type: 'openDiff'; hash: string; file: ChangedFile }
+  /** As a preview, only in place of a diff already on screen. */
+  | { type: 'openDiff'; hash: string; file: ChangedFile; preview: boolean }
   | { type: 'loadMore' }
   | { type: 'startEditMessage'; hash: string }
   | { type: 'saveMessage'; hashes: string[]; message: string }

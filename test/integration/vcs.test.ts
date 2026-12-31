@@ -162,6 +162,24 @@ suite('Version control', function () {
     assert.strictEqual(details.message, 'Commit a and c (amended)');
   });
 
+  test('Git log: a diff on screen follows the selected file; over a source file, only a double click opens one', async () => {
+    const hash = git('rev-parse', 'HEAD').trim();
+    const show = (status: 'A' | 'M', path: string, preview: boolean) => api.vcs.gitLog['onMessage']({ type: 'openDiff', hash, file: { status, path }, preview });
+    const tab = () => vscode.window.tabGroups.activeTabGroup.activeTab;
+    await vscode.window.showTextDocument(vscode.Uri.file(file('b.txt')));
+    await show('M', 'a.txt', true);
+    assert.strictEqual(tab()?.label, 'b.txt');
+    await show('M', 'a.txt', false);
+    assert.match(tab()!.label, /^a\.txt \(/);
+    const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).length;
+    await show('A', 'c.txt', true);
+    assert.match(tab()!.label, /^c\.txt/);
+    await show('M', 'a.txt', true);
+    assert.match(tab()!.label, /^a\.txt \(/);
+    assert.strictEqual(vscode.window.tabGroups.all.flatMap((g) => g.tabs).length, tabs, 'the previews replace each other');
+    await vscode.window.showTextDocument(vscode.Uri.file(file('a.txt')));
+  });
+
   test('git operations run in the repository and refresh its state', async () => {
     await api.vcs.service.git(['checkout', '-b', 'feature/login']);
     await eventually('branch switched', () => api.vcs.service.repository?.state.HEAD?.name === 'feature/login');

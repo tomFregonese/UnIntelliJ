@@ -11,6 +11,7 @@ import { FileChange } from './changesLogic';
 import { analyze, hasFindings, Problem } from './commitAnalysis';
 import { CommitViewState, FileItem, FromCommitView, RowContext, ToCommitView } from './commitProtocol';
 import { isUnusedImportIn, removeUnusedImports } from './unusedImports';
+import type { ShownDiff } from './shownDiff';
 import { VcsService } from './vcsService';
 import { rememberSideView } from '../appearance/sideView';
 import { choose, confirm } from '../dialog/confirm';
@@ -37,6 +38,7 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     /** Called each time the tool window becomes visible. */
     private readonly onVisible: () => void,
     private readonly windows: ModalWindows,
+    private readonly shownDiff: ShownDiff,
   ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(COMMIT_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -170,10 +172,10 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
           }
           break;
         case 'diff':
-          await this.oneByOne(() => this.showDiff(message.path, false));
+          await this.shownDiff.open((preserveFocus) => this.showDiff(message.path, preserveFocus));
           break;
         case 'preview':
-          await this.followSelection(message.path);
+          await this.shownDiff.follow((preserveFocus) => this.showDiff(message.path, preserveFocus));
           break;
         case 'rollback':
           await this.rollback(message.paths);
@@ -339,36 +341,11 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     }
   }
 
-  /** A diff already on screen changes to the file selected in the list; over anything else, only a double click or Enter opens one. */
-  private followSelection(filePath: string): Promise<void> {
-    return this.oneByOne(async () => {
-      const active = vscode.window.tabGroups.activeTabGroup.activeTab;
-      if (active && (active === this.diffTab || active.input instanceof vscode.TabInputTextDiff)) {
-        await this.showDiff(filePath, true);
-      }
-    });
-  }
-
-  /** Each diff waits for the one before: what is on screen is only known once it is open. */
-  private oneByOne(task: () => Promise<void>): Promise<void> {
-    const run = this.lastDiff.then(task);
-    this.lastDiff = run.catch(() => undefined);
-    return run;
-  }
-
-  private lastDiff: Promise<void> = Promise.resolve();
-
-  /**
-   * Shows a file's changes. As a preview (single click, arrow keys) the focus stays in the Commit
-   * tool window and the previous preview tab is replaced, even with preview editors turned off;
-   * otherwise (double click, Enter) the editor gets the focus and the tab is kept.
-   */
-  private async showDiff(filePath: string, asPreview: boolean): Promise<void> {
+  private async showDiff(filePath: string, preserveFocus: boolean): Promise<void> {
     const change = this.vcs.changes().find((c) => c.path === filePath);
     const uri = vscode.Uri.file(filePath);
     const api = this.vcs.gitApi;
-    const options = { preview: true, preserveFocus: asPreview };
-    const previous = this.previewTab;
+    const options = { preview: true, preserveFocus };
     if (!change || !api || change.status === 'A' || change.status === 'U') {
       await vscode.window.showTextDocument(uri, options);
     } else if (change.status === 'D') {
@@ -376,12 +353,6 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     } else {
       await vscode.commands.executeCommand('vscode.diff', api.toGitUri(uri, 'HEAD'), uri, `${path.basename(filePath)} (${this.headLabel()} ↔ ${t('Your version')})`, options);
     }
-    const active = vscode.window.tabGroups.activeTabGroup.activeTab;
-    if (previous && previous !== active && !previous.isDirty && !previous.isPinned && vscode.window.tabGroups.all.some((g) => g.tabs.includes(previous))) {
-      await vscode.window.tabGroups.close(previous, true);
-    }
-    this.previewTab = asPreview ? active : undefined;
-    this.diffTab = active;
   }
 
   /** IntelliJ's left diff header: the base revision. */
@@ -389,12 +360,6 @@ export class CommitView implements vscode.WebviewViewProvider, vscode.Disposable
     const commit = this.vcs.repository?.state.HEAD?.commit;
     return commit ? `HEAD ${commit.slice(0, 8)}` : 'HEAD';
   }
-
-  /** Tab opened by the last diff preview, replaced by the next one. */
-  private previewTab: vscode.Tab | undefined;
-
-  /** Tab of the last file shown: a new or deleted file opens in a plain editor, not in a diff. */
-  private diffTab: vscode.Tab | undefined;
 
   private async rollback(paths: readonly string[]): Promise<void> {
     if (paths.length === 0) {
