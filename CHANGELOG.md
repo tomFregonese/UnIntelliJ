@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Security: `ws`, the library that Islands+ uses to talk to its window on this computer, is updated for four vulnerabilities published on it.
+- Security: this local connection is open only while Islands+ is on and installed. Without Islands+, UnIntelliJ opens no port for it.
+
 ## 0.14.3
 
 - Islands+: no button of the title bar and no entry of the status bar is missing after a start or a reload any more, and the buttons of the title bar can be clicked up to their edges.
