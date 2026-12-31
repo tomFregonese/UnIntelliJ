@@ -5,10 +5,10 @@ export type OpenDiff = (preserveFocus: boolean) => Promise<void>;
 
 /** The change on screen, of a file selected in the Commit or in the Git tool window. */
 export class ShownDiff {
-  /** Tab opened by the last preview, replaced by the next one. */
-  private previewTab: vscode.Tab | undefined;
-  /** Tab of the last file shown: a new or deleted file opens in a plain editor, not in a diff. */
-  private tab: vscode.Tab | undefined;
+  /** The tab opened by the last preview, replaced by the next one. */
+  private previewed: string | undefined;
+  /** The tab of the last file shown: a new or deleted file opens in a plain editor, not in a diff. */
+  private shown: string | undefined;
   private last: Promise<void> = Promise.resolve();
 
   /** Double click, Enter: the editor gets the focus and the tab is kept. */
@@ -20,7 +20,7 @@ export class ShownDiff {
   follow(open: OpenDiff): Promise<void> {
     return this.oneByOne(async () => {
       const active = vscode.window.tabGroups.activeTabGroup.activeTab;
-      if (active && (active === this.tab || active.input instanceof vscode.TabInputTextDiff)) {
+      if (active && (contentOf(active) === this.shown || active.input instanceof vscode.TabInputTextDiff)) {
         await this.show(open, true);
       }
     });
@@ -35,13 +35,22 @@ export class ShownDiff {
 
   /** As a preview, the previous preview tab is replaced, even with preview editors turned off. */
   private async show(open: OpenDiff, asPreview: boolean): Promise<void> {
-    const previous = this.previewTab;
+    const { previewed } = this;
     await open(asPreview);
     const active = vscode.window.tabGroups.activeTabGroup.activeTab;
-    if (previous && previous !== active && !previous.isDirty && !previous.isPinned && vscode.window.tabGroups.all.some((g) => g.tabs.includes(previous))) {
-      await vscode.window.tabGroups.close(previous, true);
+    this.shown = active && contentOf(active);
+    if (previewed !== undefined && previewed !== this.shown) {
+      const previous = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((tab) => contentOf(tab) === previewed);
+      if (previous && !previous.isDirty && !previous.isPinned) {
+        await vscode.window.tabGroups.close(previous, true);
+      }
     }
-    this.previewTab = asPreview ? active : undefined;
-    this.tab = active;
+    this.previewed = asPreview ? this.shown : undefined;
   }
+}
+
+/** What a tab shows: VS Code may make another object for the same tab. */
+function contentOf({ label, input }: vscode.Tab): string {
+  const uris = input instanceof vscode.TabInputTextDiff ? [input.original, input.modified] : input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom ? [input.uri] : [];
+  return [label, ...uris].join('\n');
 }
