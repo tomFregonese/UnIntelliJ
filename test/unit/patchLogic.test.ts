@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as path from 'node:path';
-import { appRootCandidates, assetsStamp, block, checksum, checksumKey, injectBlock, patchedVersion, removeBlock, updateChecksum } from '../../src/islandsPlus/patchLogic';
+import { appRootCandidates, assetsStamp, block, checksum, checksumKey, injectBlock, patchedVersion, removeBlock, updateChecksum, usesBridge } from '../../src/islandsPlus/patchLogic';
 
 const html = '<!DOCTYPE html>\n<html>\n<head></head>\n<body></body>\n<script src="./workbench.js" type="module"></script>\n</html>\n';
 
@@ -60,5 +60,15 @@ describe('uninstall hook', () => {
     expect(win).toContain('/vs/1a2b3c/resources/app');
     const mac = appRootCandidates('/Applications/Code.app/Contents/MacOS/Code', p.join, p.dirname, () => []);
     expect(mac).toContain('/Applications/Code.app/Contents/Resources/app');
+  });
+});
+
+describe('local connection to the window', () => {
+  it('exists only when Islands+ is on and installed', () => {
+    expect(usesBridge(true, 'patched')).toBe(true);
+    expect(usesBridge(true, 'outdated')).toBe(true);
+    expect(usesBridge(true, 'clean')).toBe(false);
+    expect(usesBridge(true, 'unsupported')).toBe(false);
+    expect(usesBridge(false, 'patched')).toBe(false);
   });
 });
