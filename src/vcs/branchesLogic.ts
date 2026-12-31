@@ -124,3 +124,15 @@ export const MAX_WIDGET_BRANCH = 28;
 export function widgetBranchName(name: string, max = MAX_WIDGET_BRANCH): string {
   return name.length <= max ? name : `${name.slice(0, max - 1).trimEnd()}…`;
 }
+
+/** Names the stash of the changes left on a branch. */
+export const leftMessage = (branch: string): string => `UnIntelliJ: left on ${branch}`;
+
+/** The rank of the last changes left on `branch`, in what `git stash list --format=%gs` writes ("On main: <message>"). */
+export function leftStash(list: string, branch: string): number | undefined {
+  const index = list.split('\n').findIndex((line) => line.replace(/^On .*?: /, '') === leftMessage(branch));
+  return index < 0 ? undefined : index;
+}
+
+/** Whether Git refused a checkout that would overwrite changes of tracked files. */
+export const isBlockedByChanges = (error: string): boolean => /local changes to the following files would be overwritten/i.test(error);

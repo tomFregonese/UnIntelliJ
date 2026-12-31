@@ -31,6 +31,8 @@ import { pickRepository } from './repositoryLogic';
 import { t } from '../i18n/i18n';
 
 const CHANGELISTS_KEY = 'vcs.changelists';
+/** The changelists of the changes left on branches, by repository and branch. */
+const LEFT_KEY = 'vcs.leftChangelists';
 const TAG = 2; // RefType.Tag in git.d.ts
 
 /** The versions of a file in conflict, as a checkout would write them. */
@@ -354,6 +356,31 @@ export class VcsService implements vscode.Disposable {
 
   moveToChangelist(paths: string[], id: string): Promise<void> {
     return this.saveChangelists(moveToChangelist(this.changelists, paths, id));
+  }
+
+  /** The changelist of each changed file, by path. */
+  get assignments(): Readonly<Record<string, string>> {
+    return this.changelists.assignments;
+  }
+
+  /** Puts files that changed again back in their changelists. */
+  async assign(assignments: Readonly<Record<string, string>>): Promise<void> {
+    const changed = new Set(this.changes().map((c) => c.path));
+    const known = Object.entries(assignments).filter(([path]) => changed.has(path));
+    await this.saveChangelists(known.reduce((state, [path, id]) => moveToChangelist(state, [path], id), this.changelists));
+  }
+
+  /** Remembers the changelists of the changes left on a branch. */
+  async keepAssignments(branch: string, assignments: Readonly<Record<string, string>>): Promise<void> {
+    await this.state.update(LEFT_KEY, { ...this.state.get(LEFT_KEY, {}), [this.leftKey(branch)]: assignments });
+  }
+
+  keptAssignments(branch: string): Readonly<Record<string, string>> {
+    return this.state.get<Record<string, Record<string, string>>>(LEFT_KEY, {})[this.leftKey(branch)] ?? {};
+  }
+
+  private leftKey(branch: string): string {
+    return `${this.repository?.rootUri.fsPath}\n${branch}`;
   }
 
   otherChangelists(paths: readonly string[]): Changelist[] {
@@ -683,10 +710,10 @@ export class VcsService implements vscode.Disposable {
   }
 
   /** Runs a git command in the repository root; `refresh` reloads the repository state afterwards (for commands that change it). */
-  async git(args: readonly string[], refresh = true): Promise<string> {
+  async git(args: readonly string[], refresh = true, timeoutMs?: number): Promise<string> {
     const repository = this.requireRepository();
     try {
-      return (await runGit(this.api!.git.path, repository.rootUri.fsPath, args)).stdout;
+      return (await runGit(this.api!.git.path, repository.rootUri.fsPath, args, timeoutMs)).stdout;
     } finally {
       if (refresh) {
         await repository.status();

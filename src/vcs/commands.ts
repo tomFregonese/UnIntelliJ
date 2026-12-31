@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { Branches } from './branches';
+import { BranchSwitch } from './branchSwitch';
 import { BranchWidget } from './branchWidget';
 import { ChangePopup } from './changePopup';
 import { CommitView } from './commitView';
@@ -27,8 +28,11 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
   const nativeScmViews = new NativeScmViews(context.globalState, log);
   const shownDiff = new ShownDiff();
   const commitView = new CommitView(context, service, log, () => void nativeScmViews.onCommitViewVisible(), windows, shownDiff);
-  const branches = new Branches(service, context.workspaceState, log, windows);
-  const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message), windows, shownDiff);
+  const branchSwitch = new BranchSwitch(service, windows);
+  // Before the views below, which show whether a checkout can be aborted.
+  const switched = service.onDidChange(() => branchSwitch.onChange());
+  const branches = new Branches(service, context.workspaceState, log, windows, branchSwitch);
+  const gitLog = new GitLogView(context, service, log, (message) => commitView.offerMessage(message), windows, shownDiff, branchSwitch);
   const changePopup = new ChangePopup(service, context.extensionUri);
   return {
     service,
@@ -37,13 +41,14 @@ export function registerVcsCommands(context: vscode.ExtensionContext, log: vscod
     changePopup,
     restoreNativeViews: () => nativeScmViews.restore(),
     disposables: [
+      switched,
       nativeScmViews,
       gitLog,
-      new Conflicts(service, log, context.extensionUri, windows),
+      new Conflicts(service, log, context.extensionUri, windows, branchSwitch),
       service,
       commitView,
       branches,
-      new BranchWidget(service, branches, log),
+      new BranchWidget(service, branches, log, branchSwitch),
       new IgnoredFiles(service, log),
       changePopup,
       vscode.commands.registerCommand('unintellij.fetch', () => branches.fetch()),

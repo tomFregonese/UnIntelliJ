@@ -131,3 +131,7 @@ button:disabled {
   opacity: 0.5;
   cursor: default;
 }
+
+button.abort {
+  margin-top: 12px;
+}

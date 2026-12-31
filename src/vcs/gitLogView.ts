@@ -10,6 +10,7 @@ import { askNewBranch } from './newBranch';
 import { chooseInMenu } from '../menu/menu';
 import type { ModalWindows } from '../window/modalWindows';
 import { layoutGraph, logArgs, LogCommit, parseLog, parseNameStatus } from './logLogic';
+import type { BranchSwitch } from './branchSwitch';
 import { openCommitDiff } from './commitDiff';
 import type { ShownDiff } from './shownDiff';
 import { VcsService } from './vcsService';
@@ -52,6 +53,7 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     private readonly offerMessage: (message: string) => void,
     private readonly windows: ModalWindows,
     private readonly shownDiff: ShownDiff,
+    private readonly branchSwitch: BranchSwitch,
   ) {
     this.disposables.push(
       vscode.window.registerWebviewViewProvider(GIT_LOG_VIEW, this, { webviewOptions: { retainContextWhenHidden: true } }),
@@ -223,9 +225,9 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     });
   }
 
-  private async run(title: string, args: string[]): Promise<void> {
+  private async run(title: string, args: string[], action: () => Promise<unknown> = () => this.vcs.git(args)): Promise<void> {
     try {
-      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, () => this.vcs.git(args));
+      await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, action);
     } catch (error) {
       // Stopped on conflicts: the conflicts warning and the Commit tool window take it from here.
       if (!(await this.vcs.stoppedOnConflicts())) {
@@ -235,14 +237,18 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
     await this.refresh();
   }
 
+  private checkout(title: string, args: string[]): Promise<void> {
+    return this.branchSwitch.checkout(args, (go) => this.run(title, args, go));
+  }
+
   private checkoutRevision(hash: string): Promise<void> {
-    return this.run(t('Checking out {0}', short(hash)), ['checkout', hash]);
+    return this.checkout(t('Checking out {0}', short(hash)), ['checkout', hash]);
   }
 
   /** Asks which one only when the commit has several. */
   private async checkoutBranch(branches: readonly string[]): Promise<void> {
     // `--`: a branch can have the name of a folder.
-    const items = branches.map((name) => ({ label: name, icon: 'git-branch', run: () => this.run(t('Checking out {0}', name), ['checkout', name, '--']) }));
+    const items = branches.map((name) => ({ label: name, icon: 'git-branch', run: () => this.checkout(t('Checking out {0}', name), ['checkout', name, '--']) }));
     const item = items.length === 1 ? items[0] : await chooseInMenu(this.windows, { title: t('Checkout'), placeholder: t('Type to filter'), groups: [{ items }] });
     await item?.run?.();
   }
@@ -250,7 +256,8 @@ export class GitLogView implements vscode.WebviewViewProvider, vscode.Disposable
   private async newBranch(hash: string): Promise<void> {
     const branch = await askNewBranch(this.windows, t('New Branch from {0}', short(hash)), hash);
     if (branch) {
-      await this.run(t('Creating branch {0}', branch.name), branch.args);
+      const title = t('Creating branch {0}', branch.name);
+      await (branch.args[0] === 'checkout' ? this.checkout(title, branch.args) : this.run(title, branch.args));
     }
   }
 

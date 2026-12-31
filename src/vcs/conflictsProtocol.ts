@@ -15,6 +15,8 @@ export interface ConflictRow {
 
 export interface ConflictsModel {
   operation?: OperationKind;
+  /** The conflicts are those of the changes taken along by a checkout, which can be aborted. */
+  checkout?: boolean;
   files: ConflictRow[];
 }
 
@@ -24,6 +26,7 @@ export type FromConflictsView =
   | { type: 'merge'; path: string }
   /** Of the operation under way, once there is no conflict left. */
   | { type: 'continue' }
+  /** Of the operation under way, or of the checkout. */
   | { type: 'abort' };
 
 export type ToConflictsView = { type: 'model'; model: ConflictsModel };

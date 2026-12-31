@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listRefsSkippingBroken, localNameForRemote, newBranchArgs, parseCommits, parseRefs, validateBranchName, widgetBranchName } from '../../src/vcs/branchesLogic';
+import { isBlockedByChanges, leftMessage, leftStash, listRefsSkippingBroken, localNameForRemote, newBranchArgs, parseCommits, parseRefs, validateBranchName, widgetBranchName } from '../../src/vcs/branchesLogic';
 
 const row = (...fields: string[]) => fields.join('\0');
 
@@ -82,5 +82,20 @@ describe('newBranchArgs', () => {
   it('only creates the branch when it is not to be checked out', () => {
     expect(newBranchArgs('fix', true)).toEqual(['checkout', '-b', 'fix']);
     expect(newBranchArgs('fix', false, 'origin/main')).toEqual(['branch', 'fix', 'origin/main']);
+  });
+});
+
+describe('changes left on a branch', () => {
+  it('finds the last ones of that branch only', () => {
+    const list = ['WIP on main: 1234567 x', `On feature/a: ${leftMessage('feature/a')}`, `On main: ${leftMessage('main')}`, `On main: ${leftMessage('main')}`, ''].join('\n');
+    expect(leftStash(list, 'main')).toBe(2);
+    expect(leftStash(list, 'feature/a')).toBe(1);
+    expect(leftStash(list, 'a')).toBeUndefined();
+    expect(leftStash('', 'main')).toBeUndefined();
+  });
+
+  it('knows a checkout refused because of changes', () => {
+    expect(isBlockedByChanges('error: Your local changes to the following files would be overwritten by checkout:\n\ta.txt')).toBe(true);
+    expect(isBlockedByChanges('error: The following untracked working tree files would be overwritten by checkout:\n\ta.txt')).toBe(false);
   });
 });

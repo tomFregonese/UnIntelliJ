@@ -6,6 +6,7 @@ import * as vscode from 'vscode';
 import type { UnIntelliJApi } from '../../src/extension';
 import { chooseInMenu } from '../../src/menu/menu';
 import { Branches } from '../../src/vcs/branches';
+import { BranchSwitch } from '../../src/vcs/branchSwitch';
 import { CommitView } from '../../src/vcs/commitView';
 import { CompareTab } from '../../src/vcs/compareTab';
 import type { ToComparePage } from '../../src/vcs/compareProtocol';
@@ -425,6 +426,144 @@ suite('Version control', function () {
     });
   });
 
+  suite('checkout with changes', () => {
+    const service = () => api.vcs.service;
+    const read = (name: string) => readFileSync(file(name), 'utf8').replace(/\r\n/g, '\n');
+    const stashes = () => git('stash', 'list', '--format=%gs').split('\n').filter(Boolean);
+    const { showInformationMessage, showWarningMessage } = vscode.window;
+    let start: string;
+    let answer: string | undefined;
+    let asked: number;
+    let warnings: string[];
+    let branchSwitch: BranchSwitch;
+    const checkout = async (branch: string, choice?: string, args = ['checkout', branch]) => {
+      answer = choice;
+      asked = 0;
+      await branchSwitch.checkout(args, (go) => go());
+      return git('rev-parse', '--abbrev-ref', 'HEAD').trim();
+    };
+
+    // On `left`, `right` has another version of shared.txt; both have same.txt.
+    setup(async () => {
+      warnings = [];
+      branchSwitch = new BranchSwitch(service(), { unavailable: true } as ModalWindows);
+      Object.assign(vscode.window, {
+        showInformationMessage: async (_: string, ...rest: unknown[]) => (asked++, rest.find((choice) => choice === answer)),
+        showWarningMessage: async (message: string) => void warnings.push(message),
+      });
+      start = git('rev-parse', '--abbrev-ref', 'HEAD').trim();
+      git('checkout', '-q', '-b', 'left');
+      writeFileSync(file('shared.txt'), '1\n2\n3\n4\n5\n6\n7\n');
+      writeFileSync(file('same.txt'), 'same\n');
+      git('add', 'shared.txt', 'same.txt');
+      git('commit', '-q', '-m', 'Shared');
+      git('checkout', '-q', '-b', 'right');
+      writeFileSync(file('shared.txt'), '1\n2\n3\n4\n5\n6\n7 right\n');
+      git('commit', '-q', '-am', 'Right');
+      git('checkout', '-q', 'left');
+      await service().repository!.status();
+    });
+    teardown(async () => {
+      Object.assign(vscode.window, { showInformationMessage, showWarningMessage });
+      git('checkout', '-q', '-f', start);
+      git('stash', 'clear');
+      git('branch', '-D', 'left', 'right');
+      rmSync(file('new.txt'), { force: true });
+      await service().repository!.status();
+    });
+
+    test('asks nothing without changes, and does nothing when cancelled', async () => {
+      assert.deepStrictEqual([await checkout('right'), asked], ['right', 0]);
+      writeFileSync(file('same.txt'), 'changed\n');
+      assert.deepStrictEqual([await checkout('left'), asked], ['right', 1]);
+      assert.strictEqual(read('same.txt'), 'changed\n');
+    });
+
+    test('takes the changes along, in their changelist, even those in the way', async () => {
+      await service().newChangelist('Taken', false);
+      const list = service().changelistNames().find((l) => l.name === 'Taken')!;
+      writeFileSync(file('shared.txt'), '1 mine\n2\n3\n4\n5\n6\n7\n');
+      await service().repository!.status();
+      await service().moveToChangelist([file('shared.txt')], list.id);
+      assert.strictEqual(await checkout('right', 'Take Them'), 'right');
+      assert.strictEqual(read('shared.txt'), '1 mine\n2\n3\n4\n5\n6\n7 right\n');
+      assert.deepStrictEqual([stashes(), warnings], [[], []]);
+      assert.deepStrictEqual(state().lists.find((l) => l.id === list.id)?.files.map((f) => f.name), ['shared.txt']);
+      await service().deleteChangelist(list.id);
+    });
+
+    test('changes in conflict are to be resolved, and the stash keeps a copy', async () => {
+      writeFileSync(file('shared.txt'), '1\n2\n3\n4\n5\n6\n7 mine\n');
+      assert.strictEqual(await checkout('right', 'Take Them'), 'right');
+      assert.deepStrictEqual(service().conflicts().map((c) => c.path.split(/[\\/]/).pop()), ['shared.txt']);
+      assert.deepStrictEqual(stashes(), ['UnIntelliJ: copy of changes in conflict']);
+      assert.ok(warnings.every((warning) => warning.includes('conflict')), warnings.join());
+    });
+
+    test('a checkout in conflict can be aborted: the branch, the changes and the index are as before', async () => {
+      writeFileSync(file('shared.txt'), '1\n2\n3\n4\n5\n6\n7 mine\n');
+      writeFileSync(file('same.txt'), 'staged\n');
+      git('add', 'same.txt');
+      writeFileSync(file('new.txt'), 'new\n');
+      const before = git('status', '--porcelain');
+      assert.strictEqual(await checkout('made', 'Take Them', ['checkout', '-b', 'made', 'right']), 'made');
+      assert.ok(branchSwitch.canAbort);
+      writeFileSync(file('shared.txt'), 'half resolved\n');
+      await branchSwitch.abort();
+      assert.deepStrictEqual([git('rev-parse', '--abbrev-ref', 'HEAD').trim(), git('branch', '--list', 'made'), git('status', '--porcelain')], ['left', '', before]);
+      assert.deepStrictEqual([read('shared.txt'), read('same.txt'), read('new.txt'), stashes()], ['1\n2\n3\n4\n5\n6\n7 mine\n', 'staged\n', 'new\n', []]);
+      assert.ok(!branchSwitch.canAbort);
+    });
+
+    test('aborting where the changes left on a branch are in conflict leaves them there again', async () => {
+      writeFileSync(file('shared.txt'), '1\n2\n3\n4\n5\n6\n7 mine\n');
+      writeFileSync(file('new.txt'), 'new\n');
+      await checkout('right', 'Leave Them on \'left\'');
+      const old = git('rev-parse', 'left').trim();
+      git('branch', '-f', 'left', 'right');
+      writeFileSync(file('same.txt'), 'taken\n');
+      assert.strictEqual(await checkout('left', 'Take Them'), 'left');
+      assert.ok(branchSwitch.canAbort);
+      assert.strictEqual(read('new.txt'), 'new\n');
+      await branchSwitch.abort();
+      assert.deepStrictEqual([git('rev-parse', '--abbrev-ref', 'HEAD').trim(), read('same.txt'), existsSync(file('new.txt')), stashes()], ['right', 'taken\n', false, ['UnIntelliJ: left on left']]);
+      git('branch', '-f', 'left', old);
+      assert.strictEqual(await checkout('left', 'Take Them'), 'left');
+      assert.deepStrictEqual([read('shared.txt'), read('same.txt'), read('new.txt'), stashes()], ['1\n2\n3\n4\n5\n6\n7 mine\n', 'taken\n', 'new\n', []]);
+    });
+
+    test('asks on a revision too, and the changes can be left on it', async () => {
+      const commit = git('rev-parse', 'left').trim();
+      git('checkout', '-q', commit);
+      await service().repository!.status();
+      writeFileSync(file('shared.txt'), '1 mine\n2\n3\n4\n5\n6\n7\n');
+      assert.deepStrictEqual([await checkout('right', 'Take Them'), asked], ['right', 1]);
+      assert.strictEqual(read('shared.txt'), '1 mine\n2\n3\n4\n5\n6\n7 right\n');
+      git('checkout', '-q', '-f', commit);
+      await service().repository!.status();
+      writeFileSync(file('shared.txt'), 'mine\n');
+      assert.strictEqual(await checkout('right', `Leave Them on '${commit.slice(0, 8)}'`), 'right');
+      assert.strictEqual(git('status', '--porcelain'), '');
+      await checkout(commit);
+      assert.deepStrictEqual([read('shared.txt'), stashes()], ['mine\n', []]);
+    });
+
+    test('leaves the changes on the branch, new files included, and brings them back with it', async () => {
+      writeFileSync(file('shared.txt'), 'mine\n');
+      writeFileSync(file('new.txt'), 'new\n');
+      assert.strictEqual(await checkout('right', 'Leave Them on \'left\''), 'right');
+      assert.deepStrictEqual([git('status', '--porcelain'), existsSync(file('new.txt'))], ['', false]);
+      assert.strictEqual(await checkout('left'), 'left');
+      assert.deepStrictEqual([read('shared.txt'), read('new.txt'), stashes(), warnings], ['mine\n', 'new\n', [], []]);
+    });
+
+    test('a checkout that fails puts the changes back', async () => {
+      writeFileSync(file('shared.txt'), 'mine\n');
+      await assert.rejects(checkout('nowhere', 'Leave Them on \'left\''));
+      assert.deepStrictEqual([read('shared.txt'), stashes()], ['mine\n', []]);
+    });
+  });
+
   suite('choices', () => {
     const { prototype } = ModalPage;
     const receive = prototype['receive'];
@@ -722,7 +861,7 @@ suite('Version control', function () {
 
     test('a remote branch is deleted only once confirmed, and only that one', async () => {
       const remoteBranches = () => execFileSync('git', ['branch', '--format=%(refname:short)'], { cwd: remote, encoding: 'utf8' }).split('\n').filter(Boolean);
-      const branches = new Branches(service(), { get: (_: string, value: unknown) => value, update: async () => undefined, keys: () => [] } as unknown as vscode.Memento, { error: assert.fail } as unknown as vscode.LogOutputChannel, { unavailable: true } as ModalWindows);
+      const branches = new Branches(service(), { get: (_: string, value: unknown) => value, update: async () => undefined, keys: () => [] } as unknown as vscode.Memento, { error: assert.fail } as unknown as vscode.LogOutputChannel, { unavailable: true } as ModalWindows, new BranchSwitch(service(), { unavailable: true } as ModalWindows));
       const { showWarningMessage } = vscode.window;
       const answers: unknown[] = [undefined, 'Delete'];
       (vscode.window as { showWarningMessage: unknown }).showWarningMessage = async () => answers.shift();
